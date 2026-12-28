@@ -1,0 +1,6 @@
+[project]
+name = "pirate-hexwars"
+version = "0.12.28"
+description = "Pirate Hexwars: The Age of Booty - a pirate hex-grid RTS (browser client + game server)"
+requires-python = ">=3.9"
+dependencies = ["websockets>=13"]

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pirate Hexwars: The Age of Booty - Read Me</title>
+<style>
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#0d2a45;color:#e8f1f8;line-height:1.55}
+  header{background:linear-gradient(#1b5e8c,#0d2a45);text-align:center;padding:36px 16px 26px;border-bottom:4px solid #f0c64a}
+  header h1{margin:0;font-size:2.6em;color:#ffd65a;text-shadow:3px 3px 0 #1a0f00;letter-spacing:1px}
+  header p{margin:6px 0 0;font-size:1.15em;color:#cfe6f5}
+  main{max-width:860px;margin:0 auto;padding:20px 18px 60px}
+  h2{color:#ffd65a;border-bottom:2px solid #2d6a96;padding-bottom:4px;margin-top:36px}
+  h3{color:#9fd4f5;margin-bottom:4px}
+  .card{background:#12395b;border:2px solid #2d6a96;border-radius:12px;padding:14px 18px;margin:14px 0}
+  code,kbd{background:#06182a;border:1px solid #2d6a96;border-radius:5px;padding:1px 6px;font-family:Consolas,Menlo,monospace;color:#9ff0b0}
+  kbd{color:#fff;border-bottom-width:3px}
+  .tip{border-left:6px solid #f0c64a;background:#16456d;padding:10px 14px;border-radius:0 10px 10px 0;margin:14px 0}
+  table{border-collapse:collapse;width:100%}
+  td,th{border:1px solid #2d6a96;padding:6px 10px;text-align:left;vertical-align:top}
+  th{background:#16456d;color:#ffd65a}
+  ol li,ul li{margin:6px 0}
+  footer{text-align:center;color:#8fb3cc;padding:20px;font-size:.9em}
+  @media print{body{background:#fff;color:#000}header{background:#fff;border-color:#000}header h1{color:#000;text-shadow:none}.card,.tip,th{background:#fff;color:#000}code,kbd{background:#eee;color:#000}h2,h3{color:#000}}
+</style>
+</head>
+<body>
+<header>
+  <h1>PIRATE HEXWARS</h1>
+  <p>The Age of Booty &mdash; a pirate strategy game for the whole family &mdash; Winter / New Year Edition</p>
+</header>
+<main>
+
+<h2>How to start the game</h2>
+<div class="card">
+  <p><b>Nothing to install &mdash; Pirate Hexwars: The Age of Booty is played in the web browser</b> on a laptop, phone or tablet. Ask the host for the address (for example <code>https://play.example.com</code>), or run it locally with <code>uv run server.py --web-dir web/dist</code> and open <code>http://127.0.0.1:8770</code>.</p>
+  <ol>
+    <li>Open the address in Chrome, Safari, Firefox or Edge.</li>
+    <li>Type your captain name, then press <b>Create a new game</b> (or type a friend's 4-letter code and press <b>Join</b>). The start page also lists <b>games waiting for captains</b> with a Join button.</li>
+    <li>The host chooses captains, computer fleets and difficulty, then presses <b>Start the game!</b></li>
+  </ol>
+</div>
+
+<div class="tip"><b>Sound:</b> browsers keep sound off until you tap or press a key. Tap the screen (or press any key) once. <kbd>M</kbd> switches between music + effects, effects only, and muted.</div>
+
+<h2>On a phone or tablet</h2>
+<ul>
+  <li>Hold the device <b>sideways</b>.</li>
+  <li><b>Tap</b> a ship to select it, <b>tap the sea</b> to sail, tap your own town for its menu. Drag with two fingers to move the map and pinch to zoom. The big buttons along the bottom do the rest.</li>
+  <li>To keep it on your home screen: Safari &rarr; Share &rarr; <b>Add to Home Screen</b>; Chrome &rarr; menu &rarr; <b>Install app</b>.</li>
+  <li>An Xbox or PlayStation controller works in the browser too: left stick = cursor, <b>A</b> select, <b>X</b> command, <b>Start</b> menu.</li>
+</ul>
+
+<h2>How to play</h2>
+<p>Explore the fog, capture ports, and hold <b>7 towns for 20 seconds</b> to win. Press <kbd>H</kbd> in the game at any time to see the controls. Look for New Year gifts on the waves and fireworks overhead!</p>
+<table>
+  <tr><th>Mouse / keyboard</th><th>What it does</th></tr>
+  <tr><td>Click a ship (drag a box for several)</td><td>Select</td></tr>
+  <tr><td>Right-click the sea</td><td>Sail there</td></tr>
+  <tr><td>Right-click an enemy ship or town</td><td>Attack it</td></tr>
+  <tr><td>Right-click your own town</td><td>Guard it</td></tr>
+  <tr><td>Right-click a red <b>X</b>, a bottle or a raft</td><td>Go on a mission: dig up treasure or rescue castaways for a free ship</td></tr>
+  <tr><td>Sail next to your own town, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Upgrade Sails, Cannons or Hull</td></tr>
+  <tr><td><kbd>B</kbd></td><td>Build a new ship</td></tr>
+  <tr><td>Mouse wheel / <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>Zoom / scroll the map</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>Menu</td></tr>
+  <tr><td><kbd>Q</kbd> / <kbd>Tab</kbd> / <kbd>Space</kbd></td><td>Select whole fleet / cycle ships / focus selection</td></tr>
+  <tr><td><kbd>C</kbd> <kbd>T</kbd> <kbd>P</kbd> <kbd>U</kbd> <kbd>L</kbd> <kbd>K</kbd> <kbd>N</kbd></td><td>Stop / dock / patrol / fortify / parley / break alliance / minimap</td></tr>
+</table>
+
+<h2>New Year on the seas</h2>
+<ul>
+  <li><b>Winter looks:</b> snow-covered islands and rooftops, snow-laden pine trees, floating sea ice and gently falling snow. Ice is decoration only &mdash; ships sail right over it.</li>
+  <li><b>New Year gifts:</b> gift boxes appear on the sea. Sail next to one to open it for bonus gold, wood, a free upgrade, or emergency repairs for your whole fleet. Midnight fireworks burst across the sky during a match and drop fresh gifts.</li>
+  <li><b>Holiday legends:</b> <b>Father Time</b> and <b>Baby New Year</b> command their own ships (<code>Father Time's Hourglass</code> and <code>Baby New Year's Firework</code>) in every match with computer fleets. They hunt human captains across the map and pelt passing ships with fireworks that dazzle and slow them. Father Time's ship is extra tough; Baby New Year's is extra fast.</li>
+  <li><b>Festive touches:</b> gold stars and party streamers on the ships, coloured lights and a gold midnight clock on the towns, chimes, and a Winter / New Year edition intro screen with decorated trees, gifts, midnight clocks and Father Time &amp; Baby New Year portraits.</li>
+  <li><b>Celebration music:</b> a bright 6/8 chime melody plays during the match, while the start / lobby screens play a warm arrangement of <b>Auld Lang Syne</b> (celesta, strings and chimes).</li>
+  <li><b>Owner cut scenes (direct links only):</b> the Christmas cut scenes no longer play during matches or pause the game. They remain available by direct URL: <code>/?cutscene=angels</code> (alias <code>?cutscene=2</code>), <code>/?cutscene=1</code>, and <code>/?cutscene=emmanuel</code> (alias <code>?cutscene=3</code>), each behind a <b>Play with Sound</b> gate.</li>
+</ul>
+
+<h2>The Angels' Song &mdash; Peace on Earth, Goodwill to Men (54 s)</h2>
+<p>A lone rough voice in a crow's nest sings <b>&ldquo;Hark! The Herald Angels Sing&rdquo;</b>; the rival crew joins in harmony; the cannons are hauled back and the fuses are doused with buckets of seawater; and above the silent ships the heavenly host sings <i>&ldquo;Glory to God in the highest, and on earth peace, goodwill toward men!&rdquo;</i> (Luke 2:14).</p>
+<p><b>Watching it:</b> available only at <code>/?cutscene=angels</code> (alias <code>?cutscene=2</code>) behind a <b>Play with Sound</b> gate.</p>
+
+<h2>The Christmas cut scene (119.4 s)</h2>
+<p>An eight-chapter scene that moves from the Star over Bethlehem to the Council of Nicaea (A.D. 325), Nicholas answering Arius, the traditional punch legend, the Nicene Creed, Martin Luther's Christmas word, the true Gift (not the gifts: Christ come to life, crucified and risen), and the pirate captains kneeling in thanks. Available only at <code>/?cutscene=1</code>.</p>
+<p><i>Historical note:</i> the punch/slap of Arius by Nicholas is a traditional Christmas legend (not recorded by contemporary historians); the Council of Nicaea itself condemned Arius's teaching and confessed Jesus Christ as true God and true man.</p>
+<p><b>Sound &amp; music:</b> a slow <b>Gothic hymn arrangement of &ldquo;O Come, O Come Emmanuel&rdquo; (Veni Emmanuel)</b> &mdash; cathedral organ, choir and tolling bells (a 32-second seamless loop).</p>
+
+<h2>Emmanuel: The Captain Steps Down (5 beats)</h2>
+<p><b>&ldquo;Emmanuel &mdash; God with Us&rdquo;</b> (Philippians 2:6&ndash;8). Christmas Eve in a fog-shrouded bay: two rival galleons stand locked with cannons run out. A proud captain on his raised quarterdeck looks down on his shivering crew and a wounded prisoner. Across the dark water a lone trembling voice from the enemy crow's nest sings <b>&ldquo;O Come, O Come, Emmanuel&rdquo;</b>. The captain looks at his blood-stained hands and draws out a worn pocket Bible and wooden cross. He removes his feathered tricorn, unbuckles his cutlass and sheds his gold-trimmed coat, walks down onto the wet main deck, and kneels beside the lowest deckhands and the captured sailor to tear his own clean linen sleeve into a bandage. The rival captain lowers his spyglass and removes his hat; both ships lower their Jolly Rogers and close their gunports; clouds part around a single bright star over a sandbar where both crews gather around a driftwood fire. The captain points to <b>Christ, not himself</b>: <i>&ldquo;Look at me, lads. A thief, a murderer, and a proud old fool. Tonight, I don't need you to fear me. Tonight, we celebrate a King who left a throne higher than any ship's mast to come down into the mud for wretches like us.&rdquo;</i> The closing shot lifts every eye to the star &mdash; the captain is a broken sinner who needs the Savior, never a stand-in for Him.</p>
+<p><b>Open it:</b> <code>/?cutscene=emmanuel</code> (alias <code>?cutscene=3</code>). Click <b>Play with Sound</b> (the O Come, O Come Emmanuel hymn plays). Click/tap or press <b>Space / Enter</b> to complete the typewriter line and advance; <b>Continue &#9654;</b> or <b>ArrowRight</b> skips a chapter; <b>Finish</b> ends cleanly. At <b>Beat III</b>, click the pulsing gold prompt <b>[ Step Down from the Quarterdeck ]</b> (or press Space) &mdash; the story waits for your act. <b>Esc</b> or <b>&lt; Menu</b> returns to the start screen.</p>
+<p>This scene is URL-only and no longer triggers during gameplay.</p>
+
+<h2>Playing with the family online</h2>
+<p>Up to <b>8 people</b> in different houses can play in the same room. You can be rivals, or sail close to another captain and press <kbd>L</kbd> (<b>Back</b> on a controller) to use the <b>Right of Parley</b> and become a team; press <kbd>K</kbd> to leave an alliance. If your connection drops, or you close the page, reopen the same address within about a minute and you rejoin your match automatically.</p>
+
+<h2>For the person who set this up</h2>
+<div class="card">
+  <p>Developer notes for continuing the project are in <code>docs/HANDOFF.md</code>. The stack is the TypeScript browser client (<code>web/client</code>, built into <code>web/dist</code>) served by the Python game server (<code>server.py</code> + <code>booty/</code>).</p>
+  <p><b>Local run:</b> build the web client once (<code>cd web/client &amp;&amp; npm ci &amp;&amp; npm run build</code>), then run <code>uv run server.py --web-dir web/dist</code> and open <code>http://127.0.0.1:8770</code>. Check <code>/health</code> for <code>{"ok": true, ...}</code>.</p>
+  <p><b>Secrets:</b> run <code>pre-commit install --install-hooks</code> and <code>pre-commit install --hook-type pre-push</code> once; TruffleHog will scan changes before commit and the full history before push. Never commit <code>.env</code>, private keys, virtual environments or local deployment files.</p>
+  <p><b>Logs / diagnostics:</b> the server terminal shows requests; browser developer tools show client errors and <code>window.__booty</code> exposes the diagnostics used by the tests.</p>
+</div>
+
+</main>
+<footer>Pirate Hexwars: The Age of Booty &middot; all graphics and sounds are drawn and generated by the game itself.</footer>
+</body>
+</html>

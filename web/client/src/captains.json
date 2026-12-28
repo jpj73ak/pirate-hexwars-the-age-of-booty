@@ -1,0 +1,1770 @@
+{
+ "captains": {
+  "Mabel Quill": {
+   "arch": "scholar",
+   "voice": 7,
+   "look": {
+    "skin": [
+     236,
+     190,
+     150
+    ],
+    "hair": [
+     228,
+     228,
+     234
+    ],
+    "hairstyle": "bun",
+    "hat": "cap",
+    "hatc": [
+     60,
+     92,
+     176
+    ],
+    "coat": [
+     52,
+     86,
+     170
+    ],
+    "specs": true,
+    "smile": true
+   },
+   "faction": 0,
+   "idx": 0
+  },
+  "Jack Holt": {
+   "arch": "bold",
+   "voice": 2,
+   "look": {
+    "skin": [
+     198,
+     142,
+     100
+    ],
+    "hair": [
+     60,
+     36,
+     24
+    ],
+    "beard": "goatee",
+    "hat": "tricorn",
+    "hatc": [
+     28,
+     44,
+     104
+    ],
+    "ear": true,
+    "scar": true,
+    "smile": true
+   },
+   "faction": 0,
+   "idx": 1
+  },
+  "Barnaby Crook": {
+   "arch": "salt",
+   "voice": 0,
+   "look": {
+    "skin": [
+     220,
+     170,
+     130
+    ],
+    "hair": [
+     200,
+     200,
+     204
+    ],
+    "beard": "full",
+    "beardc": [
+     206,
+     206,
+     210
+    ],
+    "hat": "cap",
+    "hatc": [
+     70,
+     76,
+     100
+    ],
+    "coat": [
+     64,
+     88,
+     140
+    ]
+   },
+   "faction": 0,
+   "idx": 2
+  },
+  "Rosalind Reyes": {
+   "arch": "charmer",
+   "voice": 9,
+   "look": {
+    "skin": [
+     150,
+     100,
+     68
+    ],
+    "hair": [
+     30,
+     20,
+     22
+    ],
+    "hairstyle": "long",
+    "hat": "bandana",
+    "hatc": [
+     224,
+     70,
+     80
+    ],
+    "ear": true,
+    "smile": true
+   },
+   "faction": 0,
+   "idx": 3
+  },
+  "Tobias Stone": {
+   "arch": "stoic",
+   "voice": 1,
+   "look": {
+    "skin": [
+     112,
+     76,
+     52
+    ],
+    "hair": null,
+    "beard": "mustache",
+    "beardc": [
+     30,
+     24,
+     24
+    ],
+    "hat": "none",
+    "patch": true
+   },
+   "faction": 0,
+   "idx": 4
+  },
+  "Penny Doubloon": {
+   "arch": "merchant",
+   "voice": 10,
+   "look": {
+    "skin": [
+     244,
+     208,
+     176
+    ],
+    "hair": [
+     204,
+     112,
+     44
+    ],
+    "hairstyle": "long",
+    "hat": "tricorn",
+    "hatc": [
+     124,
+     84,
+     44
+    ],
+    "smile": true
+   },
+   "faction": 0,
+   "idx": 5
+  },
+  "Blackheart Dredge": {
+   "arch": "bold",
+   "voice": 3,
+   "look": {
+    "skin": [
+     170,
+     120,
+     84
+    ],
+    "hair": [
+     22,
+     18,
+     18
+    ],
+    "beard": "full",
+    "hat": "captain",
+    "hatc": [
+     30,
+     20,
+     24
+    ],
+    "scar": true,
+    "smile": true,
+    "coat": [
+     120,
+     30,
+     34
+    ]
+   },
+   "faction": 1,
+   "idx": 0
+  },
+  "Scarlett Vex": {
+   "arch": "charmer",
+   "voice": 8,
+   "look": {
+    "skin": [
+     236,
+     190,
+     150
+    ],
+    "hair": [
+     150,
+     30,
+     42
+    ],
+    "hairstyle": "long",
+    "hat": "tricorn",
+    "hatc": [
+     94,
+     22,
+     32
+    ],
+    "ear": true,
+    "smile": true,
+    "coat": [
+     130,
+     30,
+     50
+    ]
+   },
+   "faction": 1,
+   "idx": 1
+  },
+  "One-Eye Gruff": {
+   "arch": "salt",
+   "voice": 1,
+   "look": {
+    "skin": [
+     198,
+     142,
+     100
+    ],
+    "hair": [
+     120,
+     80,
+     50
+    ],
+    "beard": "stubble",
+    "hat": "bandana",
+    "hatc": [
+     56,
+     56,
+     62
+    ],
+    "patch": true,
+    "coat": [
+     110,
+     40,
+     40
+    ]
+   },
+   "faction": 1,
+   "idx": 2
+  },
+  "Professor Skarn": {
+   "arch": "scholar",
+   "voice": 6,
+   "look": {
+    "skin": [
+     222,
+     202,
+     182
+    ],
+    "hair": null,
+    "beard": "goatee",
+    "beardc": [
+     150,
+     150,
+     156
+    ],
+    "hat": "none",
+    "specs": true,
+    "coat": [
+     100,
+     36,
+     70
+    ]
+   },
+   "faction": 1,
+   "idx": 3
+  },
+  "Grim Morrow": {
+   "arch": "stoic",
+   "voice": 0,
+   "look": {
+    "skin": [
+     112,
+     76,
+     52
+    ],
+    "hair": [
+     20,
+     20,
+     20
+    ],
+    "beard": "mustache",
+    "beardc": [
+     20,
+     20,
+     20
+    ],
+    "hat": "cap",
+    "hatc": [
+     44,
+     44,
+     54
+    ],
+    "coat": [
+     100,
+     30,
+     30
+    ]
+   },
+   "faction": 1,
+   "idx": 4
+  },
+  "Sly Nico Fang": {
+   "arch": "merchant",
+   "voice": 11,
+   "look": {
+    "skin": [
+     198,
+     142,
+     100
+    ],
+    "hair": [
+     30,
+     30,
+     30
+    ],
+    "beard": "goatee",
+    "beardc": [
+     30,
+     30,
+     30
+    ],
+    "hat": "bandana",
+    "hatc": [
+     232,
+     190,
+     60
+    ],
+    "ear": true,
+    "smile": true,
+    "coat": [
+     140,
+     50,
+     30
+    ]
+   },
+   "faction": 1,
+   "idx": 5
+  },
+  "Fern Halloran": {
+   "arch": "salt",
+   "voice": 1,
+   "look": {
+    "skin": [
+     198,
+     142,
+     100
+    ],
+    "hair": [
+     120,
+     80,
+     50
+    ],
+    "beard": "stubble",
+    "hat": "bandana",
+    "hatc": [
+     74,
+     149,
+     89
+    ],
+    "patch": true,
+    "coat": [
+     93,
+     144,
+     81
+    ]
+   },
+   "faction": 2,
+   "idx": 0
+  },
+  "Captain Moss": {
+   "arch": "scholar",
+   "voice": 6,
+   "look": {
+    "skin": [
+     222,
+     202,
+     182
+    ],
+    "hair": null,
+    "beard": "goatee",
+    "beardc": [
+     150,
+     150,
+     156
+    ],
+    "hat": "none",
+    "specs": true,
+    "coat": [
+     89,
+     142,
+     92
+    ]
+   },
+   "faction": 2,
+   "idx": 1
+  },
+  "Juniper Vane": {
+   "arch": "stoic",
+   "voice": 0,
+   "look": {
+    "skin": [
+     112,
+     76,
+     52
+    ],
+    "hair": [
+     20,
+     20,
+     20
+    ],
+    "beard": "mustache",
+    "beardc": [
+     20,
+     20,
+     20
+    ],
+    "hat": "cap",
+    "hatc": [
+     70,
+     145,
+     86
+    ],
+    "coat": [
+     89,
+     140,
+     78
+    ]
+   },
+   "faction": 2,
+   "idx": 2
+  },
+  "Basil Crake": {
+   "arch": "merchant",
+   "voice": 11,
+   "look": {
+    "skin": [
+     198,
+     142,
+     100
+    ],
+    "hair": [
+     30,
+     30,
+     30
+    ],
+    "beard": "goatee",
+    "beardc": [
+     30,
+     30,
+     30
+    ],
+    "hat": "bandana",
+    "hatc": [
+     135,
+     196,
+     88
+    ],
+    "ear": true,
+    "smile": true,
+    "coat": [
+     103,
+     147,
+     78
+    ]
+   },
+   "faction": 2,
+   "idx": 3
+  },
+  "Olive Redfern": {
+   "arch": "bold",
+   "voice": 3,
+   "look": {
+    "skin": [
+     170,
+     120,
+     84
+    ],
+    "hair": [
+     22,
+     18,
+     18
+    ],
+    "beard": "full",
+    "hat": "captain",
+    "hatc": [
+     65,
+     137,
+     76
+    ],
+    "scar": true,
+    "smile": true,
+    "coat": [
+     96,
+     140,
+     79
+    ]
+   },
+   "faction": 2,
+   "idx": 4
+  },
+  "Sage Thorn": {
+   "arch": "charmer",
+   "voice": 8,
+   "look": {
+    "skin": [
+     236,
+     190,
+     150
+    ],
+    "hair": [
+     150,
+     30,
+     42
+    ],
+    "hairstyle": "long",
+    "hat": "tricorn",
+    "hatc": [
+     87,
+     137,
+     78
+    ],
+    "ear": true,
+    "smile": true,
+    "coat": [
+     100,
+     140,
+     85
+    ]
+   },
+   "faction": 2,
+   "idx": 5
+  },
+  "Lady Amethyst": {
+   "arch": "stoic",
+   "voice": 0,
+   "look": {
+    "skin": [
+     112,
+     76,
+     52
+    ],
+    "hair": [
+     20,
+     20,
+     20
+    ],
+    "beard": "mustache",
+    "beardc": [
+     20,
+     20,
+     20
+    ],
+    "hat": "cap",
+    "hatc": [
+     131,
+     88,
+     174
+    ],
+    "coat": [
+     150,
+     83,
+     166
+    ]
+   },
+   "faction": 3,
+   "idx": 0
+  },
+  "Orion Drake": {
+   "arch": "merchant",
+   "voice": 11,
+   "look": {
+    "skin": [
+     198,
+     142,
+     100
+    ],
+    "hair": [
+     30,
+     30,
+     30
+    ],
+    "beard": "goatee",
+    "beardc": [
+     30,
+     30,
+     30
+    ],
+    "hat": "bandana",
+    "hatc": [
+     196,
+     139,
+     177
+    ],
+    "ear": true,
+    "smile": true,
+    "coat": [
+     164,
+     90,
+     166
+    ]
+   },
+   "faction": 3,
+   "idx": 1
+  },
+  "Violet Nightingale": {
+   "arch": "bold",
+   "voice": 3,
+   "look": {
+    "skin": [
+     170,
+     120,
+     84
+    ],
+    "hair": [
+     22,
+     18,
+     18
+    ],
+    "beard": "full",
+    "hat": "captain",
+    "hatc": [
+     126,
+     79,
+     164
+    ],
+    "scar": true,
+    "smile": true,
+    "coat": [
+     157,
+     83,
+     167
+    ]
+   },
+   "faction": 3,
+   "idx": 2
+  },
+  "Silas Dusk": {
+   "arch": "charmer",
+   "voice": 8,
+   "look": {
+    "skin": [
+     236,
+     190,
+     150
+    ],
+    "hair": [
+     150,
+     30,
+     42
+    ],
+    "hairstyle": "long",
+    "hat": "tricorn",
+    "hatc": [
+     148,
+     80,
+     167
+    ],
+    "ear": true,
+    "smile": true,
+    "coat": [
+     161,
+     83,
+     173
+    ]
+   },
+   "faction": 3,
+   "idx": 3
+  },
+  "Plum Harrow": {
+   "arch": "salt",
+   "voice": 1,
+   "look": {
+    "skin": [
+     198,
+     142,
+     100
+    ],
+    "hair": [
+     120,
+     80,
+     50
+    ],
+    "beard": "stubble",
+    "hat": "bandana",
+    "hatc": [
+     135,
+     92,
+     177
+    ],
+    "patch": true,
+    "coat": [
+     154,
+     86,
+     170
+    ]
+   },
+   "faction": 3,
+   "idx": 4
+  },
+  "Mauve McGee": {
+   "arch": "scholar",
+   "voice": 6,
+   "look": {
+    "skin": [
+     222,
+     202,
+     182
+    ],
+    "hair": null,
+    "beard": "goatee",
+    "beardc": [
+     150,
+     150,
+     156
+    ],
+    "hat": "none",
+    "specs": true,
+    "coat": [
+     150,
+     85,
+     180
+    ]
+   },
+   "faction": 3,
+   "idx": 5
+  },
+  "Aurelia Vance": {
+   "arch": "charmer",
+   "voice": 8,
+   "look": {
+    "skin": [
+     236,
+     190,
+     150
+    ],
+    "hair": [
+     150,
+     30,
+     42
+    ],
+    "hairstyle": "long",
+    "hat": "tricorn",
+    "hatc": [
+     190,
+     126,
+     46
+    ],
+    "ear": true,
+    "smile": true,
+    "coat": [
+     202,
+     128,
+     52
+    ]
+   },
+   "faction": 4,
+   "idx": 0
+  },
+  "Captain Saffron": {
+   "arch": "salt",
+   "voice": 1,
+   "look": {
+    "skin": [
+     198,
+     142,
+     100
+    ],
+    "hair": [
+     120,
+     80,
+     50
+    ],
+    "beard": "stubble",
+    "hat": "bandana",
+    "hatc": [
+     176,
+     137,
+     56
+    ],
+    "patch": true,
+    "coat": [
+     195,
+     132,
+     49
+    ]
+   },
+   "faction": 4,
+   "idx": 1
+  },
+  "Golden Jack": {
+   "arch": "scholar",
+   "voice": 6,
+   "look": {
+    "skin": [
+     222,
+     202,
+     182
+    ],
+    "hair": null,
+    "beard": "goatee",
+    "beardc": [
+     150,
+     150,
+     156
+    ],
+    "hat": "none",
+    "specs": true,
+    "coat": [
+     192,
+     130,
+     59
+    ]
+   },
+   "faction": 4,
+   "idx": 2
+  },
+  "Marigold Pike": {
+   "arch": "stoic",
+   "voice": 0,
+   "look": {
+    "skin": [
+     112,
+     76,
+     52
+    ],
+    "hair": [
+     20,
+     20,
+     20
+    ],
+    "beard": "mustache",
+    "beardc": [
+     20,
+     20,
+     20
+    ],
+    "hat": "cap",
+    "hatc": [
+     172,
+     133,
+     54
+    ],
+    "coat": [
+     192,
+     128,
+     45
+    ]
+   },
+   "faction": 4,
+   "idx": 3
+  },
+  "Ambrose Cole": {
+   "arch": "merchant",
+   "voice": 11,
+   "look": {
+    "skin": [
+     198,
+     142,
+     100
+    ],
+    "hair": [
+     30,
+     30,
+     30
+    ],
+    "beard": "goatee",
+    "beardc": [
+     30,
+     30,
+     30
+    ],
+    "hat": "bandana",
+    "hatc": [
+     238,
+     184,
+     56
+    ],
+    "ear": true,
+    "smile": true,
+    "coat": [
+     206,
+     135,
+     45
+    ]
+   },
+   "faction": 4,
+   "idx": 4
+  },
+  "Honey West": {
+   "arch": "bold",
+   "voice": 3,
+   "look": {
+    "skin": [
+     170,
+     120,
+     84
+    ],
+    "hair": [
+     22,
+     18,
+     18
+    ],
+    "beard": "full",
+    "hat": "captain",
+    "hatc": [
+     167,
+     125,
+     43
+    ],
+    "scar": true,
+    "smile": true,
+    "coat": [
+     199,
+     128,
+     47
+    ]
+   },
+   "faction": 4,
+   "idx": 5
+  },
+  "Marina Cove": {
+   "arch": "scholar",
+   "voice": 6,
+   "look": {
+    "skin": [
+     222,
+     202,
+     182
+    ],
+    "hair": null,
+    "beard": "goatee",
+    "beardc": [
+     150,
+     150,
+     156
+    ],
+    "hat": "none",
+    "specs": true,
+    "coat": [
+     70,
+     145,
+     151
+    ]
+   },
+   "faction": 5,
+   "idx": 0
+  },
+  "Cyan Sparrow": {
+   "arch": "stoic",
+   "voice": 0,
+   "look": {
+    "skin": [
+     112,
+     76,
+     52
+    ],
+    "hair": [
+     20,
+     20,
+     20
+    ],
+    "beard": "mustache",
+    "beardc": [
+     20,
+     20,
+     20
+    ],
+    "hat": "cap",
+    "hatc": [
+     50,
+     148,
+     146
+    ],
+    "coat": [
+     70,
+     143,
+     137
+    ]
+   },
+   "faction": 5,
+   "idx": 1
+  },
+  "Jade Holloway": {
+   "arch": "merchant",
+   "voice": 11,
+   "look": {
+    "skin": [
+     198,
+     142,
+     100
+    ],
+    "hair": [
+     30,
+     30,
+     30
+    ],
+    "beard": "goatee",
+    "beardc": [
+     30,
+     30,
+     30
+    ],
+    "hat": "bandana",
+    "hatc": [
+     116,
+     199,
+     148
+    ],
+    "ear": true,
+    "smile": true,
+    "coat": [
+     84,
+     150,
+     137
+    ]
+   },
+   "faction": 5,
+   "idx": 2
+  },
+  "Captain Reef": {
+   "arch": "bold",
+   "voice": 3,
+   "look": {
+    "skin": [
+     170,
+     120,
+     84
+    ],
+    "hair": [
+     22,
+     18,
+     18
+    ],
+    "beard": "full",
+    "hat": "captain",
+    "hatc": [
+     45,
+     139,
+     135
+    ],
+    "scar": true,
+    "smile": true,
+    "coat": [
+     77,
+     143,
+     139
+    ]
+   },
+   "faction": 5,
+   "idx": 3
+  },
+  "Aqua Sinclair": {
+   "arch": "charmer",
+   "voice": 8,
+   "look": {
+    "skin": [
+     236,
+     190,
+     150
+    ],
+    "hair": [
+     150,
+     30,
+     42
+    ],
+    "hairstyle": "long",
+    "hat": "tricorn",
+    "hatc": [
+     68,
+     140,
+     138
+    ],
+    "ear": true,
+    "smile": true,
+    "coat": [
+     80,
+     143,
+     144
+    ]
+   },
+   "faction": 5,
+   "idx": 4
+  },
+  "Stormy Pearl": {
+   "arch": "salt",
+   "voice": 1,
+   "look": {
+    "skin": [
+     198,
+     142,
+     100
+    ],
+    "hair": [
+     120,
+     80,
+     50
+    ],
+    "beard": "stubble",
+    "hat": "bandana",
+    "hatc": [
+     54,
+     152,
+     149
+    ],
+    "patch": true,
+    "coat": [
+     73,
+     146,
+     141
+    ]
+   },
+   "faction": 5,
+   "idx": 5
+  },
+  "Emberly Hart": {
+   "arch": "merchant",
+   "voice": 11,
+   "look": {
+    "skin": [
+     198,
+     142,
+     100
+    ],
+    "hair": [
+     30,
+     30,
+     30
+    ],
+    "beard": "goatee",
+    "beardc": [
+     30,
+     30,
+     30
+    ],
+    "hat": "bandana",
+    "hatc": [
+     239,
+     149,
+     52
+    ],
+    "ear": true,
+    "smile": true,
+    "coat": [
+     207,
+     100,
+     41
+    ]
+   },
+   "faction": 6,
+   "idx": 0
+  },
+  "Rusty Flint": {
+   "arch": "bold",
+   "voice": 3,
+   "look": {
+    "skin": [
+     170,
+     120,
+     84
+    ],
+    "hair": [
+     22,
+     18,
+     18
+    ],
+    "beard": "full",
+    "hat": "captain",
+    "hatc": [
+     169,
+     90,
+     39
+    ],
+    "scar": true,
+    "smile": true,
+    "coat": [
+     200,
+     93,
+     43
+    ]
+   },
+   "faction": 6,
+   "idx": 1
+  },
+  "Sunny Delgado": {
+   "arch": "charmer",
+   "voice": 8,
+   "look": {
+    "skin": [
+     236,
+     190,
+     150
+    ],
+    "hair": [
+     150,
+     30,
+     42
+    ],
+    "hairstyle": "long",
+    "hat": "tricorn",
+    "hatc": [
+     191,
+     90,
+     42
+    ],
+    "ear": true,
+    "smile": true,
+    "coat": [
+     204,
+     93,
+     48
+    ]
+   },
+   "faction": 6,
+   "idx": 2
+  },
+  "Copper Reyes": {
+   "arch": "salt",
+   "voice": 1,
+   "look": {
+    "skin": [
+     198,
+     142,
+     100
+    ],
+    "hair": [
+     120,
+     80,
+     50
+    ],
+    "beard": "stubble",
+    "hat": "bandana",
+    "hatc": [
+     178,
+     102,
+     52
+    ],
+    "patch": true,
+    "coat": [
+     197,
+     97,
+     45
+    ]
+   },
+   "faction": 6,
+   "idx": 3
+  },
+  "Tangerine Jack": {
+   "arch": "scholar",
+   "voice": 6,
+   "look": {
+    "skin": [
+     222,
+     202,
+     182
+    ],
+    "hair": null,
+    "beard": "goatee",
+    "beardc": [
+     150,
+     150,
+     156
+    ],
+    "hat": "none",
+    "specs": true,
+    "coat": [
+     193,
+     95,
+     55
+    ]
+   },
+   "faction": 6,
+   "idx": 4
+  },
+  "Blaze Turner": {
+   "arch": "stoic",
+   "voice": 0,
+   "look": {
+    "skin": [
+     112,
+     76,
+     52
+    ],
+    "hair": [
+     20,
+     20,
+     20
+    ],
+    "beard": "mustache",
+    "beardc": [
+     20,
+     20,
+     20
+    ],
+    "hat": "cap",
+    "hatc": [
+     174,
+     98,
+     50
+    ],
+    "coat": [
+     193,
+     93,
+     41
+    ]
+   },
+   "faction": 6,
+   "idx": 5
+  },
+  "Rosalind Bloom": {
+   "arch": "salt",
+   "voice": 1,
+   "look": {
+    "skin": [
+     198,
+     142,
+     100
+    ],
+    "hair": [
+     120,
+     80,
+     50
+    ],
+    "beard": "stubble",
+    "hat": "bandana",
+    "hatc": [
+     175,
+     91,
+     132
+    ],
+    "patch": true,
+    "coat": [
+     194,
+     85,
+     124
+    ]
+   },
+   "faction": 7,
+   "idx": 0
+  },
+  "Pinkerton": {
+   "arch": "scholar",
+   "voice": 6,
+   "look": {
+    "skin": [
+     222,
+     202,
+     182
+    ],
+    "hair": null,
+    "beard": "goatee",
+    "beardc": [
+     150,
+     150,
+     156
+    ],
+    "hat": "none",
+    "specs": true,
+    "coat": [
+     191,
+     84,
+     135
+    ]
+   },
+   "faction": 7,
+   "idx": 1
+  },
+  "Lily Rosewood": {
+   "arch": "stoic",
+   "voice": 0,
+   "look": {
+    "skin": [
+     112,
+     76,
+     52
+    ],
+    "hair": [
+     20,
+     20,
+     20
+    ],
+    "beard": "mustache",
+    "beardc": [
+     20,
+     20,
+     20
+    ],
+    "hat": "cap",
+    "hatc": [
+     171,
+     86,
+     129
+    ],
+    "coat": [
+     191,
+     82,
+     121
+    ]
+   },
+   "faction": 7,
+   "idx": 2
+  },
+  "Briar Rose": {
+   "arch": "merchant",
+   "voice": 11,
+   "look": {
+    "skin": [
+     198,
+     142,
+     100
+    ],
+    "hair": [
+     30,
+     30,
+     30
+    ],
+    "beard": "goatee",
+    "beardc": [
+     30,
+     30,
+     30
+    ],
+    "hat": "bandana",
+    "hatc": [
+     237,
+     138,
+     131
+    ],
+    "ear": true,
+    "smile": true,
+    "coat": [
+     205,
+     89,
+     121
+    ]
+   },
+   "faction": 7,
+   "idx": 3
+  },
+  "Captain Blush": {
+   "arch": "bold",
+   "voice": 3,
+   "look": {
+    "skin": [
+     170,
+     120,
+     84
+    ],
+    "hair": [
+     22,
+     18,
+     18
+    ],
+    "beard": "full",
+    "hat": "captain",
+    "hatc": [
+     166,
+     78,
+     118
+    ],
+    "scar": true,
+    "smile": true,
+    "coat": [
+     198,
+     82,
+     122
+    ]
+   },
+   "faction": 7,
+   "idx": 4
+  },
+  "Poppy Rourke": {
+   "arch": "charmer",
+   "voice": 8,
+   "look": {
+    "skin": [
+     236,
+     190,
+     150
+    ],
+    "hair": [
+     150,
+     30,
+     42
+    ],
+    "hairstyle": "long",
+    "hat": "tricorn",
+    "hatc": [
+     188,
+     79,
+     121
+    ],
+    "ear": true,
+    "smile": true,
+    "coat": [
+     201,
+     82,
+     128
+    ]
+   },
+   "faction": 7,
+   "idx": 5
+  },
+  "Finn Tidewell": {
+   "arch": "charmer",
+   "voice": 4,
+   "look": {
+    "skin": [
+     236,
+     190,
+     150
+    ],
+    "hair": [
+     214,
+     150,
+     70
+    ],
+    "hairstyle": "long",
+    "hat": "bandana",
+    "hatc": [
+     60,
+     170,
+     150
+    ],
+    "smile": true,
+    "ear": true
+   },
+   "faction": -1,
+   "idx": -1
+  },
+  "Old Maggie Flint": {
+   "arch": "salt",
+   "voice": 5,
+   "look": {
+    "skin": [
+     222,
+     182,
+     150
+    ],
+    "hair": [
+     210,
+     210,
+     216
+    ],
+    "hairstyle": "bun",
+    "hat": "none",
+    "smile": true,
+    "specs": true
+   },
+   "faction": -1,
+   "idx": -1
+  },
+  "Zeke Marlowe": {
+   "arch": "bold",
+   "voice": 6,
+   "look": {
+    "skin": [
+     150,
+     100,
+     68
+    ],
+    "hair": [
+     24,
+     20,
+     22
+    ],
+    "beard": "goatee",
+    "hat": "tricorn",
+    "hatc": [
+     92,
+     60,
+     30
+    ],
+    "scar": true,
+    "smile": true
+   },
+   "faction": -1,
+   "idx": -1
+  },
+  "Dr. Ines Vale": {
+   "arch": "scholar",
+   "voice": 10,
+   "look": {
+    "skin": [
+     198,
+     142,
+     100
+    ],
+    "hair": [
+     40,
+     30,
+     40
+    ],
+    "hairstyle": "long",
+    "hat": "cap",
+    "hatc": [
+     40,
+     110,
+     110
+    ],
+    "specs": true
+   },
+   "faction": -1,
+   "idx": -1
+  },
+  "Cutter Bramwell": {
+   "arch": "stoic",
+   "voice": 2,
+   "look": {
+    "skin": [
+     222,
+     182,
+     150
+    ],
+    "hair": null,
+    "beard": "full",
+    "beardc": [
+     120,
+     80,
+     50
+    ],
+    "hat": "none",
+    "patch": true
+   },
+   "faction": -1,
+   "idx": -1
+  },
+  "Lucky Pim": {
+   "arch": "merchant",
+   "voice": 11,
+   "look": {
+    "skin": [
+     236,
+     190,
+     150
+    ],
+    "hair": [
+     120,
+     80,
+     50
+    ],
+    "beard": "mustache",
+    "beardc": [
+     120,
+     80,
+     50
+    ],
+    "hat": "captain",
+    "hatc": [
+     120,
+     30,
+     30
+    ],
+    "smile": true
+   },
+   "faction": -1,
+   "idx": -1
+  },
+  "Father Time": {
+   "arch": "salt",
+   "voice": 8,
+   "look": {
+    "special": "fathertime",
+    "skin": [
+     240,
+     214,
+     186
+    ],
+    "hair": [
+     245,
+     246,
+     250
+    ],
+    "beard": "full",
+    "beardc": [
+     244,
+     245,
+     250
+    ],
+    "hat": "none",
+    "coat": [
+     72,
+     64,
+     128
+    ]
+   },
+   "faction": -1,
+   "idx": -1
+  },
+  "Baby New Year": {
+   "arch": "charmer",
+   "voice": 11,
+   "look": {
+    "special": "babynewyear",
+    "skin": [
+     250,
+     216,
+     188
+    ],
+    "hair": [
+     232,
+     196,
+     120
+    ],
+    "hairstyle": "short",
+    "hat": "none",
+    "coat": [
+     248,
+     244,
+     230
+    ]
+   },
+   "faction": -1,
+   "idx": -1
+  }
+ },
+ "arch": {
+  "bold": [
+   "Swashbuckler",
+   "+10% cannon damage"
+  ],
+  "salt": [
+   "Old Salt",
+   "-12% damage taken"
+  ],
+  "scholar": [
+   "Navigator",
+   "+1 sight range"
+  ],
+  "merchant": [
+   "Quartermaster",
+   "loot+, cheaper upgrades"
+  ],
+  "charmer": [
+   "Rogue",
+   "+12% speed"
+  ],
+  "stoic": [
+   "Gunner",
+   "faster reload"
+  ]
+ }
+}

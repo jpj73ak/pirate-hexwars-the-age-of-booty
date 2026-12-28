@@ -1,0 +1,17 @@
+repos:
+  - repo: local
+    hooks:
+      - id: trufflehog-pre-commit
+        name: TruffleHog secret scan (pre-commit)
+        entry: scripts/trufflehog-scan.sh pre-commit
+        language: script
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: trufflehog-pre-push
+        name: TruffleHog secret scan (pre-push)
+        entry: scripts/trufflehog-scan.sh pre-push
+        language: script
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

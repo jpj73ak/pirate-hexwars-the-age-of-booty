@@ -1,0 +1,33 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Web dependencies and local tooling
+node_modules/
+web/client/node_modules/
+
+# Secrets and local environment
+.env
+.env.*
+*.pem
+*.key
+id_rsa*
+*.p12
+*.pfx
+
+# Containers / deployment / local infrastructure are kept out of GitHub
+deploy/
+.dockerignore
+Dockerfile*
+docker-compose*.y*ml
+compose*.y*ml
+podman*
+Caddyfile*
+*.service
+
+# Logs, archives and private deployment notes
+*.log
+*.zip
+docs/DEPLOY_VPS.md
