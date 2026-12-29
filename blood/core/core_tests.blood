@@ -1,0 +1,354 @@
+namespace booty.core
+
+// Tests for booty.core constants, hex math, tables and Cfg. Expected numbers were computed with
+// booty/core.py (Python 3.14).
+
+priv fn close(a: f64, b: f64, eps: f64) -> bool {
+    (a - b).abs() <= eps
+}
+
+test "constants match booty/core.py" {
+    assert TAU == 6.283185307179586
+    assert HEX == 40.0
+    assert COLS == 54 && ROWS == 32
+    assert MARGIN == 70.0
+    assert SQ3 == 1.7320508075688772
+    assert WORLD_W == 3400.0 && WORLD_H == 2426.0
+    assert MAX_PLAYERS == 8 && PLAYER == 0 && ENEMY == 1 && NEUTRAL == 8
+    assert HUM_ORDER[0] == 0 && HUM_ORDER[1] == 2 && HUM_ORDER[2] == 1 && HUM_ORDER[7] == 7
+    assert AI_ORDER[0] == 1 && AI_ORDER[1] == 3 && AI_ORDER[2] == 0 && AI_ORDER[3] == 2 && AI_ORDER[7] == 7
+    assert WIN_TOWNS == 7 && RESPAWN == 10.0 && INCOME_EVERY == 6.0
+    assert MAX_TIER == 3 && MAX_SHIPS == 6 && WIN_SHARE == 0.55 && HOLD == 20.0
+    assert ANGELS_AT == -1.0 && ANGELS_DUR == 54.0 && ANGELS_CHAPTERS.len() == 8
+    assert ANGELS_CHAPTERS[7] == 54.0 && ANGELS_CHAPTERS[6] == 46.5
+    assert CUTSCENE_AT == -1.0 && CUTSCENE_SPEED == 0.8
+    assert CUTSCENE_STORY_CHAPTERS.len() == 9 && CUTSCENE_STORY_CHAPTERS[8] == 95.5
+    assert CUTSCENE_CHAPTERS.len() == 9
+    assert CUTSCENE_CHAPTERS[0] == 0.0 && CUTSCENE_CHAPTERS[1] == 8.75 && CUTSCENE_CHAPTERS[2] == 20.625
+    assert CUTSCENE_CHAPTERS[6] == 85.0 && CUTSCENE_CHAPTERS[8] == 119.375
+    assert CUTSCENE_DUR == 119.375
+    assert SHIP_COST.0 == 90 && SHIP_COST.1 == 60
+    assert PARLEY_RANGE == 7
+    assert HOSTILE_EV.len() == 6 && HOSTILE_EV[0] == "attack" && HOSTILE_EV[5] == "low"
+    assert SEA_DEEP == Rgb { r: 20, g: 84, b: 148 }
+    assert SEA_SHALLOW == Rgb { r: 72, g: 196, b: 196 }
+    assert WHIRL_SLOW == 0.55 && STORM_N == 3 && STORM_R == 210.0
+    assert STORM_SLOW == 0.8 && STORM_RELOAD == 1.2
+    assert WIND_BONUS == 0.15 && WIND_TURN == 0.02 && K == 3
+    assert DIRS.len() == 6
+    assert DIRS[0] == Hex { q: 1, r: 0 } && DIRS[1] == Hex { q: 1, r: -1 }
+    assert DIRS[2] == Hex { q: 0, r: -1 } && DIRS[3] == Hex { q: -1, r: 0 }
+    assert DIRS[4] == Hex { q: -1, r: 1 } && DIRS[5] == Hex { q: 0, r: 1 }
+}
+
+test "hdist, nbrs, hex_center, pixel_to_hex" {
+    assert hdist(Hex { q: 0, r: 0 }, Hex { q: 2, r: -1 }) == 2
+    assert hdist(Hex { q: 5, r: 3 }, Hex { q: -2, r: 1 }) == 9
+    assert hdist(Hex { q: 0, r: 0 }, Hex { q: 0, r: 0 }) == 0
+    assert hdist(Hex { q: 3, r: -2 }, Hex { q: 3, r: -2 }) == 0
+    assert hdist(Hex { q: -4, r: 7 }, Hex { q: 9, r: -3 }) == 13
+    // symmetric
+    assert hdist(Hex { q: 5, r: 3 }, Hex { q: -2, r: 1 }) == hdist(Hex { q: -2, r: 1 }, Hex { q: 5, r: 3 })
+
+    let ns = nbrs(Hex { q: 3, r: 4 })
+    assert ns.len() == 6
+    assert ns[0] == Hex { q: 4, r: 4 }
+    assert ns[1] == Hex { q: 4, r: 3 }
+    assert ns[2] == Hex { q: 3, r: 3 }
+    assert ns[3] == Hex { q: 2, r: 4 }
+    assert ns[4] == Hex { q: 2, r: 5 }
+    assert ns[5] == Hex { q: 3, r: 5 }
+    for n in ns {
+        assert hdist(n, Hex { q: 3, r: 4 }) == 1
+    }
+
+    let c0 = hex_center(Hex { q: 0, r: 0 })
+    assert c0.0 == 110.0 && c0.1 == 104.64101615137754
+    let c1 = hex_center(Hex { q: 1, r: 0 })
+    assert c1.0 == 170.0 && c1.1 == 139.28203230275508
+    let c2 = hex_center(Hex { q: 0, r: 1 })
+    assert c2.0 == 110.0 && c2.1 == 173.92304845413264
+    let c3 = hex_center(Hex { q: 10, r: 5 })
+    assert c3.0 == 710.0 && close(c3.1, 797.4613391789284, 1e-9)
+    let c4 = hex_center(Hex { q: -3, r: 7 })
+    assert c4.0 == -70.0 && close(c4.1, 485.6921938165305, 1e-9)
+
+    assert pixel_to_hex((100.0, 100.0)) == Hex { q: 0, r: 0 }
+    assert pixel_to_hex((250.5, 333.25)) == Hex { q: 2, r: 2 }
+    assert pixel_to_hex((170.0, 210.0)) == Hex { q: 1, r: 1 }
+    assert pixel_to_hex((3399.0, 2425.0)) == Hex { q: 55, r: 6 }
+    assert pixel_to_hex((0.0, 0.0)) == Hex { q: -2, r: -1 }
+    assert pixel_to_hex((-50.0, 40.0)) == Hex { q: -3, r: 1 }
+
+    // every hex centre maps back to its own hex
+    let hs: [Hex; 5] = [Hex { q: 0, r: 0 }, Hex { q: 7, r: 3 }, Hex { q: -2, r: -5 }, Hex { q: 53, r: 10 }, Hex { q: 26, r: -13 }]
+    for h in hs {
+        assert pixel_to_hex(hex_center(h)) == h
+    }
+
+    // a full sweep of the map grid round-trips
+    let q: i32 = 0
+    while q < COLS {
+        let r = -(q / 2)
+        let lim = ROWS - (q / 2)
+        while r < lim {
+            let h = Hex { q: q, r: r }
+            assert pixel_to_hex(hex_center(h)) == h
+            r += 1
+        }
+        q += 1
+    }
+}
+
+test "py_round is Python round half to even" {
+    assert py_round(0.5) == 0
+    assert py_round(1.5) == 2
+    assert py_round(2.5) == 2
+    assert py_round(3.5) == 4
+    assert py_round(-0.5) == 0
+    assert py_round(-1.5) == -2
+    assert py_round(-2.5) == -2
+    assert py_round(2.4) == 2
+    assert py_round(2.6) == 3
+    assert py_round(-2.6) == -3
+    assert py_round(0.0) == 0
+}
+
+test "hex_poly corners" {
+    let poly = hex_poly((123.5, 77.25), 40.0)
+    assert poly.len() == 6
+    assert close(poly[0].0, 163.5, 1e-12) && close(poly[0].1, 77.25, 1e-12)
+    assert close(poly[1].0, 143.5, 1e-12) && close(poly[1].1, 111.89101615137754, 1e-9)
+    assert close(poly[2].0, 103.5, 1e-12) && close(poly[2].1, 111.89101615137756, 1e-9)
+    assert close(poly[3].0, 83.5, 1e-12) && close(poly[3].1, 77.25, 1e-12)
+    assert close(poly[4].0, 103.49999999999999, 1e-9) && close(poly[4].1, 42.608983848622465, 1e-9)
+    assert close(poly[5].0, 143.5, 1e-9) && close(poly[5].1, 42.60898384862246, 1e-9)
+    let d = hex_poly_default((110.0, 104.64101615137754))
+    assert close(d[0].0, 150.0, 1e-9) && close(d[0].1, 104.64101615137754, 1e-9)
+}
+
+test "clamp, lerp, mix, shade, ang_lerp" {
+    assert clamp(5.0, 0.0, 3.0) == 3.0
+    assert clamp(-1.0, 0.0, 3.0) == 0.0
+    assert clamp(2.0, 0.0, 3.0) == 2.0
+    assert lerp(2.0, 6.0, 0.25) == 3.0
+    assert mix(Rgb { r: 110, g: 40, b: 40 }, fcol(2), 0.65) == Rgb { r: 93, g: 144, b: 81 }
+    assert mix(Rgb { r: 0, g: 0, b: 0 }, Rgb { r: 255, g: 255, b: 255 }, 0.5) == Rgb { r: 127, g: 127, b: 127 }
+    assert shade(Rgb { r: 200, g: 128, b: 255 }, 0.5) == Rgb { r: 100, g: 64, b: 127 }
+    assert shade(Rgb { r: 10, g: 10, b: 10 }, 2.0) == Rgb { r: 20, g: 20, b: 20 }
+    assert shade(Rgb { r: 10, g: 10, b: 10 }, -1.0) == Rgb { r: 0, g: 0, b: 0 }
+    assert shade(Rgb { r: 200, g: 200, b: 200 }, 10.0) == Rgb { r: 255, g: 255, b: 255 }
+
+    assert close(ang_lerp(0.0, 1.0, 0.5), 0.5, 1e-12)
+    assert close(ang_lerp(3.0, -3.0, 0.5), 3.141592653589793, 1e-12)
+    assert close(ang_lerp(6.0, 0.1, 0.25), 6.095796326794897, 1e-12)
+    assert close(ang_lerp(1.0, 2.0, 0.0), 1.0, 1e-12)
+    assert close(ang_lerp(1.0, 2.0, 1.0), 2.0, 1e-12)
+    assert close(ang_lerp(0.0, 7.0, 2.0), 0.7168146928204138, 1e-12)
+    assert close(ang_lerp(-3.0, 3.0, 0.5), -3.141592653589793, 1e-12)
+    // clamps t to [0, 1]
+    assert close(ang_lerp(1.0, 2.0, -5.0), 1.0, 1e-12)
+    assert close(ang_lerp(1.0, 2.0, 9.0), 2.0, 1e-12)
+}
+
+test "hull_w, ShipDims and hull_poly" {
+    assert hull_w(0.0, 12.5) == 7.5
+    assert hull_w(0.25, 12.5) == 11.25
+    assert hull_w(0.5, 12.5) == 12.5
+    assert close(hull_w(0.75, 12.5), 9.86275475803212, 1e-9)
+    assert hull_w(1.0, 12.5) == 0.0
+
+    let d0 = ShipDims.new(0, 0, 0, .Brig)
+    assert d0.L == 44.0 && d0.B == 11.0 && d0.ports == 2
+    assert close(d0.port_x(0), -11.440000000000001, 1e-9)
+    assert close(d0.port_x(1), 9.68, 1e-9)
+    let pl0 = d0.port_local(0, 1.0)
+    assert close(pl0.0, -11.440000000000001, 1e-9) && close(pl0.1, 12.81024, 1e-9)
+    let pl1 = d0.port_local(1, -1.0)
+    assert close(pl1.0, 9.68, 1e-9) && close(pl1.1, -12.176284951637461, 1e-9)
+
+    let d1 = ShipDims.new(1, 2, 3, .Sloop)
+    assert close(d1.L, 45.36, 1e-9) && close(d1.B, 10.664, 1e-9) && d1.ports == 3
+    assert close(d1.port_x(0), -11.7936, 1e-9) && close(d1.port_x(2), 9.9792, 1e-9)
+    let lp1 = d1.port_local(2, -1.0)
+    assert close(lp1.1, -11.89599115675108, 1e-9)
+
+    let d2 = ShipDims.new(2, 1, 0, .Galleon)
+    assert close(d2.L, 64.48, 1e-9) && close(d2.B, 17.112000000000002, 1e-9) && d2.ports == 4
+    assert close(d2.port_x(0), -16.7648, 1e-9) && close(d2.port_x(3), 14.1856, 1e-9)
+    let lp2 = d2.port_local(0, 1.0)
+    assert close(lp2.1, 18.261166080000002, 1e-9)
+    let lp3 = d2.port_local(3, -1.0)
+    assert close(lp3.1, -17.274962553856383, 1e-9)
+
+    let d3 = ShipDims.new(3, 3, 3, .Brig)
+    assert d3.L == 62.0 && close(d3.B, 15.2, 1e-9) && d3.ports == 5
+    assert close(d3.port_x(0), -16.12, 1e-9) && close(d3.port_x(4), 13.64, 1e-9)
+    let lp4 = d3.port_local(4, -1.0)
+    assert close(lp4.1, -15.679957387717218, 1e-9)
+
+    let poly = hull_poly(d0, 1.0, 1.0, 22)
+    assert poly.len() == 46
+    assert close(poly[0].0, -22.0, 1e-12) && close(poly[0].1, -6.6, 1e-12)
+    assert close(poly[22].0, 22.0, 1e-12) && close(poly[22].1, 0.0, 1e-12)
+    assert close(poly[23].0, 22.0, 1e-12) && close(poly[23].1, 0.0, 1e-12)
+    assert close(poly[45].0, -22.0, 1e-12) && close(poly[45].1, 6.6, 1e-12)
+    // symmetric scale
+    let half = hull_poly(d0, 0.5, 1.0, 4)
+    assert half.len() == 10
+    assert close(half[0].0, -11.0, 1e-12)
+    assert close(half[4].0, 11.0, 1e-12)
+}
+
+test "faction colours, names and fleet names" {
+    assert FCOL[0] == Rgb { r: 72, g: 140, b: 255 }
+    assert FCOL[1] == Rgb { r: 232, g: 66, b: 66 }
+    assert FCOL[2] == Rgb { r: 84, g: 200, b: 104 }
+    assert FCOL[3] == Rgb { r: 178, g: 112, b: 240 }
+    assert FCOL[4] == Rgb { r: 242, g: 182, b: 54 }
+    assert FCOL[5] == Rgb { r: 54, g: 204, b: 196 }
+    assert FCOL[6] == Rgb { r: 244, g: 128, b: 48 }
+    assert FCOL[7] == Rgb { r: 240, g: 110, b: 170 }
+    assert FCOL[8] == Rgb { r: 165, g: 165, b: 172 }
+    assert fcol(0) == FCOL[0] && fcol(7) == FCOL[7] && fcol(8) == FCOL[8]
+    assert fcol(99) == FCOL[8] && fcol(9) == FCOL[8]
+    assert FDARK[0] == Rgb { r: 30, g: 70, b: 160 }
+    assert FDARK[1] == Rgb { r: 150, g: 28, b: 34 }
+    assert FDARK[2] == Rgb { r: 34, g: 116, b: 58 }
+    assert FDARK[3] == Rgb { r: 102, g: 50, b: 160 }
+    assert FDARK[4] == Rgb { r: 150, g: 98, b: 18 }
+    assert FDARK[5] == Rgb { r: 20, g: 110, b: 114 }
+    assert FDARK[6] == Rgb { r: 150, g: 66, b: 18 }
+    assert FDARK[7] == Rgb { r: 142, g: 48, b: 98 }
+    assert FDARK[8] == Rgb { r: 95, g: 95, b: 100 }
+    assert fdark(4) == FDARK[4] && fdark(42) == FDARK[8]
+
+    assert fname(0) == "Blue" && fname(1) == "Red" && fname(2) == "Green" && fname(3) == "Violet"
+    assert fname(4) == "Gold" && fname(5) == "Teal" && fname(6) == "Orange" && fname(7) == "Rose"
+    assert fname(8) == "Neutral" && fname(200) == "Neutral"
+
+    assert fleet_name(0) == "Blue Fleet" && fleet_name(1) == "Crimson Fleet"
+    assert fleet_name(2) == "Emerald Fleet" && fleet_name(3) == "Violet Fleet"
+    assert fleet_name(4) == "Gold Fleet" && fleet_name(5) == "Teal Fleet"
+    assert fleet_name(6) == "Orange Fleet" && fleet_name(7) == "Rose Fleet"
+    assert fleet_name(8) == "Neutral Fleet" && fleet_name(50) == "Neutral Fleet"
+
+    assert is_hostile_ev("attack") && is_hostile_ev("kill") && is_hostile_ev("sink")
+    assert is_hostile_ev("capture") && is_hostile_ev("hit") && is_hostile_ev("low")
+    assert !is_hostile_ev("move") && !is_hostile_ev("") && !is_hostile_ev("bark")
+}
+
+test "classes, ammo, structures, upgrades and difficulty tables" {
+    let sl = class_info(.Sloop)
+    assert sl.name == "Sloop" && sl.hull == 0.72 && sl.speed == 1.28 && sl.ports == -1
+    assert sl.arm == 0.0 && sl.vis == 1 && sl.dmg == 0.85 && sl.cost.0 == 60 && sl.cost.1 == 30
+    let br = class_info(.Brig)
+    assert br.name == "Brig" && br.hull == 1.0 && br.speed == 1.0 && br.ports == 0
+    assert br.arm == 0.0 && br.vis == 0 && br.dmg == 1.0 && br.cost.0 == 90 && br.cost.1 == 60
+    let ga = class_info(.Galleon)
+    assert ga.name == "Galleon" && ga.hull == 1.55 && ga.speed == 0.74 && ga.ports == 1
+    assert ga.arm == 0.08 && ga.vis == 0 && ga.dmg == 1.1 && ga.cost.0 == 160 && ga.cost.1 == 110
+    assert CLASS_ORDER.len() == 3 && class_key(CLASS_ORDER[0]) == "sloop" && class_key(CLASS_ORDER[2]) == "galleon"
+    assert class_from_key("brig") is .Some(v) && v == .Brig
+    assert class_from_key("frigate") is .None
+    for k in CLASS_ORDER {
+        assert class_from_key(class_key(k)) is .Some(v) && v == k
+    }
+
+    let ro = ammo_info(.Round)
+    assert ro.name == "Round shot" && ro.reload == 1.0 && ro.rng == 1 && ro.ship == 1.0 && ro.town == 1.0
+    assert ro.slow == 0.0 && ro.splash == 0.0 && ro.splash_r == 0 && ro.moving && ro.dur == 0.55
+    let ch = ammo_info(.Chain)
+    assert ch.name == "Chain shot" && ch.reload == 0.95 && ch.rng == 1 && ch.ship == 0.6 && ch.town == 0.2
+    assert ch.slow == 6.0 && ch.splash == 0.0 && ch.splash_r == 0 && ch.moving && ch.dur == 0.5
+    let gr = ammo_info(.Grape)
+    assert gr.name == "Grape shot" && gr.reload == 0.9 && gr.rng == 1 && gr.ship == 0.55 && gr.town == 0.3
+    assert gr.slow == 0.0 && gr.splash == 0.45 && gr.splash_r == 1 && gr.moving && gr.dur == 0.45
+    let mo = ammo_info(.Mortar)
+    assert mo.name == "Mortar" && mo.reload == 2.2 && mo.rng == 3 && mo.ship == 0.7 && mo.town == 2.0
+    assert mo.slow == 0.0 && mo.splash == 0.5 && mo.splash_r == 1 && !mo.moving && mo.dur == 1.25
+    assert AMMO_ORDER.len() == 4
+    for k in AMMO_ORDER {
+        assert ammo_from_key(ammo_key(k)) is .Some(v) && v == k
+    }
+    assert ammo_from_key("cannon") is .None
+
+    let fo = struct_info(.Fort)
+    assert fo.name == "Island fort" && fo.cost.0 == 120 && fo.cost.1 == 80 && fo.hp == 260
+    assert fo.range == 3 && fo.balls == 2 && fo.dmg == 6 && fo.reload == 2.2 && fo.vision == 4
+    let tw = struct_info(.Tower)
+    assert tw.name == "Watchtower" && tw.cost.0 == 60 && tw.cost.1 == 40 && tw.hp == 160
+    assert tw.range == 0 && tw.balls == 0 && tw.dmg == 0 && tw.reload == 0.0 && tw.vision == 6
+    let dk = struct_info(.Dock)
+    assert dk.name == "Harbour" && dk.cost.0 == 90 && dk.cost.1 == 70 && dk.hp == 200
+    assert dk.range == 0 && dk.balls == 0 && dk.dmg == 0 && dk.reload == 0.0 && dk.vision == 4
+    for k in STRUCT_ORDER {
+        assert struct_from_key(struct_key(k)) is .Some(v) && v == k
+    }
+    assert struct_from_key("wall") is .None
+
+    assert upgrade_info(.Sails).key == "sails" && upgrade_info(.Sails).name == "Sails" && upgrade_info(.Sails).desc == "Speed"
+    assert upgrade_key(.Cannons) == "cannons" && upgrade_name(.Cannons) == "Cannons" && upgrade_desc(.Cannons) == "Damage"
+    assert upgrade_key(.Hull) == "hull" && upgrade_name(.Hull) == "Hull" && upgrade_desc(.Hull) == "Armor"
+    for k in UPGRADE_ORDER {
+        assert upgrade_from_key(upgrade_key(k)) is .Some(v) && v == k
+    }
+    assert upgrade_from_key("rudder") is .None
+
+    assert terrain_key(.Sea) == "sea" && terrain_key(.Island) == "island" && terrain_key(.Reef) == "reef"
+    assert terrain_key(.Wreck) == "wreck" && terrain_key(.Town) == "town"
+    assert terrain_from_key("reef") is .Some(v) && v == .Reef
+    assert terrain_from_key("lava") is .None
+    assert town_kind_key(.Home) == "home" && town_kind_key(.Port) == "port" && town_kind_key(.Lair) == "lair"
+    assert town_kind_from_key("lair") is .Some(v) && v == .Lair
+    assert town_kind_from_key("x") is .None
+
+    let ez = diff_info(0)
+    assert ez.name == "Easy" && ez.income == 0.55 && ez.dmg == 0.65 && ez.speed == 0.8 && ez.react == 2.4
+    assert ez.ships == 2 && ez.buy == 80.0 && ez.upg == 120.0 && ez.hp == 0.85 && ez.maxships == 4
+    let no = diff_info(1)
+    assert no.name == "Normal" && no.income == 0.8 && no.dmg == 0.85 && no.speed == 0.92 && no.react == 1.4
+    assert no.ships == 3 && no.buy == 45.0 && no.upg == 55.0 && no.hp == 1.0 && no.maxships == 5
+    let ha = diff_info(2)
+    assert ha.name == "Hard" && ha.income == 1.1 && ha.dmg == 1.05 && ha.speed == 1.0 && ha.react == 1.0
+    assert ha.ships == 3 && ha.buy == 20.0 && ha.upg == 20.0 && ha.hp == 1.0 && ha.maxships == 6
+    // out-of-range difficulty clamps instead of trapping
+    assert diff_info(9).name == "Hard" && diff_name(0) == "Easy" && diff_at(1).name == "Normal"
+}
+
+test "home spots" {
+    let h2 = homes(2)
+    assert h2.len() == 2
+    assert h2[0] == (0.04, 0.5) && h2[1] == (0.96, 0.5)
+    let h3 = homes(3)
+    assert h3.len() == 3 && h3[2] == (0.95, 0.5)
+    let h4 = homes(4)
+    assert h4.len() == 4 && h4[0] == (0.06, 0.14) && h4[3] == (0.94, 0.86)
+    let h5 = homes(5)
+    assert h5.len() == 5 && h5[4] == (0.05, 0.5)
+    let h6 = homes(6)
+    assert h6.len() == 6 && h6[5] == (0.95, 0.5)
+    let h7 = homes(7)
+    assert h7.len() == 7 && h7[6] == (0.5, 0.08)
+    let h8 = homes(8)
+    assert h8.len() == 8 && h8[7] == (0.5, 0.92) && h8[0] == (0.06, 0.14)
+    // clamped safely outside 2..8
+    assert homes(0).len() == 2 && homes(1).len() == 2 && homes(9).len() == 8 && homes(99).len() == 8
+    assert home_count(0) == 2 && home_count(5) == 5 && home_count(12) == 8
+    assert home_at(6, 5) == (0.95, 0.5)
+    assert home_at(8, 9) == (0.06, 0.86)
+}
+
+test "Cfg defaults and overrides" {
+    let d = Cfg.new()
+    assert d.humans == 1 && d.ai == 1 && d.allies == 0 && d.aiteam == 0 && d.diff == 0
+    assert d.listed == 0 && d.chat == 1 && d.shipcls == 1 && d.ammo == 1
+    assert d.weather == 0 && d.wind == 0 && d.chapter == ""
+    assert DEFAULT_CFG.humans == 1 && DEFAULT_CFG.chapter == "" && DEFAULT_CFG.chat == 1
+    let c = Cfg { humans: 3, ai: 2, chapter: "ch2", weather: 1 }
+    assert c.humans == 3 && c.ai == 2 && c.chapter == "ch2" && c.weather == 1
+    assert c.allies == 0 && c.chat == 1 && c.shipcls == 1 && c.ammo == 1 && c.listed == 0
+    let c2 = Cfg { humans: 6, ..c.clone() }
+    assert c2.humans == 6 && c2.ai == 2 && c2.chapter == "ch2"
+    assert c.humans == 3
+}

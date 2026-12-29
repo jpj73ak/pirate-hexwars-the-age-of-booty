@@ -1,0 +1,350 @@
+namespace booty.server
+
+// HTTP response helpers, security headers, MIME table and strict static-file safety.
+// Mirrors server.py's CSP/headers/MIME/safe_static rules (SECURITY.md).
+
+pub const VERSION: str = "0.15.0"
+
+/// Security headers present on every response we write (including 404/405/403/400).
+pub const SEC_HEADERS: str = "Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws: wss:; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\nX-Frame-Options: DENY\r\nPermissions-Policy: camera=(), microphone=(), geolocation=(), payment=()\r\nCross-Origin-Opener-Policy: same-origin\r\n"
+
+pub const MAX_STATIC: u64 = 8u64 * 1024u64 * 1024u64
+pub const CACHE_MAX_BYTES: u64 = 32u64 * 1024u64 * 1024u64
+pub const CACHE_MAX_ENTRIES: u64 = 512u64
+
+/// Build a buffered HTTP response carrying the security headers plus `extra` (CRLF lines).
+pub fn make_response(status: u16, move ctype: str, move body: http.Body, extra: str) -> http.Response {
+    let h: str = SEC_HEADERS
+    if extra.len() > 0u64 {
+        h.push(extra)
+    }
+    http.Response { status: status, content_type: ctype, headers: h, body: body }
+}
+
+
+pub fn text_response(status: u16, move body: str, extra: str) -> http.Response {
+    make_response(status, "text/plain; charset=utf-8", http.Body.Text(move body), extra)
+}
+
+pub fn json_response(status: u16, move body: str, extra: str) -> http.Response {
+    make_response(status, "application/json", http.Body.Text(move body), extra)
+}
+
+/// `405 Method Not Allowed` fixed text with `Allow: GET, HEAD`.
+pub fn method_not_allowed() -> http.Response {
+    text_response(405u16, "Method not allowed\n", "Allow: GET, HEAD\r\n")
+}
+
+pub fn not_found() -> http.Response {
+    text_response(404u16, "Not found\n", "")
+}
+
+/// Map a request path's extension (ASCII lowercase) to a Content-Type, identical to server.py.
+pub fn mime_for(path: str) -> str {
+    let dot: Option<u64> = last_dot(path)
+    let ext: str = match dot {
+        Option.Some(d) => ascii_lower(path[d..path.len()]),
+        Option.None => "",
+    }
+    // Compare byte-wise without allocating: ascii_lower returns owned lowercase ext.
+    if ext == ".html" { "text/html; charset=utf-8" }
+    else if ext == ".js" { "text/javascript; charset=utf-8" }
+    else if ext == ".mjs" { "text/javascript; charset=utf-8" }
+    else if ext == ".css" { "text/css; charset=utf-8" }
+    else if ext == ".json" { "application/json" }
+    else if ext == ".webmanifest" { "application/manifest+json" }
+    else if ext == ".svg" { "image/svg+xml" }
+    else if ext == ".png" { "image/png" }
+    else if ext == ".jpg" { "image/jpeg" }
+    else if ext == ".ico" { "image/x-icon" }
+    else if ext == ".woff2" { "font/woff2" }
+    else if ext == ".txt" { "text/plain; charset=utf-8" }
+    else if ext == ".map" { "application/json" }
+    else if ext == ".wasm" { "application/wasm" }
+    else { "application/octet-stream" }
+}
+
+priv fn last_dot(s: str) -> Option<u64> {
+    let i: u64 = s.len()
+    let slash: u64 = 0u64
+    let mut_found: bool = false
+    let found: bool = false
+    let at: u64 = 0u64
+    while i > 0u64 {
+        i -= 1u64
+        let c: u8 = s.byte(i)
+        if c == 0x2fu8 { break }
+        if c == 0x2eu8 && !found {
+            found = true
+            at = i
+        }
+    }
+    let _ = slash
+    let _ = mut_found
+    if found { Option.Some(at) } else { Option.None }
+}
+
+pub fn ascii_lower(s: str) -> str {
+    let out: str = ""
+    for c in s.chars() {
+        let u: u32 = if c >= 0x41u32 && c <= 0x5au32 { c + 32u32 } else { c }
+        match std.text.Char.check(u) {
+            Option.Some(ch) => std.text.push_char(mut out, ch),
+            Option.None => (),
+        }
+    }
+    out
+}
+
+/// Last path segment (basename).
+pub fn basename(path: str) -> str {
+    let i: u64 = path.len()
+    while i > 0u64 {
+        i -= 1u64
+        if path.byte(i) == 0x2fu8 { return path[i + 1u64..path.len()].clone() }
+    }
+    path.clone()
+}
+
+/// Vite hashed-asset rule: `-[A-Za-z0-9_-]{8,}\.(js|css|woff2|png|svg)$` on the basename.
+pub fn is_hashed_name(path: str) -> bool {
+    let base: str = basename(path)
+    let ext_len: u64 = if base.ends_with(".js") { 3u64 }
+        else if base.ends_with(".css") { 4u64 }
+        else if base.ends_with(".woff2") { 6u64 }
+        else if base.ends_with(".png") { 4u64 }
+        else if base.ends_with(".svg") { 4u64 }
+        else { return false }
+    if base.len() <= ext_len { return false }
+    let stem_len: u64 = base.len() - ext_len
+    // find a '-' in the stem with at least 8 allowed chars after it
+    let p: u64 = 0u64
+    while p < stem_len {
+        if base.byte(p) == 0x2du8 {
+            let tail_len: u64 = stem_len - p - 1u64
+            if tail_len >= 8u64 {
+                let q: u64 = p + 1u64
+                let all_ok: bool = true
+                while q < stem_len {
+                    let c: u8 = base.byte(q)
+                    let ok: bool = (c >= 0x41u8 && c <= 0x5au8) || (c >= 0x61u8 && c <= 0x7au8) || (c >= 0x30u8 && c <= 0x39u8) || c == 0x5fu8 || c == 0x2du8
+                    if !ok { all_ok = false }
+                    q += 1u64
+                }
+                if all_ok { return true }
+            }
+        }
+        p += 1u64
+    }
+    false
+}
+
+pub fn cache_control_for(path: str) -> str {
+    if is_hashed_name(path) { "public, max-age=31536000, immutable" } else { "no-cache" }
+}
+
+// ------------------------------------------------------------------ strict static path safety
+
+/// Strict percent-decode of a raw path into bytes; returns None for malformed escapes or NUL.
+pub fn percent_decode(raw: str) -> Option<Vec<u8>> {
+    let out: Vec<u8> = Vec.with_capacity<u8>(raw.len())
+    let i: u64 = 0u64
+    while i < raw.len() {
+        let c: u8 = raw.byte(i)
+        if c == 0x25u8 {
+            if i + 2u64 >= raw.len() { return Option.None }
+            let h1: Option<u32> = hex_nibble(raw.byte(i + 1u64))
+            let h2: Option<u32> = hex_nibble(raw.byte(i + 2u64))
+            let a: u32 = h1 ?? return Option.None
+            let b: u32 = h2 ?? return Option.None
+            out.push_byte(((a << 4u32) | b).to_u8())
+            i += 3u64
+        } else {
+            out.push_byte(c)
+            i += 1u64
+        }
+    }
+    Option.Some(move out)
+}
+
+priv fn hex_nibble(c: u8) -> Option<u32> {
+    if c >= 0x30u8 && c <= 0x39u8 { Option.Some((c - 0x30u8).to_u32()) }
+    else if c >= 0x61u8 && c <= 0x66u8 { Option.Some((c - 0x61u8).to_u32() + 10u32) }
+    else if c >= 0x41u8 && c <= 0x46u8 { Option.Some((c - 0x41u8).to_u32() + 10u32) }
+    else { Option.None }
+}
+
+/// True when resolved path `full` is inside `root_real` (both absolute, symlinks resolved).
+pub fn path_within(root_real: str, full: str) -> bool {
+    if full == root_real { return true }
+    if root_real == "/" { return full.starts_with("/") }
+    if full.len() <= root_real.len() { return false }
+    if !full.starts_with(root_real) { return false }
+    full.byte(root_real.len()) == 0x2fu8
+}
+
+/// Map a raw request path to an existing regular file inside `root_real`, or None.
+/// Rejects traversal, encoded tricks, NUL/backslash/control chars, dotfiles, >120-byte segments,
+/// non-printable bytes, and symlink escapes (parity with server.py `safe_static`).
+pub fn safe_static(root_real: str, raw_path: str) -> Option<str> needs { std.sys.Fs } {
+    if raw_path.len() == 0u64 { return Option.None }
+    if !raw_path.starts_with("/") { return Option.None }
+    // Reject raw NUL / backslash / control bytes before decoding.
+    for i in 0..raw_path.len() {
+        let c: u8 = raw_path.byte(i)
+        if c == 0x00u8 || c == 0x5cu8 || c < 0x20u8 || c == 0x7fu8 { return Option.None }
+    }
+    let decoded_b: Vec<u8> = percent_decode(raw_path) ?? return Option.None
+    let decoded_r: std.Result<str, std.Malformed> = try std.text.from_utf8_slice(decoded_b.view_of())
+    let decoded: str = match decoded_r {
+        std.Result.Ok(s) => s,
+        std.Result.Err(_) => return Option.None,
+    }
+    if !decoded.starts_with("/") { return Option.None }
+    // Split on '/', drop empty segments, validate each.
+    let rel: str = ""
+    let start: u64 = 0u64
+    let i: u64 = 0u64
+    while i <= decoded.len() {
+        if i == decoded.len() || decoded.byte(i) == 0x2fu8 {
+            if i > start {
+                let seg: str = decoded[start..i]
+                if seg == "." || seg == ".." { return Option.None }
+                if seg.byte(0u64) == 0x2eu8 { return Option.None }
+                if seg.len() > 120u64 { return Option.None }
+                for j in 0..seg.len() {
+                    let c: u8 = seg.byte(j)
+                    if c <= 31u8 || c >= 127u8 { return Option.None }
+                }
+                if rel.len() > 0u64 { rel.push("/") }
+                rel.push(seg)
+            }
+            start = i + 1u64
+        }
+        i += 1u64
+    }
+    if rel.len() == 0u64 { rel.push("index.html") }
+    let joined: str = root_real.clone()
+    joined.push("/")
+    joined.push(rel)
+    let full_r: std.Result<str, std.sys.IoError> = try std.sys.Fs.resolve(joined)
+    let full: str = match full_r {
+        std.Result.Ok(p) => p,
+        std.Result.Err(_) => return Option.None,
+    }
+    if !path_within(root_real, full) { return Option.None }
+    let st_r: std.Result<std.sys.Stat, std.sys.IoError> = try std.sys.Fs.stat(full)
+    let st: std.sys.Stat = match st_r {
+        std.Result.Ok(s) => s,
+        std.Result.Err(_) => return Option.None,
+    }
+    let mut_full: str = full.clone()
+    if st.kind is std.sys.FileKind.Dir {
+        mut_full = full.clone()
+        mut_full.push("/index.html")
+        let r2: std.Result<str, std.sys.IoError> = try std.sys.Fs.resolve(mut_full)
+        mut_full = match r2 {
+            std.Result.Ok(p) => p,
+            std.Result.Err(_) => return Option.None,
+        }
+        if !path_within(root_real, mut_full) { return Option.None }
+    }
+    let st2_r: std.Result<std.sys.Stat, std.sys.IoError> = try std.sys.Fs.stat(mut_full)
+    let st2: std.sys.Stat = match st2_r {
+        std.Result.Ok(s) => s,
+        std.Result.Err(_) => return Option.None,
+    }
+    if !(st2.kind is std.sys.FileKind.File) { return Option.None }
+    Option.Some(move mut_full)
+}
+
+/// Bounded static file cache keyed by resolved path (mtime + length validated on each hit).
+pub struct FileCache {
+    pub entries: Vec<CacheEntry>,
+    pub total: u64,
+}
+
+pub struct CacheEntry {
+    pub path: str,
+    pub mtime_ns: i64,
+    pub size: u64,
+    pub data: Vec<u8>,
+}
+
+pub fn FileCache.new() -> FileCache {
+    FileCache { entries: Vec.new(), total: 0u64 }
+}
+
+pub fn FileCache.lookup(c: FileCache, path: str, mtime_ns: i64, size: u64) -> Option<Vec<u8>> {
+    let i: u64 = 0u64
+    while i < c.entries.len() {
+        if c.entries.get_view(i) is Option.Some(e) {
+            if e.path == path && e.mtime_ns == mtime_ns && e.size == size {
+                return Option.Some(e.data.clone())
+            }
+        }
+        i += 1u64
+    }
+    Option.None
+}
+
+pub fn FileCache.put(mut c: FileCache, path: str, mtime_ns: i64, size: u64, move data: Vec<u8>) {
+    // drop any old entry for the same path
+    let i: u64 = 0u64
+    while i < c.entries.len() {
+        if c.entries.get_view(i) is Option.Some(e) {
+            if e.path == path {
+                let old_sz: u64 = e.size
+                match c.entries.try_remove(i) {
+                    Option.Some(old) => { let _ = old },
+                    Option.None => (),
+                }
+                if c.total >= old_sz { c.total -= old_sz } else { c.total = 0u64 }
+                continue
+            }
+        }
+        i += 1u64
+    }
+    if size > CACHE_MAX_BYTES {
+        return
+    }
+    if c.total + size > CACHE_MAX_BYTES || c.entries.len() >= CACHE_MAX_ENTRIES {
+        c.entries.clear()
+        c.total = 0u64
+    }
+    c.entries.push(CacheEntry { path: path.clone(), mtime_ns: mtime_ns, size: size, data: move data })
+    c.total += size
+}
+
+/// Outcome of a static request: the file payload + headers, or None (404).
+pub struct StaticHit {
+    pub data: Vec<u8>,
+    pub ctype: str,
+    pub cache_control: str,
+}
+
+pub fn serve_static(mut cache: FileCache, root_real: str, raw_path: str) -> Option<StaticHit> needs { std.sys.Fs } {
+    let full: str = safe_static(root_real, raw_path) ?? return Option.None
+    let st_r: std.Result<std.sys.Stat, std.sys.IoError> = try std.sys.Fs.stat(full)
+    let st: std.sys.Stat = match st_r {
+        std.Result.Ok(s) => s,
+        std.Result.Err(_) => return Option.None,
+    }
+    let size: u64 = st.len
+    if size > MAX_STATIC { return Option.None }
+    let mtime_ns: i64 = st.modified.ns
+    let ctype: str = mime_for(full)
+    let cc: str = cache_control_for(full)
+    match cache.lookup(full, mtime_ns, size) {
+        Option.Some(data) => return Option.Some(StaticHit { data: move data, ctype: ctype, cache_control: cc }),
+        Option.None => (),
+    }
+    let rd: std.Result<std.bytes.Bytes, std.sys.IoError> = try std.sys.Fs.read_regular_bounded(full, MAX_STATIC)
+    let bytes: std.bytes.Bytes = match rd {
+        std.Result.Ok(b) => b,
+        std.Result.Err(_) => return Option.None,
+    }
+    let data: Vec<u8> = std.bytes.Bytes.into_vec(bytes)
+    cache.put(full, mtime_ns, data.len(), data.clone())
+    Option.Some(StaticHit { data: move data, ctype: ctype, cache_control: cc })
+}

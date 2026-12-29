@@ -1,0 +1,158 @@
+namespace booty.sim
+
+priv fn in_strs(xs: [str], target: str) -> bool {
+    for x in xs { if x == target { return true } }
+    false
+}
+
+pub fn World.push_event(mut w: World, move ev: Event) {
+    w.events.push(ev)
+    if w.events.len() > 6000 {
+        w.events.drop_front(3000)
+    }
+}
+
+pub fn World.pop_events(mut w: World) -> Vec<Event> {
+    std.mem.replace(mut w.events, Vec.new())
+}
+
+pub fn World.snd_full(mut w: World, name: str, pos: Option<(f64, f64)>, vol: f64, team: TeamFilter) {
+    w.push_event(Event.Snd { pos: pos, n: name.clone(), vol: vol, team: team.clone() })
+}
+
+pub fn World.snd_at(mut w: World, name: str, pos: (f64, f64)) {
+    w.snd_full(name, .Some(pos), 1.0, .All)
+}
+
+pub fn World.snd_at_vol(mut w: World, name: str, pos: (f64, f64), vol: f64) {
+    w.snd_full(name, .Some(pos), vol, .All)
+}
+
+pub fn World.snd_team(mut w: World, name: str, team: TeamFilter, vol: f64) {
+    w.snd_full(name, .None, vol, team)
+}
+
+pub fn World.snd_global(mut w: World, name: str, vol: f64) {
+    w.snd_full(name, .None, vol, .All)
+}
+
+pub fn World.log(mut w: World, text: str, col: booty.core.Rgb) {
+    w.push_event(Event.Log { pos: .None, text: text.clone(), col: col, team: .All })
+}
+
+pub fn World.log_team(mut w: World, text: str, col: booty.core.Rgb, team: Option<u32>, pos: Option<(f64, f64)>) {
+    let tf: TeamFilter = match team { .Some(t) => .One(t), .None => .All }
+    w.push_event(Event.Log { pos: pos, text: text.clone(), col: col, team: tf })
+}
+
+pub fn World.floaty(mut w: World, pos: (f64, f64), text: str, col: booty.core.Rgb, small: bool) {
+    w.push_event(Event.Floaty { pos: pos, text: text.clone(), col: col, small: small })
+}
+
+pub fn World.floaty_big(mut w: World, pos: (f64, f64), text: str, col: booty.core.Rgb) {
+    w.floaty(pos, text, col, false)
+}
+
+pub fn World.alert_full(mut w: World, tid: u32, pos: (f64, f64), a: str, text: str, col: booty.core.Rgb, urgent: bool) {
+    if !w.fogs.contains(tid) { return }
+    let cd = w.alert_cd.lookup(tid) ?? 0.0
+    if !urgent && w.time < cd { return }
+    w.alert_cd.insert(tid, w.time + 1.0)
+    w.push_event(Event.Alert { pos: pos, a: a.clone(), text: text.clone(), col: col, team: tid })
+}
+
+pub fn World.town_alert(mut w: World, ti: u32) {
+    let owner = w.towns[ti.to_u64()].owner
+    if owner == booty.core.NEUTRAL { return }
+    let tid = w.team_id(owner)
+    if !w.is_human_team(tid) { return }
+    let tid2 = w.towns[ti.to_u64()].id
+    let at = w.alert_town.lookup(tid2) ?? 0.0
+    if w.time < at { return }
+    let acd = w.alert_cd.lookup(tid) ?? 0.0
+    if w.time < acd { return }
+    w.alert_town.insert(tid2, w.time + 8.0)
+    let pos = w.towns[ti.to_u64()].pos
+    let name = w.towns[ti.to_u64()].name.clone()
+    w.alert_full(tid, pos, "town", "${name} is under attack!", fcol(owner), false)
+}
+
+pub fn World.struct_alert(mut w: World, si: u32) {
+    let owner = w.structs[si.to_u64()].owner
+    if owner == booty.core.NEUTRAL { return }
+    let tid = w.team_id(owner)
+    let key = 1000u32 + w.structs[si.to_u64()].id
+    let at = w.alert_town.lookup(key) ?? 0.0
+    if w.time < at { return }
+    let acd = w.alert_cd.lookup(tid) ?? 0.0
+    if w.time < acd { return }
+    w.alert_town.insert(key, w.time + 8.0)
+    let pos = w.structs[si.to_u64()].pos
+    let low = ascii_lower(w.structs[si.to_u64()].name)
+    w.alert_full(tid, pos, "town", "Your ${low} is under attack!", fcol(owner), false)
+}
+
+pub fn World.bark(mut w: World, si: u32, ev: str) {
+    let chat = w.cfg.chat
+    let faction = w.ships[si.to_u64()].faction
+    let is_ai = w.is_ai(faction)
+    let allowed: bool = if chat == 0 {
+        in_strs(["sink", "low", "capture", "treasure", "rescue", "kill"], ev)
+    } else if chat >= 2 {
+        in_strs(["move", "attack", "hold", "hit", "low", "upgrade", "loot", "discover", "sink", "kill", "idle", "capture", "map", "treasure", "rescue"], ev)
+    } else if is_ai {
+        in_strs(["sink", "kill", "capture"], ev)
+    } else {
+        in_strs(["sink", "kill", "low", "capture", "treasure", "rescue", "map", "discover"], ev)
+    }
+    if !allowed { return }
+    let sfaction = faction
+    let shex = w.ships[si.to_u64()].hex
+    let teams: Vec<u32> = []
+    let hn = w.human_f.len()
+    let hi: u64 = 0
+    while hi < hn {
+        let hf = w.human_f[hi]
+        let htid = w.team_id(hf)
+        let ok = w.same_team(hf, sfaction)
+        if !ok {
+            match w.fogs.get_view(htid) {
+                .Some(fog) => { if fog.vis.contains(shex) { ok = true } }
+                .None => {}
+            }
+        }
+        if ok && !teams.contains(htid) { teams.push(htid) }
+        hi += 1
+    }
+    teams.sort()
+    let teams2: Vec<u32> = []
+    for t in teams {
+        let cd = w.bark_cd.lookup(t) ?? 0.0
+        if w.time >= cd { teams2.push(t) }
+    }
+    if teams2.is_empty() { return }
+    if ev != "sink" && w.time < w.ships[si.to_u64()].bark_t { return }
+    let cap_name = w.ships[si.to_u64()].captain.name.clone()
+    let cap_arch = w.ships[si.to_u64()].captain.arch.clone()
+    let lines = bark_lines(cap_name, cap_arch, ev)
+    if lines.len() == 0 { return }
+    let text = match choose_line(mut w.rng, lines) {
+        .Some(t) => t,
+        .None => return
+    }
+    w.ships[si.to_u64()].bark_t = w.time + (if chat >= 2 { 12.0 } else { 30.0 })
+    w.ships[si.to_u64()].say_text = .Some(text.clone())
+    w.ships[si.to_u64()].say_t = 3.4
+    let urgent = in_strs(["sink", "low", "capture", "treasure", "rescue"], ev)
+    let gap: f64 = if chat >= 2 {
+        if urgent { 4.0 } else { 8.0 }
+    } else {
+        if urgent { 8.0 } else { 18.0 }
+    }
+    for t in teams2 {
+        w.bark_cd.insert(t, w.time + gap)
+    }
+    let pos = w.ships[si.to_u64()].pos
+    let sid = w.ships[si.to_u64()].sid
+    w.push_event(Event.Bark { pos: pos, sid: sid, text: text, teams: teams2 })
+}

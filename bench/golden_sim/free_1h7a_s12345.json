@@ -1,0 +1,6909 @@
+{
+ "name": "free_1h7a_s12345",
+ "cfg_key": "free_1h7a",
+ "cfg": {
+  "humans": 1,
+  "ai": 7,
+  "diff": 2,
+  "weather": 1,
+  "wind": 1,
+  "shipcls": 1,
+  "ammo": 1
+ },
+ "seed": 12345,
+ "art_seed": 424242,
+ "scenario": null,
+ "ticks": 450,
+ "variant": "default",
+ "setup": null,
+ "dt": 0.03333333333333333,
+ "command_count": 44,
+ "commands": [
+  {
+   "tick": 1,
+   "cmd": {
+    "cmd": "fortify",
+    "f": 0,
+    "town": 0
+   },
+   "outcome": "bool(true)"
+  },
+  {
+   "tick": 2,
+   "cmd": {
+    "cmd": "upgrade",
+    "f": 0,
+    "sids": [
+     1
+    ],
+    "kind": "cannons"
+   },
+   "outcome": "count(0)"
+  },
+  {
+   "tick": 4,
+   "cmd": {
+    "cmd": "ammo",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "kind": "chain"
+   },
+   "outcome": "count(3)"
+  },
+  {
+   "tick": 6,
+   "cmd": {
+    "cmd": "move",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "hex": [
+     8,
+     5
+    ]
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 12,
+   "cmd": {
+    "cmd": "smart",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "pt": [
+     3050.0,
+     416.41
+    ]
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 20,
+   "cmd": {
+    "cmd": "stop",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ]
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 24,
+   "cmd": {
+    "cmd": "patrol",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "pt": [
+     3050.0,
+     2009.897
+    ]
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 30,
+   "cmd": {
+    "cmd": "dock",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ]
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 36,
+   "cmd": {
+    "cmd": "upgrade",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "kind": "sails"
+   },
+   "outcome": "count(0)"
+  },
+  {
+   "tick": 38,
+   "cmd": {
+    "cmd": "ammo",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "kind": "grape"
+   },
+   "outcome": "count(3)"
+  },
+  {
+   "tick": 42,
+   "cmd": {
+    "cmd": "fortify",
+    "f": 0,
+    "town": 0
+   },
+   "outcome": "bool(false)"
+  },
+  {
+   "tick": 48,
+   "cmd": {
+    "cmd": "build",
+    "f": 0,
+    "town": null,
+    "kind": "brig"
+   },
+   "outcome": "bool(false)"
+  },
+  {
+   "tick": 54,
+   "cmd": {
+    "cmd": "build",
+    "f": 0,
+    "town": 0,
+    "kind": "sloop"
+   },
+   "outcome": "bool(false)"
+  },
+  {
+   "tick": 60,
+   "cmd": {
+    "cmd": "smart",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "pt": [
+     230.0,
+     1213.154
+    ]
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 60,
+   "cmd": {
+    "cmd": "hail",
+    "f": 0,
+    "sid": 1
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 66,
+   "cmd": {
+    "cmd": "build_struct",
+    "f": 0,
+    "kind": "fort",
+    "hex": [
+     0,
+     0
+    ]
+   },
+   "outcome": "bool(false)"
+  },
+  {
+   "tick": 72,
+   "cmd": {
+    "cmd": "build_struct",
+    "f": 0,
+    "kind": "tower",
+    "hex": [
+     0,
+     0
+    ]
+   },
+   "outcome": "bool(false)"
+  },
+  {
+   "tick": 78,
+   "cmd": {
+    "cmd": "build_struct",
+    "f": 0,
+    "kind": "dock",
+    "hex": [
+     0,
+     0
+    ]
+   },
+   "outcome": "bool(false)"
+  },
+  {
+   "tick": 84,
+   "cmd": {
+    "cmd": "upgrade",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "kind": "hull"
+   },
+   "outcome": "count(0)"
+  },
+  {
+   "tick": 86,
+   "cmd": {
+    "cmd": "ammo",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "kind": "mortar"
+   },
+   "outcome": "count(3)"
+  },
+  {
+   "tick": 120,
+   "cmd": {
+    "cmd": "move",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "hex": [
+     10,
+     7
+    ]
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 130,
+   "cmd": {
+    "cmd": "smart",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "pt": [
+     3110.0,
+     1213.154
+    ]
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 140,
+   "cmd": {
+    "cmd": "upgrade",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "kind": "cannons"
+   },
+   "outcome": "count(0)"
+  },
+  {
+   "tick": 142,
+   "cmd": {
+    "cmd": "ammo",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "kind": "round"
+   },
+   "outcome": "count(3)"
+  },
+  {
+   "tick": 150,
+   "cmd": {
+    "cmd": "build",
+    "f": 0,
+    "town": 0,
+    "kind": "galleon"
+   },
+   "outcome": "bool(false)"
+  },
+  {
+   "tick": 160,
+   "cmd": {
+    "cmd": "patrol",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "pt": [
+     1670.0,
+     243.205
+    ]
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 170,
+   "cmd": {
+    "cmd": "dock",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ]
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 180,
+   "cmd": {
+    "cmd": "smart",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "pt": [
+     1670.0,
+     2113.82
+    ]
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 210,
+   "cmd": {
+    "cmd": "move",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "hex": [
+     11,
+     4
+    ]
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 220,
+   "cmd": {
+    "cmd": "build_struct",
+    "f": 0,
+    "kind": "fort",
+    "hex": [
+     0,
+     0
+    ]
+   },
+   "outcome": "bool(false)"
+  },
+  {
+   "tick": 240,
+   "cmd": {
+    "cmd": "ammo",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "kind": "chain"
+   },
+   "outcome": "count(3)"
+  },
+  {
+   "tick": 250,
+   "cmd": {
+    "cmd": "stop",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ]
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 250,
+   "cmd": {
+    "cmd": "cutscene_next",
+    "f": 0
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 270,
+   "cmd": {
+    "cmd": "smart",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "pt": [
+     830.0,
+     520.333
+    ]
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 300,
+   "cmd": {
+    "cmd": "upgrade",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "kind": "sails"
+   },
+   "outcome": "count(0)"
+  },
+  {
+   "tick": 320,
+   "cmd": {
+    "cmd": "dock",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ]
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 340,
+   "cmd": {
+    "cmd": "fortify",
+    "f": 0,
+    "town": 0
+   },
+   "outcome": "bool(false)"
+  },
+  {
+   "tick": 360,
+   "cmd": {
+    "cmd": "smart",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "pt": [
+     830.0,
+     1836.692
+    ]
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 380,
+   "cmd": {
+    "cmd": "patrol",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "pt": [
+     2510.0,
+     520.333
+    ]
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 390,
+   "cmd": {
+    "cmd": "build",
+    "f": 0,
+    "town": null,
+    "kind": "brig"
+   },
+   "outcome": "bool(false)"
+  },
+  {
+   "tick": 400,
+   "cmd": {
+    "cmd": "hail",
+    "f": 0,
+    "sid": 1
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 410,
+   "cmd": {
+    "cmd": "upgrade",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "kind": "hull"
+   },
+   "outcome": "count(0)"
+  },
+  {
+   "tick": 412,
+   "cmd": {
+    "cmd": "ammo",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "kind": "grape"
+   },
+   "outcome": "count(3)"
+  },
+  {
+   "tick": 430,
+   "cmd": {
+    "cmd": "move",
+    "f": 0,
+    "sids": [
+     1,
+     2,
+     3
+    ],
+    "hex": [
+     6,
+     12
+    ]
+   },
+   "outcome": "none"
+  }
+ ],
+ "event_count": 817,
+ "event_kinds": {
+  "lightning": 5,
+  "snd": 314,
+  "floaty": 98,
+  "spark": 3,
+  "log": 20,
+  "order": 13,
+  "gift": 7,
+  "muzzle": 139,
+  "splash": 31,
+  "shake": 93,
+  "impact": 93,
+  "mission_done": 1
+ },
+ "events": [
+  "0|k=lightning|pos=209928257,117054318",
+  "0|k=snd|pos=209928257,117054318|n=thunder|vol=750000|team=all",
+  "1|k=snd|pos=290000000,416410162|n=upgrade|vol=1000000|team=all",
+  "1|k=floaty|pos=290000000,416410162|text=FORTIFIED! T1|col=255,230,120|small=0",
+  "1|k=spark|pos=290000000,416410162|n=24|col=255,220,100",
+  "1|k=log|pos=-|text=Siren Sound fortified to tier 1|col=255,225,120|team=one:0",
+  "2|k=snd|pos=-|n=error|vol=1000000|team=one:0",
+  "2|k=log|pos=-|text=Dock at a friendly town with enough Gold & Wood (or already max tier)|col=255,180,120|team=one:0",
+  "4|k=snd|pos=-|n=select|vol=600000|team=one:0",
+  "6|k=order|pos=590000000,728179307|col=255,255,160|team=0",
+  "6|k=snd|pos=-|n=order|vol=1000000|team=one:0",
+  "12|k=order|pos=3050000000,416410162|col=255,255,160|team=0",
+  "12|k=snd|pos=-|n=order|vol=1000000|team=one:0",
+  "15|k=floaty|pos=2930000000,1109230485|text=+83g salvage|col=255,225,110|small=0",
+  "15|k=snd|pos=2930000000,1109230485|n=coin|vol=1000000|team=all",
+  "15|k=spark|pos=2930000000,1109230485|n=16|col=255,220,100",
+  "24|k=order|pos=3050000000,2009896904|col=160,240,150|team=0",
+  "24|k=log|pos=-|text=3 ship(s) patrolling|col=170,240,160|team=one:0",
+  "24|k=snd|pos=-|n=order|vol=1000000|team=one:0",
+  "36|k=snd|pos=-|n=error|vol=1000000|team=one:0",
+  "36|k=log|pos=-|text=Dock at a friendly town with enough Gold & Wood (or already max tier)|col=255,180,120|team=one:0",
+  "38|k=snd|pos=-|n=select|vol=600000|team=one:0",
+  "42|k=snd|pos=-|n=error|vol=1000000|team=one:0",
+  "42|k=log|pos=-|text=Cannot fortify (max tier or not enough Gold/Wood)|col=255,180,120|team=one:0",
+  "48|k=snd|pos=-|n=error|vol=1000000|team=one:0",
+  "48|k=log|pos=-|text=Need 90g 60w and fewer than 6 ships|col=255,180,120|team=one:0",
+  "54|k=snd|pos=-|n=error|vol=1000000|team=one:0",
+  "54|k=log|pos=-|text=Need 60g 30w and fewer than 6 ships|col=255,180,120|team=one:0",
+  "60|k=order|pos=230000000,1213153533|col=255,255,160|team=0",
+  "60|k=snd|pos=-|n=order|vol=1000000|team=one:0",
+  "66|k=snd|pos=-|n=error|vol=1000000|team=one:0",
+  "66|k=log|pos=-|text=Need 120g 80w and an empty island next to one of your ships|col=255,180,120|team=one:0",
+  "72|k=snd|pos=-|n=error|vol=1000000|team=one:0",
+  "72|k=log|pos=-|text=Need 60g 40w and an empty island next to one of your ships|col=255,180,120|team=one:0",
+  "78|k=snd|pos=-|n=error|vol=1000000|team=one:0",
+  "78|k=log|pos=-|text=Need 90g 70w and an empty island next to one of your ships|col=255,180,120|team=one:0",
+  "84|k=snd|pos=-|n=error|vol=1000000|team=one:0",
+  "84|k=log|pos=-|text=Dock at a friendly town with enough Gold & Wood (or already max tier)|col=255,180,120|team=one:0",
+  "86|k=snd|pos=-|n=select|vol=600000|team=one:0",
+  "96|k=lightning|pos=1274480483,945766695",
+  "96|k=snd|pos=1274480483,945766695|n=thunder|vol=750000|team=all",
+  "99|k=snd|pos=290000000,1732768775|n=jingle|vol=1000000|team=all",
+  "99|k=gift|pos=290000000,1732768775|faction=1",
+  "99|k=floaty|pos=290000000,1732768775|text=PRESENT!|col=225,200,140|small=0",
+  "113|k=snd|pos=2870000000,728179307|n=jingle|vol=1000000|team=all",
+  "113|k=gift|pos=2870000000,728179307|faction=3",
+  "113|k=floaty|pos=2870000000,728179307|text=PRESENT!|col=255,225,120|small=0",
+  "115|k=snd|pos=110000000,1490281662|n=jingle|vol=1000000|team=all",
+  "115|k=gift|pos=110000000,1490281662|faction=4",
+  "115|k=floaty|pos=110000000,1490281662|text=PRESENT!|col=190,230,255|small=0",
+  "116|k=snd|pos=3230000000,2183101985|n=jingle|vol=1000000|team=all",
+  "116|k=gift|pos=3230000000,2183101985|faction=2",
+  "116|k=floaty|pos=3230000000,2183101985|text=PRESENT!|col=255,225,120|small=0",
+  "120|k=order|pos=710000000,936025404|col=255,255,160|team=0",
+  "120|k=snd|pos=-|n=order|vol=1000000|team=one:0",
+  "130|k=order|pos=3110000000,1213153533|col=255,255,160|team=0",
+  "130|k=snd|pos=-|n=order|vol=1000000|team=one:0",
+  "136|k=floaty|pos=290000000,416410162|text=+16g +10w|col=255,228,120|small=0",
+  "140|k=snd|pos=-|n=error|vol=1000000|team=one:0",
+  "140|k=log|pos=-|text=Dock at a friendly town with enough Gold & Wood (or already max tier)|col=255,180,120|team=one:0",
+  "142|k=snd|pos=-|n=select|vol=600000|team=one:0",
+  "142|k=floaty|pos=1430000000,2252384018|text=+57g salvage|col=255,225,110|small=0",
+  "142|k=snd|pos=1430000000,2252384018|n=coin|vol=1000000|team=all",
+  "142|k=spark|pos=1430000000,2252384018|n=16|col=255,220,100",
+  "150|k=snd|pos=-|n=error|vol=1000000|team=one:0",
+  "150|k=log|pos=-|text=Need 160g 110w and fewer than 6 ships|col=255,180,120|team=one:0",
+  "160|k=order|pos=1670000000,243205081|col=160,240,150|team=0",
+  "160|k=log|pos=-|text=3 ship(s) patrolling|col=170,240,160|team=one:0",
+  "160|k=snd|pos=-|n=order|vol=1000000|team=one:0",
+  "164|k=snd|pos=1970000000,1940614872|n=jingle|vol=1000000|team=all",
+  "164|k=gift|pos=1970000000,1940614872|faction=7",
+  "164|k=floaty|pos=1970000000,1940614872|text=PRESENT!|col=190,230,255|small=0",
+  "180|k=order|pos=1670000000,2113819953|col=255,255,160|team=0",
+  "180|k=snd|pos=-|n=order|vol=1000000|team=one:0",
+  "192|k=lightning|pos=2925438380,1588985559",
+  "192|k=snd|pos=2925438380,1588985559|n=thunder|vol=750000|team=all",
+  "194|k=muzzle|pos=354876551,1487095532|toward=403407200,1382552259|to=397681603,1386698302|dur=550000|firework=1|ammo=round",
+  "194|k=snd|pos=354876551,1487095532|n=splash|vol=1000000|team=all",
+  "201|k=muzzle|pos=2500381046,509050491|toward=2658720000,503751710|to=2662055955,508013956|dur=550000|firework=0|ammo=round",
+  "201|k=snd|pos=2500381046,509050491|n=boom|vol=1000000|team=all",
+  "203|k=muzzle|pos=228552142,1649963428|toward=209015000,1478165967|to=213585657,1481049357|dur=550000|firework=1|ammo=round",
+  "203|k=snd|pos=228552142,1649963428|n=splash|vol=1000000|team=all",
+  "204|k=muzzle|pos=2509031647,528869280|toward=2652855000,507137870|to=2650215671,508268952|dur=550000|firework=0|ammo=round",
+  "204|k=snd|pos=2509031647,528869280|n=boom|vol=1000000|team=all",
+  "208|k=muzzle|pos=361436806,1462214929|toward=424565600,1394768067|to=426799047,1388259819|dur=550000|firework=1|ammo=round",
+  "208|k=snd|pos=361436806,1462214929|n=splash|vol=1000000|team=all",
+  "208|k=muzzle|pos=408253149,1400142060|toward=350000000,1452605329|to=353514566,1466257647|dur=500000|firework=0|ammo=chain",
+  "208|k=snd|pos=408253149,1400142060|n=chain|vol=1000000|team=all",
+  "208|k=muzzle|pos=250013535,1378523875|toward=350000000,1452605329|to=349112988,1457954234|dur=500000|firework=0|ammo=chain",
+  "208|k=snd|pos=250013535,1378523875|n=chain|vol=1000000|team=all",
+  "210|k=order|pos=770000000,762820323|col=255,255,160|team=0",
+  "210|k=snd|pos=-|n=order|vol=1000000|team=one:0",
+  "210|k=snd|pos=422076803,1400782877|n=splash|vol=1000000|team=all",
+  "210|k=splash|pos=422076803,1400782877|big=0|ammo=-",
+  "210|k=floaty|pos=427802400,1396636834|text=4|col=255,255,255|small=1",
+  "210|k=muzzle|pos=426860583,1410153039|toward=350000000,1445748978|to=349010888,1440227196|dur=500000|firework=0|ammo=chain",
+  "210|k=snd|pos=426860583,1410153039|n=chain|vol=1000000|team=all",
+  "210|k=muzzle|pos=268964515,1387868214|toward=350000000,1445748978|to=353822001,1450139723|dur=500000|firework=0|ammo=chain",
+  "210|k=snd|pos=268964515,1387868214|n=chain|vol=1000000|team=all",
+  "211|k=snd|pos=1910000000,451051178|n=jingle|vol=1000000|team=all",
+  "211|k=gift|pos=1910000000,451051178|faction=6",
+  "211|k=floaty|pos=1910000000,451051178|text=PRESENT!|col=170,255,190|small=0",
+  "217|k=snd|pos=2631383158,525722903|n=hit|vol=1000000|team=all",
+  "217|k=shake|pos=2631383158,525722903|amt=7",
+  "217|k=impact|pos=2631383158,525722903|ammo=round|big=0",
+  "217|k=floaty|pos=2628047203,521460658|text=5|col=255,255,255|small=1",
+  "219|k=snd|pos=236015657,1493999323|n=splash|vol=1000000|team=all",
+  "219|k=splash|pos=236015657,1493999323|big=0|ammo=-",
+  "219|k=floaty|pos=231445000,1491115933|text=4|col=255,255,255|small=1",
+  "220|k=snd|pos=-|n=error|vol=1000000|team=one:0",
+  "220|k=log|pos=-|text=Need 120g 80w and an empty island next to one of your ships|col=255,180,120|team=one:0",
+  "221|k=snd|pos=2617598823,527100298|n=hit|vol=1000000|team=all",
+  "221|k=shake|pos=2617598823,527100298|amt=7",
+  "221|k=impact|pos=2617598823,527100298|ammo=round|big=0",
+  "221|k=floaty|pos=2620238152,525969215|text=5|col=255,255,255|small=1",
+  "223|k=splash|pos=353514566,1417484118|big=0|ammo=chain",
+  "223|k=snd|pos=353514566,1417484118|n=splash|vol=1000000|team=all",
+  "223|k=snd|pos=349112988,1409180705|n=hit|vol=1000000|team=all",
+  "223|k=shake|pos=349112988,1409180705|amt=7",
+  "223|k=impact|pos=349112988,1409180705|ammo=chain|big=0",
+  "223|k=floaty|pos=350000000,1403831800|text=3|col=255,255,255|small=1",
+  "223|k=muzzle|pos=654327630,1376740546|toward=440846704,1404167967|to=455975517,1413421330|dur=550000|firework=0|ammo=round",
+  "223|k=snd|pos=654327630,1376740546|n=boom|vol=1000000|team=all",
+  "224|k=splash|pos=444083559,1398239037|big=0|ammo=round",
+  "224|k=snd|pos=444083559,1398239037|n=splash|vol=1000000|team=all",
+  "224|k=muzzle|pos=1305453230,1980472576|toward=1490000000,2112132102|to=1489549393,2106179297|dur=550000|firework=0|ammo=round",
+  "224|k=snd|pos=1305453230,1980472576|n=boom|vol=1000000|team=all",
+  "226|k=snd|pos=349010888,1391920105|n=hit|vol=1000000|team=all",
+  "226|k=shake|pos=349010888,1391920105|amt=7",
+  "226|k=impact|pos=349010888,1391920105|ammo=chain|big=0",
+  "226|k=floaty|pos=350000000,1397441887|text=3|col=255,255,255|small=1",
+  "226|k=snd|pos=353822001,1401832632|n=hit|vol=1000000|team=all",
+  "226|k=shake|pos=353822001,1401832632|amt=7",
+  "226|k=impact|pos=353822001,1401832632|ammo=chain|big=0",
+  "226|k=floaty|pos=350000000,1397441887|text=3|col=255,255,255|small=1",
+  "226|k=muzzle|pos=652750142,1376639213|toward=443856928,1405905920|to=445770020,1402875946|dur=550000|firework=0|ammo=round",
+  "226|k=snd|pos=652750142,1376639213|n=boom|vol=1000000|team=all",
+  "227|k=muzzle|pos=1307144109,1979321194|toward=1490000000,2105712378|to=1515087667,2096857248|dur=550000|firework=0|ammo=round",
+  "227|k=snd|pos=1307144109,1979321194|n=boom|vol=1000000|team=all",
+  "230|k=muzzle|pos=245164698,1620731310|toward=241299900,1496805663|to=239986134,1500255010|dur=550000|firework=1|ammo=round",
+  "230|k=snd|pos=245164698,1620731310|n=splash|vol=1000000|team=all",
+  "230|k=muzzle|pos=224987443,1502179637|toward=230000000,1606545710|to=237236588,1615324849|dur=450000|firework=0|ammo=grape",
+  "230|k=snd|pos=224987443,1502179637|n=grape|vol=1000000|team=all",
+  "231|k=muzzle|pos=233541304,1508483913|toward=230000000,1604386241|to=231181859,1590507057|dur=450000|firework=0|ammo=grape",
+  "231|k=snd|pos=233541304,1508483913|n=grape|vol=1000000|team=all",
+  "232|k=muzzle|pos=246631270,1607636910|toward=243091700,1497840159|to=243897878,1499238780|dur=550000|firework=1|ammo=round",
+  "232|k=snd|pos=246631270,1607636910|n=splash|vol=1000000|team=all",
+  "233|k=muzzle|pos=243594866,1512190637|toward=230000000,1600066424|to=216974590,1590528385|dur=450000|firework=0|ammo=grape",
+  "233|k=snd|pos=243594866,1512190637|n=grape|vol=1000000|team=all",
+  "233|k=muzzle|pos=2600333783,522669017|toward=2510000000,520333210|to=2504165371,519075358|dur=550000|firework=0|ammo=round",
+  "233|k=snd|pos=2600333783,522669017|n=boom|vol=1000000|team=all",
+  "235|k=muzzle|pos=244378593,1594542510|toward=245779400,1499391903|to=245488459,1499869542|dur=550000|firework=1|ammo=round",
+  "235|k=snd|pos=244378593,1594542510|n=splash|vol=1000000|team=all",
+  "235|k=muzzle|pos=2582360304,533778038|toward=2510000000,520333210|to=2504415974,518503286|dur=550000|firework=0|ammo=round",
+  "235|k=snd|pos=2582360304,533778038|n=boom|vol=1000000|team=all",
+  "239|k=splash|pos=472030045,1422690416|big=0|ammo=round",
+  "239|k=snd|pos=472030045,1422690416|n=splash|vol=1000000|team=all",
+  "240|k=snd|pos=-|n=select|vol=600000|team=one:0",
+  "240|k=snd|pos=1489549393,2073226132|n=hit|vol=1000000|team=all",
+  "240|k=shake|pos=1489549393,2073226132|amt=7",
+  "240|k=impact|pos=1489549393,2073226132|ammo=round|big=0",
+  "240|k=floaty|pos=1490000000,2079178937|text=6|col=255,255,255|small=1",
+  "243|k=snd|pos=462827956,1412724350|n=hit|vol=1000000|team=all",
+  "243|k=shake|pos=462827956,1412724350|amt=7",
+  "243|k=impact|pos=462827956,1412724350|ammo=round|big=0",
+  "243|k=floaty|pos=460914864,1415754324|text=6|col=255,255,255|small=1",
+  "243|k=snd|pos=237236588,1587228916|n=hit|vol=1000000|team=all",
+  "243|k=shake|pos=237236588,1587228916|amt=7",
+  "243|k=impact|pos=237236588,1587228916|ammo=grape|big=0",
+  "243|k=floaty|pos=230000000,1578449777|text=2|col=255,255,255|small=1",
+  "244|k=splash|pos=1507267667,2065808927|big=0|ammo=round",
+  "244|k=snd|pos=1507267667,2065808927|n=splash|vol=1000000|team=all",
+  "245|k=snd|pos=231181859,1560243755|n=hit|vol=1000000|team=all",
+  "245|k=shake|pos=231181859,1560243755|amt=7",
+  "245|k=impact|pos=231181859,1560243755|ammo=grape|big=0",
+  "245|k=floaty|pos=230000000,1574122939|text=2|col=255,255,255|small=1",
+  "246|k=snd|pos=254320534,1508530979|n=splash|vol=1000000|team=all",
+  "246|k=splash|pos=254320534,1508530979|big=0|ammo=-",
+  "246|k=floaty|pos=255634300,1505081632|text=5|col=255,255,255|small=1",
+  "247|k=snd|pos=218086001,1561549764|n=hit|vol=1000000|team=all",
+  "247|k=shake|pos=218086001,1561549764|amt=7",
+  "247|k=impact|pos=218086001,1561549764|ammo=grape|big=0",
+  "247|k=floaty|pos=231111411,1571087803|text=2|col=255,255,255|small=1",
+  "249|k=snd|pos=259128178,1508031998|n=splash|vol=1000000|team=all",
+  "249|k=splash|pos=259128178,1508031998|big=0|ammo=-",
+  "249|k=floaty|pos=258322000,1506633377|text=5|col=255,255,255|small=1",
+  "249|k=snd|pos=2504165371,519075358|n=hit|vol=1000000|team=all",
+  "249|k=shake|pos=2504165371,519075358|amt=7",
+  "249|k=impact|pos=2504165371,519075358|ammo=round|big=0",
+  "252|k=snd|pos=260718759,1508662759|n=splash|vol=1000000|team=all",
+  "252|k=splash|pos=260718759,1508662759|big=0|ammo=-",
+  "252|k=floaty|pos=261009700,1508185121|text=5|col=255,255,255|small=1",
+  "252|k=snd|pos=2504415974,518503286|n=hit|vol=1000000|team=all",
+  "252|k=shake|pos=2504415974,518503286|amt=7",
+  "252|k=impact|pos=2504415974,518503286|ammo=round|big=0",
+  "260|k=muzzle|pos=337072439,1398744183|toward=350000000,1323519724|to=351137033,1325873721|dur=500000|firework=0|ammo=chain",
+  "260|k=snd|pos=337072439,1398744183|n=chain|vol=1000000|team=all",
+  "261|k=muzzle|pos=2510673924,508735259|toward=2570000000,554974226|to=2571300835,552989842|dur=550000|firework=0|ammo=round",
+  "261|k=snd|pos=2510673924,508735259|n=boom|vol=1000000|team=all",
+  "262|k=muzzle|pos=355046150,1409852830|toward=350000000,1319049751|to=349437679,1318445392|dur=500000|firework=0|ammo=chain",
+  "262|k=snd|pos=355046150,1409852830|n=chain|vol=1000000|team=all",
+  "262|k=muzzle|pos=338563194,1328659351|toward=343465000,1417226646|to=345802469,1421214310|dur=550000|firework=1|ammo=round",
+  "262|k=snd|pos=338563194,1328659351|n=splash|vol=1000000|team=all",
+  "263|k=muzzle|pos=228187518,1222115114|toward=350000000,1316814316|to=349033903,1312301388|dur=550000|firework=0|ammo=round",
+  "263|k=snd|pos=228187518,1222115114|n=boom|vol=1000000|team=all",
+  "264|k=muzzle|pos=2498145239,509445253|toward=2570000000,554974226|to=2565479479,550914187|dur=550000|firework=0|ammo=round",
+  "264|k=snd|pos=2498145239,509445253|n=boom|vol=1000000|team=all",
+  "266|k=muzzle|pos=230607428,1218337043|toward=350000000,1310106213|to=346237934,1312594728|dur=550000|firework=0|ammo=round",
+  "266|k=snd|pos=230607428,1218337043|n=boom|vol=1000000|team=all",
+  "270|k=order|pos=830000000,520333210|col=255,255,160|team=0",
+  "270|k=snd|pos=-|n=order|vol=1000000|team=one:0",
+  "270|k=muzzle|pos=238815611,1210450720|toward=350000000,1301157889|to=352455081,1297746508|dur=550000|firework=0|ammo=round",
+  "270|k=snd|pos=238815611,1210450720|n=boom|vol=1000000|team=all",
+  "272|k=muzzle|pos=350542784,1308669651|toward=357225000,1425170986|to=362070020,1421035480|dur=550000|firework=1|ammo=round",
+  "272|k=snd|pos=350542784,1308669651|n=splash|vol=1000000|team=all",
+  "272|k=muzzle|pos=2600267211,517958967|toward=2510000000,520333210|to=2514459819,523373850|dur=550000|firework=0|ammo=round",
+  "272|k=snd|pos=2600267211,517958967|n=boom|vol=1000000|team=all",
+  "274|k=muzzle|pos=2582293732,506849946|toward=2510000000,520333210|to=2512107986,521535369|dur=550000|firework=0|ammo=round",
+  "274|k=snd|pos=2582293732,506849946|n=boom|vol=1000000|team=all",
+  "275|k=snd|pos=351137033,1292319758|n=hit|vol=1000000|team=all",
+  "275|k=shake|pos=351137033,1292319758|amt=7",
+  "275|k=impact|pos=351137033,1292319758|ammo=chain|big=0",
+  "275|k=floaty|pos=350000000,1289965761|text=3|col=255,255,255|small=1",
+  "277|k=snd|pos=2571300835,552989842|n=hit|vol=1000000|team=all",
+  "277|k=shake|pos=2571300835,552989842|amt=7",
+  "277|k=impact|pos=2571300835,552989842|ammo=round|big=0",
+  "277|k=floaty|pos=2570000000,554974226|text=5|col=255,255,255|small=1",
+  "278|k=snd|pos=349437679,1282642544|n=hit|vol=1000000|team=all",
+  "278|k=shake|pos=349437679,1282642544|amt=7",
+  "278|k=impact|pos=349437679,1282642544|ammo=chain|big=0",
+  "278|k=floaty|pos=350000000,1283246903|text=3|col=255,255,255|small=1",
+  "278|k=snd|pos=368232469,1434164277|n=splash|vol=1000000|team=all",
+  "278|k=splash|pos=368232469,1434164277|big=0|ammo=-",
+  "278|k=floaty|pos=365895000,1430176612|text=3|col=255,255,255|small=1",
+  "279|k=snd|pos=349033903,1277922638|n=hit|vol=1000000|team=all",
+  "279|k=shake|pos=349033903,1277922638|amt=7",
+  "279|k=impact|pos=349033903,1277922638|ammo=round|big=0",
+  "279|k=floaty|pos=350000000,1282435565|text=6|col=255,255,255|small=1",
+  "281|k=snd|pos=2565479479,550914187|n=hit|vol=1000000|team=all",
+  "281|k=shake|pos=2565479479,550914187|amt=7",
+  "281|k=impact|pos=2565479479,550914187|ammo=round|big=0",
+  "281|k=floaty|pos=2570000000,554974226|text=5|col=255,255,255|small=1",
+  "281|k=muzzle|pos=277096755,1532520955|toward=286990800,1523185316|to=288764039,1517805461|dur=550000|firework=1|ammo=round",
+  "281|k=snd|pos=277096755,1532520955|n=splash|vol=1000000|team=all",
+  "283|k=snd|pos=346237934,1276339203|n=hit|vol=1000000|team=all",
+  "283|k=shake|pos=346237934,1276339203|amt=7",
+  "283|k=impact|pos=346237934,1276339203|ammo=round|big=0",
+  "283|k=floaty|pos=350000000,1273850688|text=6|col=255,255,255|small=1",
+  "284|k=muzzle|pos=251825517,1535651263|toward=289678500,1524737060|to=290908437,1525155608|dur=550000|firework=1|ammo=round",
+  "284|k=snd|pos=251825517,1535651263|n=splash|vol=1000000|team=all",
+  "286|k=muzzle|pos=261189498,1526381419|toward=290895900,1525439926|to=296377459,1520865171|dur=550000|firework=1|ammo=round",
+  "286|k=snd|pos=261189498,1526381419|n=splash|vol=1000000|team=all",
+  "287|k=snd|pos=352455081,1261849869|n=hit|vol=1000000|team=all",
+  "287|k=shake|pos=352455081,1261849869|amt=7",
+  "287|k=impact|pos=352455081,1261849869|ammo=round|big=0",
+  "287|k=floaty|pos=350000000,1265261249|text=6|col=255,255,255|small=1",
+  "287|k=muzzle|pos=2564653914,538652608|toward=2510000000,520333210|to=2510309952,525553387|dur=550000|firework=0|ammo=round",
+  "287|k=snd|pos=2564653914,538652608|n=boom|vol=1000000|team=all",
+  "287|k=muzzle|pos=1402201086,2043296784|toward=1310000000,1975255888|to=1305618071,1979940652|dur=550000|firework=0|ammo=round",
+  "287|k=snd|pos=1402201086,2043296784|n=boom|vol=1000000|team=all",
+  "288|k=lightning|pos=459543021,317315791",
+  "288|k=snd|pos=459543021,317315791|n=thunder|vol=750000|team=all",
+  "288|k=snd|pos=379699020,1431213587|n=splash|vol=1000000|team=all",
+  "288|k=splash|pos=379699020,1431213587|big=0|ammo=-",
+  "288|k=floaty|pos=374854000,1435349093|text=4|col=255,255,255|small=1",
+  "288|k=snd|pos=2514459819,523373850|n=hit|vol=1000000|team=all",
+  "288|k=shake|pos=2514459819,523373850|amt=7",
+  "288|k=impact|pos=2514459819,523373850|ammo=round|big=0",
+  "289|k=muzzle|pos=272859613,1520029548|toward=293583600,1526991671|to=294073680,1524181982|dur=550000|firework=1|ammo=round",
+  "289|k=snd|pos=272859613,1520029548|n=splash|vol=1000000|team=all",
+  "289|k=muzzle|pos=2554611125,557242893|toward=2510000000,520333210|to=2511977295,515313206|dur=550000|firework=0|ammo=round",
+  "289|k=snd|pos=2554611125,557242893|n=boom|vol=1000000|team=all",
+  "289|k=muzzle|pos=1384241576,2032165193|toward=1310000000,1975255888|to=1313000613,1972249799|dur=550000|firework=0|ammo=round",
+  "289|k=snd|pos=1384241576,2032165193|n=boom|vol=1000000|team=all",
+  "289|k=muzzle|pos=658421632,1394114235|toward=509584911,1398145271|to=505300563,1399927302|dur=550000|firework=0|ammo=round",
+  "289|k=snd|pos=658421632,1394114235|n=boom|vol=1000000|team=all",
+  "290|k=muzzle|pos=1316421601,1975033074|toward=1392855000,2023092245|to=1396295873,2027243204|dur=550000|firework=0|ammo=round",
+  "290|k=snd|pos=1316421601,1975033074|n=boom|vol=1000000|team=all",
+  "291|k=snd|pos=2512107986,521535369|n=hit|vol=1000000|team=all",
+  "291|k=shake|pos=2512107986,521535369|amt=7",
+  "291|k=impact|pos=2512107986,521535369|ammo=round|big=0",
+  "292|k=muzzle|pos=644872414,1394268448|toward=514501609,1395306614|to=510016207,1391182922|dur=550000|firework=0|ammo=round",
+  "292|k=snd|pos=644872414,1394268448|n=boom|vol=1000000|team=all",
+  "293|k=muzzle|pos=1309885609,1981427530|toward=1386990000,2019706086|to=1382946276,2022875298|dur=550000|firework=0|ammo=round",
+  "293|k=snd|pos=1309885609,1981427530|n=boom|vol=1000000|team=all",
+  "294|k=muzzle|pos=281750649,1534951905|toward=283547365,1529981158|to=287004331,1526381609|dur=550000|firework=0|ammo=round",
+  "294|k=snd|pos=281750649,1534951905|n=boom|vol=1000000|team=all",
+  "296|k=muzzle|pos=290304518,1541256170|toward=285787406,1528225100|to=272206151,1506281408|dur=550000|firework=0|ammo=round",
+  "296|k=snd|pos=290304518,1541256170|n=boom|vol=1000000|team=all",
+  "297|k=snd|pos=302524039,1525749801|n=splash|vol=1000000|team=all",
+  "297|k=splash|pos=302524039,1525749801|big=0|ammo=-",
+  "297|k=floaty|pos=300750800,1531129656|text=4|col=255,255,255|small=1",
+  "299|k=muzzle|pos=300358083,1544962883|toward=289148810,1525589960|to=285644456,1529383254|dur=550000|firework=0|ammo=round",
+  "299|k=snd|pos=300358083,1544962883|n=boom|vol=1000000|team=all",
+  "300|k=snd|pos=-|n=error|vol=1000000|team=one:0",
+  "300|k=log|pos=-|text=Dock at a friendly town with enough Gold & Wood (or already max tier)|col=255,180,120|team=one:0",
+  "300|k=snd|pos=304668437,1533099948|n=splash|vol=1000000|team=all",
+  "300|k=splash|pos=304668437,1533099948|big=0|ammo=-",
+  "300|k=floaty|pos=303438500,1532681400|text=5|col=255,255,255|small=1",
+  "303|k=snd|pos=311607759,1529658389|n=splash|vol=1000000|team=all",
+  "303|k=splash|pos=311607759,1529658389|big=0|ammo=-",
+  "303|k=floaty|pos=306126200,1534233144|text=5|col=255,255,255|small=1",
+  "303|k=snd|pos=2510309952,525553387|n=hit|vol=1000000|team=all",
+  "303|k=shake|pos=2510309952,525553387|amt=7",
+  "303|k=impact|pos=2510309952,525553387|ammo=round|big=0",
+  "303|k=snd|pos=1305618071,1979940652|n=hit|vol=1000000|team=all",
+  "303|k=shake|pos=1305618071,1979940652|amt=7",
+  "303|k=impact|pos=1305618071,1979940652|ammo=round|big=0",
+  "305|k=snd|pos=530642057,1385296384|n=hit|vol=1000000|team=all",
+  "305|k=shake|pos=530642057,1385296384|amt=7",
+  "305|k=impact|pos=530642057,1385296384|ammo=round|big=0",
+  "305|k=floaty|pos=534926406,1383514352|text=6|col=255,255,255|small=1",
+  "306|k=snd|pos=309303980,1532975200|n=splash|vol=1000000|team=all",
+  "306|k=splash|pos=309303980,1532975200|big=0|ammo=-",
+  "306|k=floaty|pos=308813900,1535784889|text=5|col=255,255,255|small=1",
+  "306|k=snd|pos=2511977295,515313206|n=hit|vol=1000000|team=all",
+  "306|k=shake|pos=2511977295,515313206|amt=7",
+  "306|k=impact|pos=2511977295,515313206|ammo=round|big=0",
+  "306|k=snd|pos=1313000613,1972249799|n=hit|vol=1000000|team=all",
+  "306|k=shake|pos=1313000613,1972249799|amt=7",
+  "306|k=impact|pos=1313000613,1972249799|ammo=round|big=0",
+  "306|k=snd|pos=1373440873,2014047864|n=hit|vol=1000000|team=all",
+  "306|k=shake|pos=1373440873,2014047864|amt=7",
+  "306|k=impact|pos=1373440873,2014047864|ammo=round|big=0",
+  "306|k=floaty|pos=1370000000,2009896904|text=6|col=255,255,255|small=1",
+  "308|k=muzzle|pos=3157189760,1479504367|toward=3110000000,1571849748|to=3113792184,1569778788|dur=550000|firework=0|ammo=round",
+  "308|k=snd|pos=3157189760,1479504367|n=boom|vol=1000000|team=all",
+  "309|k=snd|pos=537013042,1375596292|n=hit|vol=1000000|team=all",
+  "309|k=shake|pos=537013042,1375596292|amt=7",
+  "309|k=impact|pos=537013042,1375596292|ammo=round|big=0",
+  "309|k=floaty|pos=541498444,1379719984|text=6|col=255,255,255|small=1",
+  "309|k=muzzle|pos=3122810240,1581558719|toward=3170000000,1492706563|to=3172706822,1489439299|dur=550000|firework=0|ammo=round",
+  "309|k=snd|pos=3122810240,1581558719|n=boom|vol=1000000|team=all",
+  "310|k=snd|pos=1365956276,2013066116|n=hit|vol=1000000|team=all",
+  "310|k=shake|pos=1365956276,2013066116|amt=7",
+  "310|k=impact|pos=1365956276,2013066116|ammo=round|big=0",
+  "310|k=floaty|pos=1370000000,2009896904|text=6|col=255,255,255|small=1",
+  "310|k=snd|pos=300950062,1512797151|n=hit|vol=1000000|team=all",
+  "310|k=shake|pos=300950062,1512797151|amt=7",
+  "310|k=impact|pos=300950062,1512797151|ammo=round|big=0",
+  "310|k=floaty|pos=297493095,1516396700|text=4|col=255,255,255|small=1",
+  "310|k=muzzle|pos=3157823715,1500624367|toward=3110000000,1568387464|to=3114344620,1565809014|dur=550000|firework=0|ammo=round",
+  "310|k=snd|pos=3157823715,1500624367|n=boom|vol=1000000|team=all",
+  "311|k=muzzle|pos=3122176285,1560438719|toward=3170000000,1496230104|to=3172454102,1490411478|dur=550000|firework=0|ammo=round",
+  "311|k=snd|pos=3122176285,1560438719|n=boom|vol=1000000|team=all",
+  "313|k=splash|pos=287125536,1492854632|big=0|ammo=round",
+  "313|k=snd|pos=287125536,1492854632|n=splash|vol=1000000|team=all",
+  "314|k=muzzle|pos=3217187524,1444831681|toward=3230000000,1559563695|to=3234858794,1554006064|dur=550000|firework=0|ammo=round",
+  "314|k=snd|pos=3217187524,1444831681|n=boom|vol=1000000|team=all",
+  "316|k=snd|pos=300417556,1516992533|n=hit|vol=1000000|team=all",
+  "316|k=shake|pos=300417556,1516992533|amt=7",
+  "316|k=impact|pos=300417556,1516992533|ammo=round|big=0",
+  "316|k=floaty|pos=303921910,1513199240|text=4|col=255,255,255|small=1",
+  "316|k=muzzle|pos=3217825608,1465951557|toward=3230000000,1559563695|to=3230057817,1553967310|dur=550000|firework=0|ammo=round",
+  "316|k=snd|pos=3217825608,1465951557|n=boom|vol=1000000|team=all",
+  "317|k=floaty|pos=290000000,416410162|text=+16g +10w|col=255,228,120|small=0",
+  "321|k=muzzle|pos=557735362,1385136764|toward=650000000,1386358614|to=648256958,1392157767|dur=550000|firework=0|ammo=round",
+  "321|k=snd|pos=557735362,1385136764|n=boom|vol=1000000|team=all",
+  "321|k=muzzle|pos=2508437654,510382003|toward=2570000000,554974226|to=2566496578,553068475|dur=550000|firework=0|ammo=round",
+  "321|k=snd|pos=2508437654,510382003|n=boom|vol=1000000|team=all",
+  "323|k=muzzle|pos=575709532,1374028861|toward=650000000,1386358614|to=648662630,1388685561|dur=550000|firework=0|ammo=round",
+  "323|k=snd|pos=575709532,1374028861|n=boom|vol=1000000|team=all",
+  "323|k=muzzle|pos=226828211,1217455684|toward=350000000,1189431238|to=352533117,1191529010|dur=550000|firework=0|ammo=round",
+  "323|k=snd|pos=226828211,1217455684|n=boom|vol=1000000|team=all",
+  "324|k=snd|pos=3123199444,1552061451|n=hit|vol=1000000|team=all",
+  "324|k=shake|pos=3123199444,1552061451|amt=7",
+  "324|k=impact|pos=3123199444,1552061451|ammo=round|big=0",
+  "324|k=floaty|pos=3119407260,1554132410|text=4|col=255,255,255|small=1",
+  "324|k=muzzle|pos=2510640057,523201657|toward=2570000000,554974226|to=2577012000,557175124|dur=550000|firework=0|ammo=round",
+  "324|k=snd|pos=2510640057,523201657|n=boom|vol=1000000|team=all",
+  "325|k=snd|pos=3172706822,1517595867|n=hit|vol=1000000|team=all",
+  "325|k=shake|pos=3172706822,1517595867|amt=7",
+  "325|k=impact|pos=3172706822,1517595867|ammo=round|big=0",
+  "325|k=floaty|pos=3170000000,1520863132|text=4|col=255,255,255|small=1",
+  "326|k=muzzle|pos=220412576,1222691640|toward=350000000,1182955604|to=347830679,1183045559|dur=550000|firework=0|ammo=round",
+  "326|k=snd|pos=220412576,1222691640|n=boom|vol=1000000|team=all",
+  "326|k=muzzle|pos=2564653914,502013812|toward=2510000000,520333210|to=2504537123,518008795|dur=550000|firework=0|ammo=round",
+  "326|k=snd|pos=2564653914,502013812|n=boom|vol=1000000|team=all",
+  "327|k=snd|pos=3127282571,1549515516|n=hit|vol=1000000|team=all",
+  "327|k=shake|pos=3127282571,1549515516|amt=7",
+  "327|k=impact|pos=3127282571,1549515516|ammo=round|big=0",
+  "327|k=floaty|pos=3122937951,1552093965|text=4|col=255,255,255|small=1",
+  "328|k=snd|pos=3172454102,1519104053|n=hit|vol=1000000|team=all",
+  "328|k=shake|pos=3172454102,1519104053|amt=7",
+  "328|k=impact|pos=3172454102,1519104053|ammo=round|big=0",
+  "328|k=floaty|pos=3170000000,1524922678|text=4|col=255,255,255|small=1",
+  "328|k=muzzle|pos=2554611125,483423527|toward=2510000000,520333210|to=2502981844,524344548|dur=550000|firework=0|ammo=round",
+  "328|k=snd|pos=2554611125,483423527|n=boom|vol=1000000|team=all",
+  "330|k=snd|pos=3234858794,1554006064|n=hit|vol=1000000|team=all",
+  "330|k=shake|pos=3234858794,1554006064|amt=7",
+  "330|k=impact|pos=3234858794,1554006064|ammo=round|big=0",
+  "330|k=muzzle|pos=236486080,1209543308|toward=350000000,1174317487|to=344209453,1177020533|dur=550000|firework=0|ammo=round",
+  "330|k=snd|pos=236486080,1209543308|n=boom|vol=1000000|team=all",
+  "331|k=muzzle|pos=399423897,1464909377|toward=320018952,1505193152|to=321862656,1508118733|dur=550000|firework=0|ammo=round",
+  "331|k=snd|pos=399423897,1464909377|n=boom|vol=1000000|team=all",
+  "333|k=snd|pos=3230057817,1553967310|n=hit|vol=1000000|team=all",
+  "333|k=shake|pos=3230057817,1553967310|amt=7",
+  "333|k=impact|pos=3230057817,1553967310|ammo=round|big=0",
+  "333|k=muzzle|pos=420380336,1467608257|toward=322167934,1504124326|to=319166033,1507376250|dur=550000|firework=0|ammo=round",
+  "333|k=snd|pos=420380336,1467608257|n=boom|vol=1000000|team=all",
+  "337|k=snd|pos=648256958,1392157767|n=hit|vol=1000000|team=all",
+  "337|k=shake|pos=648256958,1392157767|amt=7",
+  "337|k=impact|pos=648256958,1392157767|ammo=round|big=0",
+  "337|k=snd|pos=2566496578,553068475|n=hit|vol=1000000|team=all",
+  "337|k=shake|pos=2566496578,553068475|amt=7",
+  "337|k=impact|pos=2566496578,553068475|ammo=round|big=0",
+  "337|k=floaty|pos=2570000000,554974226|text=5|col=255,255,255|small=1",
+  "338|k=muzzle|pos=321664171,1521366602|toward=337482700,1552336828|to=340284392,1549053451|dur=550000|firework=1|ammo=round",
+  "338|k=snd|pos=321664171,1521366602|n=splash|vol=1000000|team=all",
+  "339|k=snd|pos=352533117,1156963074|n=hit|vol=1000000|team=all",
+  "339|k=shake|pos=352533117,1156963074|amt=7",
+  "339|k=impact|pos=352533117,1156963074|ammo=round|big=0",
+  "339|k=floaty|pos=350000000,1154865302|text=6|col=255,255,255|small=1",
+  "340|k=snd|pos=-|n=error|vol=1000000|team=one:0",
+  "340|k=log|pos=-|text=Cannot fortify (max tier or not enough Gold/Wood)|col=255,180,120|team=one:0",
+  "340|k=snd|pos=648662630,1388685561|n=hit|vol=1000000|team=all",
+  "340|k=shake|pos=648662630,1388685561|amt=7",
+  "340|k=impact|pos=648662630,1388685561|ammo=round|big=0",
+  "340|k=muzzle|pos=334025832,1516805517|toward=339274500,1553371324|to=318758482,1551992643|dur=550000|firework=1|ammo=round",
+  "340|k=snd|pos=334025832,1516805517|n=splash|vol=1000000|team=all",
+  "341|k=splash|pos=2577012000,557175124|big=0|ammo=round",
+  "341|k=snd|pos=2577012000,557175124|n=splash|vol=1000000|team=all",
+  "341|k=muzzle|pos=2564626019,538661771|toward=2510000000,520333210|to=2515503969,514975601|dur=550000|firework=0|ammo=round",
+  "341|k=snd|pos=2564626019,538661771|n=boom|vol=1000000|team=all",
+  "341|k=muzzle|pos=1353207034,2013498590|toward=1310000000,1975255888|to=1311726532,1979360825|dur=550000|firework=0|ammo=round",
+  "341|k=snd|pos=1353207034,2013498590|n=boom|vol=1000000|team=all",
+  "342|k=snd|pos=2504537123,518008795|n=hit|vol=1000000|team=all",
+  "342|k=shake|pos=2504537123,518008795|amt=7",
+  "342|k=impact|pos=2504537123,518008795|ammo=round|big=0",
+  "343|k=snd|pos=347830679,1146302555|n=hit|vol=1000000|team=all",
+  "343|k=shake|pos=347830679,1146302555|amt=7",
+  "343|k=impact|pos=347830679,1146302555|ammo=round|big=0",
+  "343|k=floaty|pos=350000000,1146212600|text=6|col=255,255,255|small=1",
+  "343|k=muzzle|pos=344719665,1508920101|toward=341962200,1554923069|to=359049612,1541034412|dur=550000|firework=1|ammo=round",
+  "343|k=snd|pos=344719665,1508920101|n=splash|vol=1000000|team=all",
+  "343|k=muzzle|pos=2554615026,557269198|toward=2510000000,520333210|to=2504887789,524185397|dur=550000|firework=0|ammo=round",
+  "343|k=snd|pos=2554615026,557269198|n=boom|vol=1000000|team=all",
+  "343|k=muzzle|pos=1364209461,1995459662|toward=1310000000,1975255888|to=1315683704,1976430591|dur=550000|firework=0|ammo=round",
+  "343|k=snd|pos=1364209461,1995459662|n=boom|vol=1000000|team=all",
+  "345|k=splash|pos=2502981844,524344548|big=0|ammo=round",
+  "345|k=snd|pos=2502981844,524344548|n=splash|vol=1000000|team=all",
+  "346|k=muzzle|pos=2553005288,442164400|toward=2510000000,520333210|to=2514610122,525860120|dur=550000|firework=0|ammo=round",
+  "346|k=snd|pos=2553005288,442164400|n=boom|vol=1000000|team=all",
+  "347|k=snd|pos=344209453,1142245399|n=hit|vol=1000000|team=all",
+  "347|k=shake|pos=344209453,1142245399|amt=7",
+  "347|k=impact|pos=344209453,1142245399|ammo=round|big=0",
+  "347|k=floaty|pos=350000000,1139542353|text=6|col=255,255,255|small=1",
+  "347|k=snd|pos=341234505,1497961703|n=hit|vol=1000000|team=all",
+  "347|k=shake|pos=341234505,1497961703|amt=7",
+  "347|k=impact|pos=341234505,1497961703|ammo=round|big=0",
+  "347|k=floaty|pos=339390801,1495036123|text=3|col=255,255,255|small=1",
+  "348|k=muzzle|pos=2533557313,450424700|toward=2510000000,520333210|to=2506435423,525468977|dur=550000|firework=0|ammo=round",
+  "348|k=snd|pos=2533557313,450424700|n=boom|vol=1000000|team=all",
+  "350|k=snd|pos=340702137,1495881532|n=hit|vol=1000000|team=all",
+  "350|k=shake|pos=340702137,1495881532|amt=7",
+  "350|k=impact|pos=340702137,1495881532|ammo=round|big=0",
+  "350|k=floaty|pos=343704038,1492629609|text=3|col=255,255,255|small=1",
+  "352|k=muzzle|pos=3153247528,1521137110|toward=3155965491,1533025506|to=3151082478,1537050254|dur=450000|firework=0|ammo=grape",
+  "352|k=snd|pos=3153247528,1521137110|n=grape|vol=1000000|team=all",
+  "353|k=muzzle|pos=3164051535,1539295572|toward=3157442728,1532172623|to=3171144646,1520623155|dur=450000|firework=0|ammo=grape",
+  "353|k=snd|pos=3164051535,1539295572|n=grape|vol=1000000|team=all",
+  "354|k=snd|pos=354633607,1555222661|n=splash|vol=1000000|team=all",
+  "354|k=splash|pos=354633607,1555222661|big=0|ammo=-",
+  "354|k=floaty|pos=351831916,1558506038|text=5|col=255,255,255|small=1",
+  "355|k=muzzle|pos=654939006,1378629129|toward=590000000,1351717598|to=592787639,1356993335|dur=550000|firework=0|ammo=round",
+  "355|k=snd|pos=654939006,1378629129|n=boom|vol=1000000|team=all",
+  "356|k=muzzle|pos=1317019714,1969161732|toward=1370000000,2009896904|to=1374828810,2014558823|dur=550000|firework=0|ammo=round",
+  "356|k=snd|pos=1317019714,1969161732|n=boom|vol=1000000|team=all",
+  "357|k=splash|pos=334064831,1555540258|big=0|ammo=round",
+  "357|k=snd|pos=334064831,1555540258|n=splash|vol=1000000|team=all",
+  "357|k=snd|pos=2515503969,514975601|n=hit|vol=1000000|team=all",
+  "357|k=shake|pos=2515503969,514975601|amt=7",
+  "357|k=impact|pos=2515503969,514975601|ammo=round|big=0",
+  "357|k=snd|pos=1311726532,1979360825|n=hit|vol=1000000|team=all",
+  "357|k=shake|pos=1311726532,1979360825|amt=7",
+  "357|k=impact|pos=1311726532,1979360825|ammo=round|big=0",
+  "358|k=muzzle|pos=659750988,1380496954|toward=590000000,1351717598|to=590360539,1354250068|dur=550000|firework=0|ammo=round",
+  "358|k=snd|pos=659750988,1380496954|n=boom|vol=1000000|team=all",
+  "359|k=muzzle|pos=1301423070,1979442204|toward=1370000000,2009896904|to=1369090583,2006107369|dur=550000|firework=0|ammo=round",
+  "359|k=snd|pos=1301423070,1979442204|n=boom|vol=1000000|team=all",
+  "359|k=muzzle|pos=356459887,1497401829|toward=356414180,1555860466|to=359698338,1557473280|dur=550000|firework=1|ammo=round",
+  "359|k=snd|pos=356459887,1497401829|n=splash|vol=1000000|team=all",
+  "360|k=order|pos=830000000,1836691824|col=255,255,160|team=0",
+  "360|k=snd|pos=-|n=order|vol=1000000|team=one:0",
+  "360|k=splash|pos=374418470,1541442450|big=0|ammo=round",
+  "360|k=snd|pos=374418470,1541442450|n=splash|vol=1000000|team=all",
+  "360|k=snd|pos=2504887789,524185397|n=hit|vol=1000000|team=all",
+  "360|k=shake|pos=2504887789,524185397|amt=7",
+  "360|k=impact|pos=2504887789,524185397|ammo=round|big=0",
+  "360|k=snd|pos=1315683704,1976430591|n=hit|vol=1000000|team=all",
+  "360|k=shake|pos=1315683704,1976430591|amt=7",
+  "360|k=impact|pos=1315683704,1976430591|ammo=round|big=0",
+  "362|k=snd|pos=2514610122,525860120|n=hit|vol=1000000|team=all",
+  "362|k=shake|pos=2514610122,525860120|amt=7",
+  "362|k=impact|pos=2514610122,525860120|ammo=round|big=0",
+  "362|k=muzzle|pos=3166522165,1541741730|toward=3170000000,1524922678|to=3168372338,1537661678|dur=450000|firework=0|ammo=grape",
+  "362|k=snd|pos=3166522165,1541741730|n=grape|vol=1000000|team=all",
+  "363|k=muzzle|pos=3184479523,1530606668|toward=3170000000,1524922678|to=3179918333,1532923257|dur=450000|firework=0|ammo=grape",
+  "363|k=snd|pos=3184479523,1530606668|n=grape|vol=1000000|team=all",
+  "365|k=snd|pos=2506435423,525468977|n=hit|vol=1000000|team=all",
+  "365|k=shake|pos=2506435423,525468977|amt=7",
+  "365|k=impact|pos=2506435423,525468977|ammo=round|big=0",
+  "365|k=snd|pos=3165116987,1528947427|n=hit|vol=1000000|team=all",
+  "365|k=shake|pos=3165116987,1528947427|amt=7",
+  "365|k=impact|pos=3165116987,1528947427|ammo=grape|big=0",
+  "365|k=floaty|pos=3170000000,1524922678|text=2|col=255,255,255|small=1",
+  "365|k=muzzle|pos=346693189,1544733616|toward=365300009,1480580420|to=365601292,1474678777|dur=550000|firework=0|ammo=round",
+  "365|k=snd|pos=346693189,1544733616|n=boom|vol=1000000|team=all",
+  "367|k=snd|pos=3183701918,1513373211|n=hit|vol=1000000|team=all",
+  "367|k=shake|pos=3183701918,1513373211|amt=7",
+  "367|k=impact|pos=3183701918,1513373211|ammo=grape|big=0",
+  "367|k=floaty|pos=3170000000,1524922678|text=2|col=255,255,255|small=1",
+  "367|k=muzzle|pos=356156578,1539900739|toward=368183235,1478971762|to=371359394,1481179746|dur=550000|firework=0|ammo=round",
+  "367|k=snd|pos=356156578,1539900739|n=boom|vol=1000000|team=all",
+  "368|k=muzzle|pos=3213152253,1486945606|toward=3170000000,1524922678|to=3169741607,1528494265|dur=550000|firework=0|ammo=round",
+  "368|k=snd|pos=3213152253,1486945606|n=boom|vol=1000000|team=all",
+  "370|k=muzzle|pos=366678342,1537874320|toward=372509738,1476557846|to=371707426,1470579134|dur=550000|firework=0|ammo=round",
+  "370|k=snd|pos=366678342,1537874320|n=boom|vol=1000000|team=all",
+  "370|k=muzzle|pos=3224438163,1504808544|toward=3170000000,1524922678|to=3165164606,1520764120|dur=550000|firework=0|ammo=round",
+  "370|k=snd|pos=3224438163,1504808544|n=boom|vol=1000000|team=all",
+  "371|k=snd|pos=592787639,1356993335|n=hit|vol=1000000|team=all",
+  "371|k=shake|pos=592787639,1356993335|amt=7",
+  "371|k=impact|pos=592787639,1356993335|ammo=round|big=0",
+  "371|k=floaty|pos=590000000,1351717598|text=6|col=255,255,255|small=1",
+  "372|k=snd|pos=1374828810,2014558823|n=hit|vol=1000000|team=all",
+  "372|k=shake|pos=1374828810,2014558823|amt=7",
+  "372|k=impact|pos=1374828810,2014558823|ammo=round|big=0",
+  "372|k=floaty|pos=1370000000,2009896904|text=6|col=255,255,255|small=1",
+  "375|k=snd|pos=590360539,1354250068|n=hit|vol=1000000|team=all",
+  "375|k=shake|pos=590360539,1354250068|amt=7",
+  "375|k=impact|pos=590360539,1354250068|ammo=round|big=0",
+  "375|k=floaty|pos=590000000,1351717598|text=6|col=255,255,255|small=1",
+  "375|k=snd|pos=374385424,1548993687|n=splash|vol=1000000|team=all",
+  "375|k=splash|pos=374385424,1548993687|big=0|ammo=-",
+  "375|k=floaty|pos=371101266,1547380873|text=4|col=255,255,255|small=1",
+  "375|k=snd|pos=3168372338,1537661678|n=hit|vol=1000000|team=all",
+  "375|k=shake|pos=3168372338,1537661678|amt=7",
+  "375|k=impact|pos=3168372338,1537661678|ammo=grape|big=0",
+  "375|k=floaty|pos=3170000000,1524922678|text=2|col=255,255,255|small=1",
+  "375|k=floaty|pos=3230000000,1490281662|text=2|col=255,255,255|small=1",
+  "375|k=muzzle|pos=595324515,1368046265|toward=650000000,1386358614|to=646324135,1392058777|dur=550000|firework=0|ammo=round",
+  "375|k=snd|pos=595324515,1368046265|n=boom|vol=1000000|team=all",
+  "376|k=snd|pos=1369090583,2006107369|n=hit|vol=1000000|team=all",
+  "376|k=shake|pos=1369090583,2006107369|amt=7",
+  "376|k=impact|pos=1369090583,2006107369|ammo=round|big=0",
+  "376|k=floaty|pos=1370000000,2009896904|text=6|col=255,255,255|small=1",
+  "377|k=snd|pos=3179918333,1532923257|n=hit|vol=1000000|team=all",
+  "377|k=shake|pos=3179918333,1532923257|amt=7",
+  "377|k=impact|pos=3179918333,1532923257|ammo=grape|big=0",
+  "377|k=floaty|pos=3170000000,1524922678|text=2|col=255,255,255|small=1",
+  "377|k=floaty|pos=3230000000,1490281662|text=2|col=255,255,255|small=1",
+  "377|k=muzzle|pos=605391859,1349469266|toward=650000000,1386358614|to=644781548,1389113746|dur=550000|firework=0|ammo=round",
+  "377|k=snd|pos=605391859,1349469266|n=boom|vol=1000000|team=all",
+  "380|k=order|pos=2510000000,520333210|col=160,240,150|team=0",
+  "380|k=log|pos=-|text=3 ship(s) patrolling|col=170,240,160|team=one:0",
+  "380|k=snd|pos=-|n=order|vol=1000000|team=one:0",
+  "380|k=muzzle|pos=2564626019,502004648|toward=2510000000,520333210|to=2494050944,511733871|dur=550000|firework=0|ammo=round",
+  "380|k=snd|pos=2564626019,502004648|n=boom|vol=1000000|team=all",
+  "381|k=snd|pos=388691997,1461795621|n=hit|vol=1000000|team=all",
+  "381|k=shake|pos=388691997,1461795621|amt=7",
+  "381|k=impact|pos=388691997,1461795621|ammo=round|big=0",
+  "381|k=floaty|pos=388390714,1467697264|text=4|col=255,255,255|small=1",
+  "381|k=muzzle|pos=2509587328,528873481|toward=2570000000,554974226|to=2564820193,554913742|dur=550000|firework=0|ammo=round",
+  "381|k=snd|pos=2509587328,528873481|n=boom|vol=1000000|team=all",
+  "382|k=muzzle|pos=2554615026,483397222|toward=2510000000,520333210|to=2514071477,517315856|dur=550000|firework=0|ammo=round",
+  "382|k=snd|pos=2554615026,483397222|n=boom|vol=1000000|team=all",
+  "384|k=lightning|pos=1003807113,992287050",
+  "384|k=snd|pos=1003807113,992287050|n=thunder|vol=750000|team=all",
+  "384|k=snd|pos=395902733,1467486111|n=hit|vol=1000000|team=all",
+  "384|k=shake|pos=395902733,1467486111|amt=7",
+  "384|k=impact|pos=395902733,1467486111|ammo=round|big=0",
+  "384|k=floaty|pos=392726574,1465278128|text=4|col=255,255,255|small=1",
+  "384|k=snd|pos=3169741607,1528494265|n=hit|vol=1000000|team=all",
+  "384|k=shake|pos=3169741607,1528494265|amt=7",
+  "384|k=impact|pos=3169741607,1528494265|ammo=round|big=0",
+  "384|k=floaty|pos=3170000000,1524922678|text=4|col=255,255,255|small=1",
+  "384|k=muzzle|pos=2505250725,509373596|toward=2570000000,554974226|to=2573751862,560395674|dur=550000|firework=0|ammo=round",
+  "384|k=snd|pos=2505250725,509373596|n=boom|vol=1000000|team=all",
+  "387|k=snd|pos=396262134,1456879157|n=hit|vol=1000000|team=all",
+  "387|k=shake|pos=396262134,1456879157|amt=7",
+  "387|k=impact|pos=396262134,1456879157|ammo=round|big=0",
+  "387|k=floaty|pos=397064446,1462857869|text=4|col=255,255,255|small=1",
+  "387|k=snd|pos=3165164606,1520764120|n=hit|vol=1000000|team=all",
+  "387|k=shake|pos=3165164606,1520764120|amt=7",
+  "387|k=impact|pos=3165164606,1520764120|ammo=round|big=0",
+  "387|k=floaty|pos=3170000000,1524922678|text=4|col=255,255,255|small=1",
+  "390|k=snd|pos=-|n=error|vol=1000000|team=one:0",
+  "390|k=log|pos=-|text=Need 90g 60w and fewer than 6 ships|col=255,180,120|team=one:0",
+  "390|k=muzzle|pos=2521543201,463768503|toward=2510000000,520333210|to=2515169559,537459405|dur=550000|firework=0|ammo=round",
+  "390|k=snd|pos=2521543201,463768503|n=boom|vol=1000000|team=all",
+  "391|k=snd|pos=646324135,1392058777|n=hit|vol=1000000|team=all",
+  "391|k=shake|pos=646324135,1392058777|amt=7",
+  "391|k=impact|pos=646324135,1392058777|ammo=round|big=0",
+  "392|k=muzzle|pos=2500418766,463305331|toward=2510000000,520333210|to=2515241460,525836465|dur=550000|firework=0|ammo=round",
+  "392|k=snd|pos=2500418766,463305331|n=boom|vol=1000000|team=all",
+  "392|k=muzzle|pos=399298908,1478976041|toward=386746313,1538348201|to=384333237,1538992016|dur=550000|firework=1|ammo=round",
+  "392|k=snd|pos=399298908,1478976041|n=splash|vol=1000000|team=all",
+  "392|k=muzzle|pos=3182739698,1513404174|toward=3170000000,1524922678|to=3174648028,1519009036|dur=450000|firework=0|ammo=grape",
+  "392|k=snd|pos=3182739698,1513404174|n=grape|vol=1000000|team=all",
+  "393|k=muzzle|pos=3182235540,1534527671|toward=3170000000,1524922678|to=3158742439,1520521593|dur=450000|firework=0|ammo=grape",
+  "393|k=snd|pos=3182235540,1534527671|n=grape|vol=1000000|team=all",
+  "394|k=snd|pos=644781548,1389113746|n=hit|vol=1000000|team=all",
+  "394|k=shake|pos=644781548,1389113746|amt=7",
+  "394|k=impact|pos=644781548,1389113746|ammo=round|big=0",
+  "394|k=muzzle|pos=411448609,1473877130|toward=388589631,1537283961|to=403416655,1537906268|dur=550000|firework=1|ammo=round",
+  "394|k=snd|pos=411448609,1473877130|n=splash|vol=1000000|team=all",
+  "394|k=snd|pos=1970000000,693538291|n=jingle|vol=1000000|team=all",
+  "394|k=gift|pos=1970000000,693538291|faction=6",
+  "394|k=floaty|pos=1970000000,693538291|text=PRESENT!|col=225,200,140|small=0",
+  "395|k=muzzle|pos=2564626007,538661775|toward=2510000000,520333210|to=2514035738,516883111|dur=550000|firework=0|ammo=round",
+  "395|k=snd|pos=2564626007,538661775|n=boom|vol=1000000|team=all",
+  "395|k=muzzle|pos=1353186016,2013399159|toward=1310000000,1975255888|to=1312720180,1972578105|dur=550000|firework=0|ammo=round",
+  "395|k=snd|pos=1353186016,2013399159|n=boom|vol=1000000|team=all",
+  "396|k=splash|pos=2494050944,511733871|big=0|ammo=round",
+  "396|k=snd|pos=2494050944,511733871|n=splash|vol=1000000|team=all",
+  "397|k=snd|pos=2564820193,554913742|n=hit|vol=1000000|team=all",
+  "397|k=shake|pos=2564820193,554913742|amt=7",
+  "397|k=impact|pos=2564820193,554913742|ammo=round|big=0",
+  "397|k=floaty|pos=2570000000,554974226|text=5|col=255,255,255|small=1",
+  "397|k=muzzle|pos=421786276,1465530243|toward=391355686,1535686978|to=390365105,1534569753|dur=550000|firework=1|ammo=round",
+  "397|k=snd|pos=421786276,1465530243|n=splash|vol=1000000|team=all",
+  "397|k=muzzle|pos=2554615028,557269210|toward=2510000000,520333210|to=2506932897,526310083|dur=550000|firework=0|ammo=round",
+  "397|k=snd|pos=2554615028,557269210|n=boom|vol=1000000|team=all",
+  "397|k=muzzle|pos=1364294990,1995425651|toward=1310000000,1975255888|to=1304594139,1975492307|dur=550000|firework=0|ammo=round",
+  "397|k=snd|pos=1364294990,1995425651|n=boom|vol=1000000|team=all",
+  "399|k=snd|pos=2514071477,517315856|n=hit|vol=1000000|team=all",
+  "399|k=shake|pos=2514071477,517315856|amt=7",
+  "399|k=impact|pos=2514071477,517315856|ammo=round|big=0",
+  "399|k=mission_done|pos=1790000000,1628845727",
+  "399|k=snd|pos=1790000000,1628845727|n=coin|vol=1000000|team=all",
+  "401|k=snd|pos=2573751862,560395674|n=hit|vol=1000000|team=all",
+  "401|k=shake|pos=2573751862,560395674|amt=7",
+  "401|k=impact|pos=2573751862,560395674|ammo=round|big=0",
+  "401|k=floaty|pos=2570000000,554974226|text=5|col=255,255,255|small=1",
+  "402|k=muzzle|pos=3182771087,1536406371|toward=3170000000,1524922678|to=3161722320,1514040855|dur=450000|firework=0|ammo=grape",
+  "402|k=snd|pos=3182771087,1536406371|n=grape|vol=1000000|team=all",
+  "402|k=muzzle|pos=483414019,1398462703|toward=410000000,1445920964|to=431967823,1468564350|dur=550000|firework=0|ammo=round",
+  "402|k=snd|pos=483414019,1398462703|n=boom|vol=1000000|team=all",
+  "402|k=muzzle|pos=1415708579,1929017090|toward=1310000000,1975255888|to=1335057407,1999626406|dur=550000|firework=0|ammo=round",
+  "402|k=snd|pos=1415708579,1929017090|n=boom|vol=1000000|team=all",
+  "403|k=muzzle|pos=3182209280,1515284328|toward=3170000000,1524922678|to=3169071067,1529790869|dur=450000|firework=0|ammo=grape",
+  "403|k=snd|pos=3182209280,1515284328|n=grape|vol=1000000|team=all",
+  "404|k=muzzle|pos=502021717,1388452215|toward=410000000,1442679440|to=405771986,1447632473|dur=550000|firework=0|ammo=round",
+  "404|k=snd|pos=502021717,1388452215|n=boom|vol=1000000|team=all",
+  "404|k=muzzle|pos=1396269694,1939507946|toward=1310000000,1975255888|to=1307987910,1980636817|dur=550000|firework=0|ammo=round",
+  "404|k=snd|pos=1396269694,1939507946|n=boom|vol=1000000|team=all",
+  "405|k=snd|pos=3174648028,1519009036|n=hit|vol=1000000|team=all",
+  "405|k=shake|pos=3174648028,1519009036|amt=7",
+  "405|k=impact|pos=3174648028,1519009036|ammo=grape|big=0",
+  "405|k=floaty|pos=3170000000,1524922678|text=2|col=255,255,255|small=1",
+  "406|k=splash|pos=2515169559,537459405|big=0|ammo=round",
+  "406|k=snd|pos=2515169559,537459405|n=splash|vol=1000000|team=all",
+  "407|k=snd|pos=3158742439,1520521593|n=hit|vol=1000000|team=all",
+  "407|k=shake|pos=3158742439,1520521593|amt=7",
+  "407|k=impact|pos=3158742439,1520521593|ammo=grape|big=0",
+  "407|k=floaty|pos=3170000000,1524922678|text=2|col=255,255,255|small=1",
+  "408|k=snd|pos=399095908,1530468784|n=splash|vol=1000000|team=all",
+  "408|k=splash|pos=399095908,1530468784|big=0|ammo=-",
+  "408|k=floaty|pos=401508985,1529824968|text=5|col=255,255,255|small=1",
+  "409|k=snd|pos=2515241460,525836465|n=hit|vol=1000000|team=all",
+  "409|k=shake|pos=2515241460,525836465|amt=7",
+  "409|k=impact|pos=2515241460,525836465|ammo=round|big=0",
+  "410|k=snd|pos=-|n=error|vol=1000000|team=one:0",
+  "410|k=log|pos=-|text=Dock at a friendly town with enough Gold & Wood (or already max tier)|col=255,180,120|team=one:0",
+  "411|k=splash|pos=419108124,1528846794|big=0|ammo=round",
+  "411|k=snd|pos=419108124,1528846794|n=splash|vol=1000000|team=all",
+  "411|k=snd|pos=2514035738,516883111|n=hit|vol=1000000|team=all",
+  "411|k=shake|pos=2514035738,516883111|amt=7",
+  "411|k=impact|pos=2514035738,516883111|ammo=round|big=0",
+  "411|k=snd|pos=1312720180,1972578105|n=hit|vol=1000000|team=all",
+  "411|k=shake|pos=1312720180,1972578105|amt=7",
+  "411|k=impact|pos=1312720180,1972578105|ammo=round|big=0",
+  "411|k=muzzle|pos=3123471579,1604464339|toward=3170000000,1524922678|to=3171840136,1519663654|dur=550000|firework=0|ammo=round",
+  "411|k=snd|pos=3123471579,1604464339|n=boom|vol=1000000|team=all",
+  "412|k=snd|pos=-|n=select|vol=600000|team=one:0",
+  "413|k=muzzle|pos=3121575481,1583420073|toward=3170000000,1524922678|to=3170049875,1530774290|dur=550000|firework=0|ammo=round",
+  "413|k=snd|pos=3121575481,1583420073|n=boom|vol=1000000|team=all",
+  "414|k=snd|pos=406063936,1525506029|n=splash|vol=1000000|team=all",
+  "414|k=splash|pos=406063936,1525506029|big=0|ammo=-",
+  "414|k=floaty|pos=407054517,1526623254|text=5|col=255,255,255|small=1",
+  "414|k=snd|pos=2506932897,526310083|n=hit|vol=1000000|team=all",
+  "414|k=shake|pos=2506932897,526310083|amt=7",
+  "414|k=impact|pos=2506932897,526310083|ammo=round|big=0",
+  "414|k=snd|pos=1304594139,1975492307|n=hit|vol=1000000|team=all",
+  "414|k=shake|pos=1304594139,1975492307|amt=7",
+  "414|k=impact|pos=1304594139,1975492307|ammo=round|big=0",
+  "415|k=snd|pos=3161722320,1514040855|n=hit|vol=1000000|team=all",
+  "415|k=shake|pos=3161722320,1514040855|amt=7",
+  "415|k=impact|pos=3161722320,1514040855|ammo=grape|big=0",
+  "415|k=floaty|pos=3170000000,1524922678|text=2|col=255,255,255|small=1",
+  "415|k=floaty|pos=3230000000,1490281662|text=2|col=255,255,255|small=1",
+  "417|k=snd|pos=3169071067,1529790869|n=hit|vol=1000000|team=all",
+  "417|k=shake|pos=3169071067,1529790869|amt=7",
+  "417|k=impact|pos=3169071067,1529790869|ammo=grape|big=0",
+  "417|k=floaty|pos=3170000000,1524922678|text=2|col=255,255,255|small=1",
+  "417|k=floaty|pos=3230000000,1490281662|text=2|col=255,255,255|small=1",
+  "417|k=muzzle|pos=2317896982,1270302083|toward=2270000000,1351717598|to=2275324697,1351596716|dur=550000|firework=0|ammo=round",
+  "417|k=snd|pos=2317896982,1270302083|n=boom|vol=1000000|team=all",
+  "418|k=splash|pos=431967823,1442609396|big=0|ammo=round",
+  "418|k=snd|pos=431967823,1442609396|n=splash|vol=1000000|team=all",
+  "418|k=splash|pos=1335057407,1999626406|big=0|ammo=round",
+  "418|k=snd|pos=1335057407,1999626406|n=splash|vol=1000000|team=all",
+  "419|k=muzzle|pos=2317266506,1291422187|toward=2270000000,1351717598|to=2269458771,1352646891|dur=550000|firework=0|ammo=round",
+  "419|k=snd|pos=2317266506,1291422187|n=boom|vol=1000000|team=all",
+  "421|k=snd|pos=405771986,1420046710|n=hit|vol=1000000|team=all",
+  "421|k=shake|pos=405771986,1420046710|amt=7",
+  "421|k=impact|pos=405771986,1420046710|ammo=round|big=0",
+  "421|k=floaty|pos=410000000,1415093677|text=3|col=255,255,255|small=1",
+  "421|k=snd|pos=1307987910,1980636817|n=hit|vol=1000000|team=all",
+  "421|k=shake|pos=1307987910,1980636817|amt=7",
+  "421|k=impact|pos=1307987910,1980636817|ammo=round|big=0",
+  "421|k=muzzle|pos=659199050,1397832750|toward=590000000,1351717598|to=586909999,1351038669|dur=550000|firework=0|ammo=round",
+  "421|k=snd|pos=659199050,1397832750|n=boom|vol=1000000|team=all",
+  "422|k=muzzle|pos=3213185991,1486779525|toward=3170000000,1524922678|to=3178201763,1526576897|dur=450000|firework=0|ammo=grape",
+  "422|k=snd|pos=3213185991,1486779525|n=grape|vol=1000000|team=all",
+  "422|k=muzzle|pos=1304819715,1965086497|toward=1370000000,2009896904|to=1364877488,2012753145|dur=550000|firework=0|ammo=round",
+  "422|k=snd|pos=1304819715,1965086497|n=boom|vol=1000000|team=all",
+  "423|k=muzzle|pos=3224295091,1504752955|toward=3170000000,1524922678|to=3169726523,1549837930|dur=450000|firework=0|ammo=grape",
+  "423|k=snd|pos=3224295091,1504752955|n=grape|vol=1000000|team=all",
+  "424|k=muzzle|pos=661544642,1381470846|toward=590000000,1351717598|to=585529194,1355122411|dur=550000|firework=0|ammo=round",
+  "424|k=snd|pos=661544642,1381470846|n=boom|vol=1000000|team=all",
+  "425|k=muzzle|pos=1317528809,1980863301|toward=1370000000,2009896904|to=1368058048,2010108390|dur=550000|firework=0|ammo=round",
+  "425|k=snd|pos=1317528809,1980863301|n=boom|vol=1000000|team=all",
+  "427|k=snd|pos=3171840136,1519663654|n=hit|vol=1000000|team=all",
+  "427|k=shake|pos=3171840136,1519663654|amt=7",
+  "427|k=impact|pos=3171840136,1519663654|ammo=round|big=0",
+  "427|k=floaty|pos=3170000000,1524922678|text=4|col=255,255,255|small=1",
+  "429|k=muzzle|pos=595373971,1368030055|toward=650000000,1386358614|to=674829631,1396913475|dur=550000|firework=0|ammo=round",
+  "429|k=snd|pos=595373971,1368030055|n=boom|vol=1000000|team=all",
+  "430|k=order|pos=470000000,1143871501|col=255,255,160|team=0",
+  "430|k=snd|pos=-|n=order|vol=1000000|team=one:0",
+  "430|k=snd|pos=3170049875,1530774290|n=hit|vol=1000000|team=all",
+  "430|k=shake|pos=3170049875,1530774290|amt=7",
+  "430|k=impact|pos=3170049875,1530774290|ammo=round|big=0",
+  "430|k=floaty|pos=3170000000,1524922678|text=4|col=255,255,255|small=1",
+  "431|k=muzzle|pos=605384975,1349422635|toward=650000000,1386358614|to=651617505,1387902431|dur=550000|firework=0|ammo=round",
+  "431|k=snd|pos=605384975,1349422635|n=boom|vol=1000000|team=all",
+  "432|k=muzzle|pos=3182810010,1513482421|toward=3170000000,1524922678|to=3178514053,1536997659|dur=450000|firework=0|ammo=grape",
+  "432|k=snd|pos=3182810010,1513482421|n=grape|vol=1000000|team=all",
+  "433|k=snd|pos=2275324697,1351596716|n=hit|vol=1000000|team=all",
+  "433|k=shake|pos=2275324697,1351596716|amt=7",
+  "433|k=impact|pos=2275324697,1351596716|ammo=round|big=0",
+  "433|k=muzzle|pos=3182176479,1534602434|toward=3170000000,1524922678|to=3168489775,1528786080|dur=450000|firework=0|ammo=grape",
+  "433|k=snd|pos=3182176479,1534602434|n=grape|vol=1000000|team=all",
+  "434|k=muzzle|pos=2521440191,463861247|toward=2510000000,520333210|to=2505316948,523827657|dur=550000|firework=0|ammo=round",
+  "434|k=snd|pos=2521440191,463861247|n=boom|vol=1000000|team=all",
+  "434|k=muzzle|pos=2564626007,502004644|toward=2510000000,520333210|to=2509209478,524921648|dur=550000|firework=0|ammo=round",
+  "434|k=snd|pos=2564626007,502004644|n=boom|vol=1000000|team=all",
+  "435|k=snd|pos=3178201763,1526576897|n=hit|vol=1000000|team=all",
+  "435|k=shake|pos=3178201763,1526576897|amt=7",
+  "435|k=impact|pos=3178201763,1526576897|ammo=grape|big=0",
+  "435|k=floaty|pos=3170000000,1524922678|text=2|col=255,255,255|small=1",
+  "435|k=floaty|pos=3120468784,1553519539|text=2|col=255,255,255|small=1",
+  "436|k=snd|pos=2269458771,1352646891|n=hit|vol=1000000|team=all",
+  "436|k=shake|pos=2269458771,1352646891|amt=7",
+  "436|k=impact|pos=2269458771,1352646891|ammo=round|big=0",
+  "436|k=muzzle|pos=2500320181,463227607|toward=2510000000,520333210|to=2505677674,515738144|dur=550000|firework=0|ammo=round",
+  "436|k=snd|pos=2500320181,463227607|n=boom|vol=1000000|team=all",
+  "436|k=muzzle|pos=2554615028,483397210|toward=2510000000,520333210|to=2510170108,524390667|dur=550000|firework=0|ammo=round",
+  "436|k=snd|pos=2554615028,483397210|n=boom|vol=1000000|team=all",
+  "437|k=snd|pos=586909999,1351038669|n=hit|vol=1000000|team=all",
+  "437|k=shake|pos=586909999,1351038669|amt=7",
+  "437|k=impact|pos=586909999,1351038669|ammo=round|big=0",
+  "437|k=floaty|pos=590000000,1351717598|text=6|col=255,255,255|small=1",
+  "437|k=splash|pos=3169726523,1549837930|big=0|ammo=grape",
+  "437|k=snd|pos=3169726523,1549837930|n=splash|vol=1000000|team=all",
+  "437|k=muzzle|pos=411572036,1400973793|toward=427606400,1514757619|to=422740786,1514235233|dur=550000|firework=1|ammo=round",
+  "437|k=snd|pos=411572036,1400973793|n=splash|vol=1000000|team=all",
+  "438|k=snd|pos=1364877488,2012753145|n=hit|vol=1000000|team=all",
+  "438|k=shake|pos=1364877488,2012753145|amt=7",
+  "438|k=impact|pos=1364877488,2012753145|ammo=round|big=0",
+  "438|k=floaty|pos=1370000000,2009896904|text=6|col=255,255,255|small=1",
+  "441|k=snd|pos=585529194,1355122411|n=hit|vol=1000000|team=all",
+  "441|k=shake|pos=585529194,1355122411|amt=7",
+  "441|k=impact|pos=585529194,1355122411|ammo=round|big=0",
+  "441|k=floaty|pos=590000000,1351717598|text=6|col=255,255,255|small=1",
+  "441|k=muzzle|pos=2516972445,518624632|toward=2570000000,554974226|to=2569626190,554733730|dur=550000|firework=0|ammo=round",
+  "441|k=snd|pos=2516972445,518624632|n=boom|vol=1000000|team=all",
+  "442|k=snd|pos=1368058048,2010108390|n=hit|vol=1000000|team=all",
+  "442|k=shake|pos=1368058048,2010108390|amt=7",
+  "442|k=impact|pos=1368058048,2010108390|ammo=round|big=0",
+  "442|k=floaty|pos=1370000000,2009896904|text=6|col=255,255,255|small=1",
+  "442|k=muzzle|pos=3182810112,1536362821|toward=3170000000,1524922678|to=3179978885,1521667523|dur=450000|firework=0|ammo=grape",
+  "442|k=snd|pos=3182810112,1536362821|n=grape|vol=1000000|team=all",
+  "443|k=muzzle|pos=3182176393,1515242814|toward=3170000000,1524922678|to=3169687973,1536914819|dur=450000|firework=0|ammo=grape",
+  "443|k=snd|pos=3182176393,1515242814|n=grape|vol=1000000|team=all",
+  "444|k=muzzle|pos=2518135488,523165791|toward=2570000000,554974226|to=2556478646,551146615|dur=550000|firework=0|ammo=round",
+  "444|k=snd|pos=2518135488,523165791|n=boom|vol=1000000|team=all",
+  "445|k=splash|pos=674829631,1396913475|big=0|ammo=round",
+  "445|k=snd|pos=674829631,1396913475|n=splash|vol=1000000|team=all",
+  "445|k=snd|pos=3178514053,1536997659|n=hit|vol=1000000|team=all",
+  "445|k=shake|pos=3178514053,1536997659|amt=7",
+  "445|k=impact|pos=3178514053,1536997659|ammo=grape|big=0",
+  "445|k=floaty|pos=3170000000,1524922678|text=2|col=255,255,255|small=1",
+  "445|k=floaty|pos=3110000000,1592778283|text=2|col=255,255,255|small=1",
+  "445|k=floaty|pos=3135444232,1544873460|text=2|col=255,255,255|small=1",
+  "445|k=muzzle|pos=3123566368,1603310591|toward=3170000000,1524922678|to=3172969468,1523952902|dur=550000|firework=0|ammo=round",
+  "445|k=snd|pos=3123566368,1603310591|n=boom|vol=1000000|team=all",
+  "446|k=muzzle|pos=1365156889,1957457916|toward=1310000000,1975255888|to=1296739423,1968662448|dur=550000|firework=0|ammo=round",
+  "446|k=snd|pos=1365156889,1957457916|n=boom|vol=1000000|team=all",
+  "447|k=snd|pos=3168489775,1528786080|n=hit|vol=1000000|team=all",
+  "447|k=shake|pos=3168489775,1528786080|amt=7",
+  "447|k=impact|pos=3168489775,1528786080|ammo=grape|big=0",
+  "447|k=floaty|pos=3170000000,1524922678|text=2|col=255,255,255|small=1",
+  "447|k=floaty|pos=3110000000,1588374374|text=2|col=255,255,255|small=1",
+  "447|k=floaty|pos=3138442158,1543142607|text=2|col=255,255,255|small=1",
+  "447|k=muzzle|pos=3121482036,1582284134|toward=3170000000,1524922678|to=3171137907,1526379628|dur=550000|firework=0|ammo=round",
+  "447|k=snd|pos=3121482036,1582284134|n=boom|vol=1000000|team=all",
+  "448|k=snd|pos=651617505,1387902431|n=hit|vol=1000000|team=all",
+  "448|k=shake|pos=651617505,1387902431|amt=7",
+  "448|k=impact|pos=651617505,1387902431|ammo=round|big=0",
+  "448|k=muzzle|pos=1354353918,1938190739|toward=1310000000,1975255888|to=1307558283,1977486360|dur=550000|firework=0|ammo=round",
+  "448|k=snd|pos=1354353918,1938190739|n=boom|vol=1000000|team=all",
+  "449|k=muzzle|pos=2564626007,538661775|toward=2510000000,520333210|to=2513067321,521655191|dur=550000|firework=0|ammo=round",
+  "449|k=snd|pos=2564626007,538661775|n=boom|vol=1000000|team=all",
+  "449|k=muzzle|pos=1353186007,2013399115|toward=1310000000,1975255888|to=1304063146,1980903612|dur=550000|firework=0|ammo=round",
+  "449|k=snd|pos=1353186007,2013399115|n=boom|vol=1000000|team=all"
+ ],
+ "checkpoints": [
+  {
+   "tick": 1,
+   "snapshot": {
+    "time_c": 3,
+    "winner": null,
+    "ships": [
+     {
+      "sid": 1,
+      "faction": 0,
+      "hex": [
+       3,
+       4
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 2,
+      "faction": 0,
+      "hex": [
+       3,
+       2
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 3,
+      "faction": 0,
+      "hex": [
+       2,
+       3
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 4,
+      "faction": 1,
+      "hex": [
+       2,
+       26
+      ],
+      "hp_c": 23200,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 5,
+      "faction": 1,
+      "hex": [
+       3,
+       27
+      ],
+      "hp_c": 8600,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 6,
+      "faction": 1,
+      "hex": [
+       2,
+       27
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 7,
+      "faction": 3,
+      "hex": [
+       48,
+       -19
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 8,
+      "faction": 3,
+      "hex": [
+       49,
+       -21
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 9,
+      "faction": 3,
+      "hex": [
+       50,
+       -20
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 10,
+      "faction": 2,
+      "hex": [
+       48,
+       4
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 11,
+      "faction": 2,
+      "hex": [
+       49,
+       2
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 12,
+      "faction": 2,
+      "hex": [
+       48,
+       3
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 13,
+      "faction": 4,
+      "hex": [
+       2,
+       14
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 14,
+      "faction": 4,
+      "hex": [
+       3,
+       14
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 15,
+      "faction": 4,
+      "hex": [
+       2,
+       16
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 16,
+      "faction": 5,
+      "hex": [
+       50,
+       -10
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 17,
+      "faction": 5,
+      "hex": [
+       51,
+       -10
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 18,
+      "faction": 5,
+      "hex": [
+       49,
+       -9
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 19,
+      "faction": 6,
+      "hex": [
+       26,
+       -12
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 20,
+      "faction": 6,
+      "hex": [
+       27,
+       -12
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 21,
+      "faction": 6,
+      "hex": [
+       25,
+       -10
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 22,
+      "faction": 7,
+      "hex": [
+       25,
+       17
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 23,
+      "faction": 7,
+      "hex": [
+       26,
+       17
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 24,
+      "faction": 7,
+      "hex": [
+       27,
+       16
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     }
+    ],
+    "towns": [
+     {
+      "id": 0,
+      "owner": 0,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 1,
+      "owner": 1,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 2,
+      "owner": 3,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 3,
+      "owner": 2,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 4,
+      "owner": 4,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 5,
+      "owner": 5,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 6,
+      "owner": 6,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 7,
+      "owner": 7,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 8,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 9,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 10,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 11,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 12,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 13,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 14,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     },
+     {
+      "id": 15,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     },
+     {
+      "id": 16,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     }
+    ],
+    "res": [
+     [
+      0,
+      80,
+      50
+     ],
+     [
+      1,
+      80,
+      50
+     ],
+     [
+      2,
+      80,
+      50
+     ],
+     [
+      3,
+      80,
+      50
+     ],
+     [
+      4,
+      80,
+      50
+     ],
+     [
+      5,
+      80,
+      50
+     ],
+     [
+      6,
+      80,
+      50
+     ],
+     [
+      7,
+      80,
+      50
+     ]
+    ],
+    "team": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      3,
+      3
+     ],
+     [
+      4,
+      4
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      6,
+      6
+     ],
+     [
+      7,
+      7
+     ],
+     [
+      8,
+      99
+     ]
+    ],
+    "missions": [
+     [
+      1,
+      false
+     ],
+     [
+      2,
+      false
+     ],
+     [
+      3,
+      false
+     ],
+     [
+      4,
+      false
+     ],
+     [
+      5,
+      false
+     ],
+     [
+      6,
+      false
+     ],
+     [
+      7,
+      false
+     ],
+     [
+      8,
+      false
+     ],
+     [
+      9,
+      false
+     ],
+     [
+      10,
+      false
+     ],
+     [
+      11,
+      false
+     ],
+     [
+      12,
+      false
+     ],
+     [
+      13,
+      false
+     ],
+     [
+      14,
+      false
+     ],
+     [
+      15,
+      false
+     ],
+     [
+      16,
+      false
+     ],
+     [
+      17,
+      false
+     ],
+     [
+      18,
+      false
+     ]
+    ],
+    "gifts": [
+     {
+      "id": 0,
+      "hex": [
+       52,
+       4
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 1,
+      "hex": [
+       35,
+       2
+      ],
+      "kind": "wood",
+      "taken": false
+     },
+     {
+      "id": 2,
+      "hex": [
+       31,
+       11
+      ],
+      "kind": "upgrade",
+      "taken": false
+     },
+     {
+      "id": 3,
+      "hex": [
+       30,
+       4
+      ],
+      "kind": "festive",
+      "taken": false
+     },
+     {
+      "id": 4,
+      "hex": [
+       46,
+       -14
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 5,
+      "hex": [
+       3,
+       22
+      ],
+      "kind": "wood",
+      "taken": false
+     },
+     {
+      "id": 6,
+      "hex": [
+       15,
+       -6
+      ],
+      "kind": "upgrade",
+      "taken": false
+     },
+     {
+      "id": 7,
+      "hex": [
+       39,
+       0
+      ],
+      "kind": "festive",
+      "taken": false
+     },
+     {
+      "id": 8,
+      "hex": [
+       24,
+       0
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 9,
+      "hex": [
+       24,
+       -4
+      ],
+      "kind": "wood",
+      "taken": false
+     },
+     {
+      "id": 10,
+      "hex": [
+       0,
+       20
+      ],
+      "kind": "upgrade",
+      "taken": false
+     },
+     {
+      "id": 11,
+      "hex": [
+       30,
+       -10
+      ],
+      "kind": "festive",
+      "taken": false
+     },
+     {
+      "id": 12,
+      "hex": [
+       53,
+       -26
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 13,
+      "hex": [
+       31,
+       -7
+      ],
+      "kind": "wood",
+      "taken": false
+     }
+    ],
+    "structs": [
+     {
+      "id": 1,
+      "kind": "fort",
+      "owner": 8,
+      "hex": [
+       9,
+       14
+      ],
+      "hp_c": 26000
+     },
+     {
+      "id": 2,
+      "kind": "fort",
+      "owner": 8,
+      "hex": [
+       20,
+       17
+      ],
+      "hp_c": 26000
+     },
+     {
+      "id": 3,
+      "kind": "tower",
+      "owner": 8,
+      "hex": [
+       17,
+       14
+      ],
+      "hp_c": 16000
+     },
+     {
+      "id": 4,
+      "kind": "tower",
+      "owner": 8,
+      "hex": [
+       52,
+       -5
+      ],
+      "hp_c": 16000
+     },
+     {
+      "id": 5,
+      "kind": "dock",
+      "owner": 8,
+      "hex": [
+       36,
+       0
+      ],
+      "hp_c": 20000
+     }
+    ],
+    "objectives": []
+   },
+   "canonical": "t=3;w=-|ships=[1:0:3,4:12000:0,0,0:1;2:0:3,2:12000:0,0,0:1;3:0:2,3:12000:0,0,0:1;4:1:2,26:23200:0,0,0:1;5:1:3,27:8600:0,0,0:1;6:1:2,27:12000:0,0,0:1;7:3:48,-19:12000:0,0,0:1;8:3:49,-21:12000:0,0,0:1;9:3:50,-20:12000:0,0,0:1;10:2:48,4:12000:0,0,0:1;11:2:49,2:12000:0,0,0:1;12:2:48,3:12000:0,0,0:1;13:4:2,14:12000:0,0,0:1;14:4:3,14:12000:0,0,0:1;15:4:2,16:12000:0,0,0:1;16:5:50,-10:12000:0,0,0:1;17:5:51,-10:12000:0,0,0:1;18:5:49,-9:12000:0,0,0:1;19:6:26,-12:12000:0,0,0:1;20:6:27,-12:12000:0,0,0:1;21:6:25,-10:12000:0,0,0:1;22:7:25,17:12000:0,0,0:1;23:7:26,17:12000:0,0,0:1;24:7:27,16:12000:0,0,0:1]|towns=[0:0:70000:0;1:1:70000:0;2:3:70000:0;3:2:70000:0;4:4:70000:0;5:5:70000:0;6:6:70000:0;7:7:70000:0;8:8:45000:0;9:8:45000:0;10:8:45000:0;11:8:45000:0;12:8:45000:0;13:8:45000:0;14:8:56000:0;15:8:56000:0;16:8:56000:0]|res=[0:80:50;1:80:50;2:80:50;3:80:50;4:80:50;5:80:50;6:80:50;7:80:50]|team=[0:0;1:1;2:2;3:3;4:4;5:5;6:6;7:7;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:0;17:0;18:0]|gifts=[0:52,4:gold:0;1:35,2:wood:0;2:31,11:upgrade:0;3:30,4:festive:0;4:46,-14:gold:0;5:3,22:wood:0;6:15,-6:upgrade:0;7:39,0:festive:0;8:24,0:gold:0;9:24,-4:wood:0;10:0,20:upgrade:0;11:30,-10:festive:0;12:53,-26:gold:0;13:31,-7:wood:0]|structs=[1:fort:8:9,14:26000;2:fort:8:20,17:26000;3:tower:8:17,14:16000;4:tower:8:52,-5:16000;5:dock:8:36,0:20000]|obj=[]|out=[]",
+   "digest": "ced88f6b276d2323",
+   "section_digests": {
+    "time": "b6cfbef046323eff",
+    "ships": "9c6f11ff9dec89d4",
+    "towns": "d3ac5ac894ec0c1b",
+    "res": "accfe39e8893a2f3",
+    "team": "83a716a7bf73fa9b",
+    "missions": "cfbf7e89f878915e",
+    "gifts": "ddd882be62a036ea",
+    "structs": "2f038ba67f18df0f",
+    "obj": "e85f309a15088f05",
+    "out": "d1879bf9619f290e"
+   },
+   "event_count": 2,
+   "event_digest": "6eeaeafd1fa47868"
+  },
+  {
+   "tick": 30,
+   "snapshot": {
+    "time_c": 100,
+    "winner": null,
+    "ships": [
+     {
+      "sid": 1,
+      "faction": 0,
+      "hex": [
+       3,
+       4
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 2,
+      "faction": 0,
+      "hex": [
+       3,
+       2
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 3,
+      "faction": 0,
+      "hex": [
+       2,
+       3
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 4,
+      "faction": 1,
+      "hex": [
+       2,
+       25
+      ],
+      "hp_c": 23200,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 5,
+      "faction": 1,
+      "hex": [
+       4,
+       26
+      ],
+      "hp_c": 8600,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 6,
+      "faction": 1,
+      "hex": [
+       2,
+       26
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 7,
+      "faction": 3,
+      "hex": [
+       47,
+       -18
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 8,
+      "faction": 3,
+      "hex": [
+       48,
+       -21
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 9,
+      "faction": 3,
+      "hex": [
+       49,
+       -19
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 10,
+      "faction": 2,
+      "hex": [
+       49,
+       4
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 11,
+      "faction": 2,
+      "hex": [
+       50,
+       2
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 12,
+      "faction": 2,
+      "hex": [
+       49,
+       2
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 13,
+      "faction": 4,
+      "hex": [
+       1,
+       15
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 14,
+      "faction": 4,
+      "hex": [
+       3,
+       15
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 15,
+      "faction": 4,
+      "hex": [
+       1,
+       17
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 16,
+      "faction": 5,
+      "hex": [
+       49,
+       -10
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 17,
+      "faction": 5,
+      "hex": [
+       50,
+       -10
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 18,
+      "faction": 5,
+      "hex": [
+       48,
+       -9
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 19,
+      "faction": 6,
+      "hex": [
+       27,
+       -12
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 20,
+      "faction": 6,
+      "hex": [
+       28,
+       -12
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 21,
+      "faction": 6,
+      "hex": [
+       26,
+       -10
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 22,
+      "faction": 7,
+      "hex": [
+       26,
+       17
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 23,
+      "faction": 7,
+      "hex": [
+       27,
+       16
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 24,
+      "faction": 7,
+      "hex": [
+       28,
+       15
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     }
+    ],
+    "towns": [
+     {
+      "id": 0,
+      "owner": 0,
+      "hp_c": 87500,
+      "tier": 1
+     },
+     {
+      "id": 1,
+      "owner": 1,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 2,
+      "owner": 3,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 3,
+      "owner": 2,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 4,
+      "owner": 4,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 5,
+      "owner": 5,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 6,
+      "owner": 6,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 7,
+      "owner": 7,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 8,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 9,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 10,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 11,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 12,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 13,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 14,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     },
+     {
+      "id": 15,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     },
+     {
+      "id": 16,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     }
+    ],
+    "res": [
+     [
+      0,
+      10,
+      5
+     ],
+     [
+      1,
+      80,
+      50
+     ],
+     [
+      2,
+      80,
+      50
+     ],
+     [
+      3,
+      80,
+      50
+     ],
+     [
+      4,
+      80,
+      50
+     ],
+     [
+      5,
+      163,
+      60
+     ],
+     [
+      6,
+      80,
+      50
+     ],
+     [
+      7,
+      80,
+      50
+     ]
+    ],
+    "team": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      3,
+      3
+     ],
+     [
+      4,
+      4
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      6,
+      6
+     ],
+     [
+      7,
+      7
+     ],
+     [
+      8,
+      99
+     ]
+    ],
+    "missions": [
+     [
+      1,
+      false
+     ],
+     [
+      2,
+      false
+     ],
+     [
+      3,
+      false
+     ],
+     [
+      4,
+      false
+     ],
+     [
+      5,
+      false
+     ],
+     [
+      6,
+      false
+     ],
+     [
+      7,
+      false
+     ],
+     [
+      8,
+      false
+     ],
+     [
+      9,
+      false
+     ],
+     [
+      10,
+      false
+     ],
+     [
+      11,
+      false
+     ],
+     [
+      12,
+      false
+     ],
+     [
+      13,
+      false
+     ],
+     [
+      14,
+      false
+     ],
+     [
+      15,
+      false
+     ],
+     [
+      16,
+      false
+     ],
+     [
+      17,
+      false
+     ],
+     [
+      18,
+      false
+     ]
+    ],
+    "gifts": [
+     {
+      "id": 0,
+      "hex": [
+       52,
+       4
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 1,
+      "hex": [
+       35,
+       2
+      ],
+      "kind": "wood",
+      "taken": false
+     },
+     {
+      "id": 2,
+      "hex": [
+       31,
+       11
+      ],
+      "kind": "upgrade",
+      "taken": false
+     },
+     {
+      "id": 3,
+      "hex": [
+       30,
+       4
+      ],
+      "kind": "festive",
+      "taken": false
+     },
+     {
+      "id": 4,
+      "hex": [
+       46,
+       -14
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 5,
+      "hex": [
+       3,
+       22
+      ],
+      "kind": "wood",
+      "taken": false
+     },
+     {
+      "id": 6,
+      "hex": [
+       15,
+       -6
+      ],
+      "kind": "upgrade",
+      "taken": false
+     },
+     {
+      "id": 7,
+      "hex": [
+       39,
+       0
+      ],
+      "kind": "festive",
+      "taken": false
+     },
+     {
+      "id": 8,
+      "hex": [
+       24,
+       0
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 9,
+      "hex": [
+       24,
+       -4
+      ],
+      "kind": "wood",
+      "taken": false
+     },
+     {
+      "id": 10,
+      "hex": [
+       0,
+       20
+      ],
+      "kind": "upgrade",
+      "taken": false
+     },
+     {
+      "id": 11,
+      "hex": [
+       30,
+       -10
+      ],
+      "kind": "festive",
+      "taken": false
+     },
+     {
+      "id": 12,
+      "hex": [
+       53,
+       -26
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 13,
+      "hex": [
+       31,
+       -7
+      ],
+      "kind": "wood",
+      "taken": false
+     }
+    ],
+    "structs": [
+     {
+      "id": 1,
+      "kind": "fort",
+      "owner": 8,
+      "hex": [
+       9,
+       14
+      ],
+      "hp_c": 26000
+     },
+     {
+      "id": 2,
+      "kind": "fort",
+      "owner": 8,
+      "hex": [
+       20,
+       17
+      ],
+      "hp_c": 26000
+     },
+     {
+      "id": 3,
+      "kind": "tower",
+      "owner": 8,
+      "hex": [
+       17,
+       14
+      ],
+      "hp_c": 16000
+     },
+     {
+      "id": 4,
+      "kind": "tower",
+      "owner": 8,
+      "hex": [
+       52,
+       -5
+      ],
+      "hp_c": 16000
+     },
+     {
+      "id": 5,
+      "kind": "dock",
+      "owner": 8,
+      "hex": [
+       36,
+       0
+      ],
+      "hp_c": 20000
+     }
+    ],
+    "objectives": []
+   },
+   "canonical": "t=100;w=-|ships=[1:0:3,4:12000:0,0,0:1;2:0:3,2:12000:0,0,0:1;3:0:2,3:12000:0,0,0:1;4:1:2,25:23200:0,0,0:1;5:1:4,26:8600:0,0,0:1;6:1:2,26:12000:0,0,0:1;7:3:47,-18:12000:0,0,0:1;8:3:48,-21:12000:0,0,0:1;9:3:49,-19:12000:0,0,0:1;10:2:49,4:12000:0,0,0:1;11:2:50,2:12000:0,0,0:1;12:2:49,2:12000:0,0,0:1;13:4:1,15:12000:0,0,0:1;14:4:3,15:12000:0,0,0:1;15:4:1,17:12000:0,0,0:1;16:5:49,-10:12000:0,0,0:1;17:5:50,-10:12000:0,0,0:1;18:5:48,-9:12000:0,0,0:1;19:6:27,-12:12000:0,0,0:1;20:6:28,-12:12000:0,0,0:1;21:6:26,-10:12000:0,0,0:1;22:7:26,17:12000:0,0,0:1;23:7:27,16:12000:0,0,0:1;24:7:28,15:12000:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:3:70000:0;3:2:70000:0;4:4:70000:0;5:5:70000:0;6:6:70000:0;7:7:70000:0;8:8:45000:0;9:8:45000:0;10:8:45000:0;11:8:45000:0;12:8:45000:0;13:8:45000:0;14:8:56000:0;15:8:56000:0;16:8:56000:0]|res=[0:10:5;1:80:50;2:80:50;3:80:50;4:80:50;5:163:60;6:80:50;7:80:50]|team=[0:0;1:1;2:2;3:3;4:4;5:5;6:6;7:7;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:0;17:0;18:0]|gifts=[0:52,4:gold:0;1:35,2:wood:0;2:31,11:upgrade:0;3:30,4:festive:0;4:46,-14:gold:0;5:3,22:wood:0;6:15,-6:upgrade:0;7:39,0:festive:0;8:24,0:gold:0;9:24,-4:wood:0;10:0,20:upgrade:0;11:30,-10:festive:0;12:53,-26:gold:0;13:31,-7:wood:0]|structs=[1:fort:8:9,14:26000;2:fort:8:20,17:26000;3:tower:8:17,14:16000;4:tower:8:52,-5:16000;5:dock:8:36,0:20000]|obj=[]|out=[bool(true);count(0);count(3);none;none;none;none]",
+   "digest": "464c6eb813132a18",
+   "section_digests": {
+    "time": "e9b24f866beecd35",
+    "ships": "498dc7a4586d64a9",
+    "towns": "67b89c26415feb0d",
+    "res": "c0f9e792df34658b",
+    "team": "83a716a7bf73fa9b",
+    "missions": "cfbf7e89f878915e",
+    "gifts": "ddd882be62a036ea",
+    "structs": "2f038ba67f18df0f",
+    "obj": "e85f309a15088f05",
+    "out": "a10ae1bb6b473088"
+   },
+   "event_count": 19,
+   "event_digest": "b57ecdd454ea454f"
+  },
+  {
+   "tick": 90,
+   "snapshot": {
+    "time_c": 300,
+    "winner": null,
+    "ships": [
+     {
+      "sid": 1,
+      "faction": 0,
+      "hex": [
+       2,
+       5
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 2,
+      "faction": 0,
+      "hex": [
+       2,
+       3
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 3,
+      "faction": 0,
+      "hex": [
+       1,
+       4
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 4,
+      "faction": 1,
+      "hex": [
+       2,
+       24
+      ],
+      "hp_c": 23200,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 5,
+      "faction": 1,
+      "hex": [
+       4,
+       23
+      ],
+      "hp_c": 8600,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 6,
+      "faction": 1,
+      "hex": [
+       2,
+       25
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 7,
+      "faction": 3,
+      "hex": [
+       47,
+       -17
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 8,
+      "faction": 3,
+      "hex": [
+       46,
+       -19
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 9,
+      "faction": 3,
+      "hex": [
+       47,
+       -17
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 10,
+      "faction": 2,
+      "hex": [
+       50,
+       4
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 11,
+      "faction": 2,
+      "hex": [
+       51,
+       2
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 12,
+      "faction": 2,
+      "hex": [
+       50,
+       2
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 13,
+      "faction": 4,
+      "hex": [
+       2,
+       16
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 14,
+      "faction": 4,
+      "hex": [
+       2,
+       16
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 15,
+      "faction": 4,
+      "hex": [
+       0,
+       18
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 16,
+      "faction": 5,
+      "hex": [
+       49,
+       -9
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 17,
+      "faction": 5,
+      "hex": [
+       50,
+       -10
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 18,
+      "faction": 5,
+      "hex": [
+       46,
+       -8
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 19,
+      "faction": 6,
+      "hex": [
+       28,
+       -12
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 20,
+      "faction": 6,
+      "hex": [
+       29,
+       -12
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 21,
+      "faction": 6,
+      "hex": [
+       27,
+       -10
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 22,
+      "faction": 7,
+      "hex": [
+       27,
+       16
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 23,
+      "faction": 7,
+      "hex": [
+       26,
+       17
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 24,
+      "faction": 7,
+      "hex": [
+       29,
+       14
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     }
+    ],
+    "towns": [
+     {
+      "id": 0,
+      "owner": 0,
+      "hp_c": 87500,
+      "tier": 1
+     },
+     {
+      "id": 1,
+      "owner": 1,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 2,
+      "owner": 3,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 3,
+      "owner": 2,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 4,
+      "owner": 4,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 5,
+      "owner": 5,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 6,
+      "owner": 6,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 7,
+      "owner": 7,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 8,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 9,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 10,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 11,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 12,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 13,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 14,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     },
+     {
+      "id": 15,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     },
+     {
+      "id": 16,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     }
+    ],
+    "res": [
+     [
+      0,
+      10,
+      5
+     ],
+     [
+      1,
+      80,
+      50
+     ],
+     [
+      2,
+      80,
+      50
+     ],
+     [
+      3,
+      80,
+      50
+     ],
+     [
+      4,
+      80,
+      50
+     ],
+     [
+      5,
+      163,
+      60
+     ],
+     [
+      6,
+      80,
+      50
+     ],
+     [
+      7,
+      80,
+      50
+     ]
+    ],
+    "team": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      3,
+      3
+     ],
+     [
+      4,
+      4
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      6,
+      6
+     ],
+     [
+      7,
+      7
+     ],
+     [
+      8,
+      99
+     ]
+    ],
+    "missions": [
+     [
+      1,
+      false
+     ],
+     [
+      2,
+      false
+     ],
+     [
+      3,
+      false
+     ],
+     [
+      4,
+      false
+     ],
+     [
+      5,
+      false
+     ],
+     [
+      6,
+      false
+     ],
+     [
+      7,
+      false
+     ],
+     [
+      8,
+      false
+     ],
+     [
+      9,
+      false
+     ],
+     [
+      10,
+      false
+     ],
+     [
+      11,
+      false
+     ],
+     [
+      12,
+      false
+     ],
+     [
+      13,
+      false
+     ],
+     [
+      14,
+      false
+     ],
+     [
+      15,
+      false
+     ],
+     [
+      16,
+      false
+     ],
+     [
+      17,
+      false
+     ],
+     [
+      18,
+      false
+     ]
+    ],
+    "gifts": [
+     {
+      "id": 0,
+      "hex": [
+       52,
+       4
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 1,
+      "hex": [
+       35,
+       2
+      ],
+      "kind": "wood",
+      "taken": false
+     },
+     {
+      "id": 2,
+      "hex": [
+       31,
+       11
+      ],
+      "kind": "upgrade",
+      "taken": false
+     },
+     {
+      "id": 3,
+      "hex": [
+       30,
+       4
+      ],
+      "kind": "festive",
+      "taken": false
+     },
+     {
+      "id": 4,
+      "hex": [
+       46,
+       -14
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 5,
+      "hex": [
+       3,
+       22
+      ],
+      "kind": "wood",
+      "taken": false
+     },
+     {
+      "id": 6,
+      "hex": [
+       15,
+       -6
+      ],
+      "kind": "upgrade",
+      "taken": false
+     },
+     {
+      "id": 7,
+      "hex": [
+       39,
+       0
+      ],
+      "kind": "festive",
+      "taken": false
+     },
+     {
+      "id": 8,
+      "hex": [
+       24,
+       0
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 9,
+      "hex": [
+       24,
+       -4
+      ],
+      "kind": "wood",
+      "taken": false
+     },
+     {
+      "id": 10,
+      "hex": [
+       0,
+       20
+      ],
+      "kind": "upgrade",
+      "taken": false
+     },
+     {
+      "id": 11,
+      "hex": [
+       30,
+       -10
+      ],
+      "kind": "festive",
+      "taken": false
+     },
+     {
+      "id": 12,
+      "hex": [
+       53,
+       -26
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 13,
+      "hex": [
+       31,
+       -7
+      ],
+      "kind": "wood",
+      "taken": false
+     }
+    ],
+    "structs": [
+     {
+      "id": 1,
+      "kind": "fort",
+      "owner": 8,
+      "hex": [
+       9,
+       14
+      ],
+      "hp_c": 26000
+     },
+     {
+      "id": 2,
+      "kind": "fort",
+      "owner": 8,
+      "hex": [
+       20,
+       17
+      ],
+      "hp_c": 26000
+     },
+     {
+      "id": 3,
+      "kind": "tower",
+      "owner": 8,
+      "hex": [
+       17,
+       14
+      ],
+      "hp_c": 16000
+     },
+     {
+      "id": 4,
+      "kind": "tower",
+      "owner": 8,
+      "hex": [
+       52,
+       -5
+      ],
+      "hp_c": 16000
+     },
+     {
+      "id": 5,
+      "kind": "dock",
+      "owner": 8,
+      "hex": [
+       36,
+       0
+      ],
+      "hp_c": 20000
+     }
+    ],
+    "objectives": []
+   },
+   "canonical": "t=300;w=-|ships=[1:0:2,5:12000:0,0,0:1;2:0:2,3:12000:0,0,0:1;3:0:1,4:12000:0,0,0:1;4:1:2,24:23200:0,0,0:1;5:1:4,23:8600:0,0,0:1;6:1:2,25:12000:0,0,0:1;7:3:47,-17:12000:0,0,0:1;8:3:46,-19:12000:0,0,0:1;9:3:47,-17:12000:0,0,0:1;10:2:50,4:12000:0,0,0:1;11:2:51,2:12000:0,0,0:1;12:2:50,2:12000:0,0,0:1;13:4:2,16:12000:0,0,0:1;14:4:2,16:12000:0,0,0:1;15:4:0,18:12000:0,0,0:1;16:5:49,-9:12000:0,0,0:1;17:5:50,-10:12000:0,0,0:1;18:5:46,-8:12000:0,0,0:1;19:6:28,-12:12000:0,0,0:1;20:6:29,-12:12000:0,0,0:1;21:6:27,-10:12000:0,0,0:1;22:7:27,16:12000:0,0,0:1;23:7:26,17:12000:0,0,0:1;24:7:29,14:12000:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:3:70000:0;3:2:70000:0;4:4:70000:0;5:5:70000:0;6:6:70000:0;7:7:70000:0;8:8:45000:0;9:8:45000:0;10:8:45000:0;11:8:45000:0;12:8:45000:0;13:8:45000:0;14:8:56000:0;15:8:56000:0;16:8:56000:0]|res=[0:10:5;1:80:50;2:80:50;3:80:50;4:80:50;5:163:60;6:80:50;7:80:50]|team=[0:0;1:1;2:2;3:3;4:4;5:5;6:6;7:7;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:0;17:0;18:0]|gifts=[0:52,4:gold:0;1:35,2:wood:0;2:31,11:upgrade:0;3:30,4:festive:0;4:46,-14:gold:0;5:3,22:wood:0;6:15,-6:upgrade:0;7:39,0:festive:0;8:24,0:gold:0;9:24,-4:wood:0;10:0,20:upgrade:0;11:30,-10:festive:0;12:53,-26:gold:0;13:31,-7:wood:0]|structs=[1:fort:8:9,14:26000;2:fort:8:20,17:26000;3:tower:8:17,14:16000;4:tower:8:52,-5:16000;5:dock:8:36,0:20000]|obj=[]|out=[bool(true);count(0);count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3)]",
+   "digest": "1e04b8011fb9dc5f",
+   "section_digests": {
+    "time": "948570e7d1d7a887",
+    "ships": "696f4b888b3ec25d",
+    "towns": "67b89c26415feb0d",
+    "res": "c0f9e792df34658b",
+    "team": "83a716a7bf73fa9b",
+    "missions": "cfbf7e89f878915e",
+    "gifts": "ddd882be62a036ea",
+    "structs": "2f038ba67f18df0f",
+    "obj": "e85f309a15088f05",
+    "out": "0aaa73e83ede6a85"
+   },
+   "event_count": 39,
+   "event_digest": "a59fc92912143759"
+  },
+  {
+   "tick": 150,
+   "snapshot": {
+    "time_c": 500,
+    "winner": null,
+    "ships": [
+     {
+      "sid": 1,
+      "faction": 0,
+      "hex": [
+       1,
+       6
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 2,
+      "faction": 0,
+      "hex": [
+       2,
+       4
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 3,
+      "faction": 0,
+      "hex": [
+       1,
+       5
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 4,
+      "faction": 1,
+      "hex": [
+       2,
+       23
+      ],
+      "hp_c": 23200,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 5,
+      "faction": 1,
+      "hex": [
+       4,
+       20
+      ],
+      "hp_c": 8600,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 6,
+      "faction": 1,
+      "hex": [
+       2,
+       24
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 7,
+      "faction": 3,
+      "hex": [
+       47,
+       -16
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 8,
+      "faction": 3,
+      "hex": [
+       44,
+       -17
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 9,
+      "faction": 3,
+      "hex": [
+       45,
+       -15
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 10,
+      "faction": 2,
+      "hex": [
+       51,
+       4
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 11,
+      "faction": 2,
+      "hex": [
+       52,
+       2
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 12,
+      "faction": 2,
+      "hex": [
+       50,
+       0
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 13,
+      "faction": 4,
+      "hex": [
+       4,
+       16
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 14,
+      "faction": 4,
+      "hex": [
+       1,
+       18
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 15,
+      "faction": 4,
+      "hex": [
+       0,
+       19
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 1,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 16,
+      "faction": 5,
+      "hex": [
+       50,
+       -8
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 17,
+      "faction": 5,
+      "hex": [
+       51,
+       -10
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 18,
+      "faction": 5,
+      "hex": [
+       46,
+       -9
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 19,
+      "faction": 6,
+      "hex": [
+       29,
+       -12
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 20,
+      "faction": 6,
+      "hex": [
+       29,
+       -11
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 21,
+      "faction": 6,
+      "hex": [
+       28,
+       -11
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 22,
+      "faction": 7,
+      "hex": [
+       28,
+       15
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 23,
+      "faction": 7,
+      "hex": [
+       23,
+       20
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 24,
+      "faction": 7,
+      "hex": [
+       30,
+       13
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     }
+    ],
+    "towns": [
+     {
+      "id": 0,
+      "owner": 0,
+      "hp_c": 87500,
+      "tier": 1
+     },
+     {
+      "id": 1,
+      "owner": 1,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 2,
+      "owner": 3,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 3,
+      "owner": 2,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 4,
+      "owner": 4,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 5,
+      "owner": 5,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 6,
+      "owner": 6,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 7,
+      "owner": 7,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 8,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 9,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 10,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 11,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 12,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 13,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 14,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     },
+     {
+      "id": 15,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     },
+     {
+      "id": 16,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     }
+    ],
+    "res": [
+     [
+      0,
+      26,
+      15
+     ],
+     [
+      1,
+      80,
+      158
+     ],
+     [
+      2,
+      235,
+      58
+     ],
+     [
+      3,
+      235,
+      50
+     ],
+     [
+      4,
+      80,
+      50
+     ],
+     [
+      5,
+      176,
+      68
+     ],
+     [
+      6,
+      80,
+      50
+     ],
+     [
+      7,
+      137,
+      60
+     ]
+    ],
+    "team": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      3,
+      3
+     ],
+     [
+      4,
+      4
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      6,
+      6
+     ],
+     [
+      7,
+      7
+     ],
+     [
+      8,
+      99
+     ]
+    ],
+    "missions": [
+     [
+      1,
+      false
+     ],
+     [
+      2,
+      false
+     ],
+     [
+      3,
+      false
+     ],
+     [
+      4,
+      false
+     ],
+     [
+      5,
+      false
+     ],
+     [
+      6,
+      false
+     ],
+     [
+      7,
+      false
+     ],
+     [
+      8,
+      false
+     ],
+     [
+      9,
+      false
+     ],
+     [
+      10,
+      false
+     ],
+     [
+      11,
+      false
+     ],
+     [
+      12,
+      false
+     ],
+     [
+      13,
+      false
+     ],
+     [
+      14,
+      false
+     ],
+     [
+      15,
+      false
+     ],
+     [
+      16,
+      false
+     ],
+     [
+      17,
+      false
+     ],
+     [
+      18,
+      false
+     ]
+    ],
+    "gifts": [
+     {
+      "id": 0,
+      "hex": [
+       52,
+       4
+      ],
+      "kind": "gold",
+      "taken": true
+     },
+     {
+      "id": 1,
+      "hex": [
+       35,
+       2
+      ],
+      "kind": "wood",
+      "taken": false
+     },
+     {
+      "id": 2,
+      "hex": [
+       31,
+       11
+      ],
+      "kind": "upgrade",
+      "taken": false
+     },
+     {
+      "id": 3,
+      "hex": [
+       30,
+       4
+      ],
+      "kind": "festive",
+      "taken": false
+     },
+     {
+      "id": 4,
+      "hex": [
+       46,
+       -14
+      ],
+      "kind": "gold",
+      "taken": true
+     },
+     {
+      "id": 5,
+      "hex": [
+       3,
+       22
+      ],
+      "kind": "wood",
+      "taken": true
+     },
+     {
+      "id": 6,
+      "hex": [
+       15,
+       -6
+      ],
+      "kind": "upgrade",
+      "taken": false
+     },
+     {
+      "id": 7,
+      "hex": [
+       39,
+       0
+      ],
+      "kind": "festive",
+      "taken": false
+     },
+     {
+      "id": 8,
+      "hex": [
+       24,
+       0
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 9,
+      "hex": [
+       24,
+       -4
+      ],
+      "kind": "wood",
+      "taken": false
+     },
+     {
+      "id": 10,
+      "hex": [
+       0,
+       20
+      ],
+      "kind": "upgrade",
+      "taken": true
+     },
+     {
+      "id": 11,
+      "hex": [
+       30,
+       -10
+      ],
+      "kind": "festive",
+      "taken": false
+     },
+     {
+      "id": 12,
+      "hex": [
+       53,
+       -26
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 13,
+      "hex": [
+       31,
+       -7
+      ],
+      "kind": "wood",
+      "taken": false
+     }
+    ],
+    "structs": [
+     {
+      "id": 1,
+      "kind": "fort",
+      "owner": 8,
+      "hex": [
+       9,
+       14
+      ],
+      "hp_c": 26000
+     },
+     {
+      "id": 2,
+      "kind": "fort",
+      "owner": 8,
+      "hex": [
+       20,
+       17
+      ],
+      "hp_c": 26000
+     },
+     {
+      "id": 3,
+      "kind": "tower",
+      "owner": 8,
+      "hex": [
+       17,
+       14
+      ],
+      "hp_c": 16000
+     },
+     {
+      "id": 4,
+      "kind": "tower",
+      "owner": 8,
+      "hex": [
+       52,
+       -5
+      ],
+      "hp_c": 16000
+     },
+     {
+      "id": 5,
+      "kind": "dock",
+      "owner": 8,
+      "hex": [
+       36,
+       0
+      ],
+      "hp_c": 20000
+     }
+    ],
+    "objectives": []
+   },
+   "canonical": "t=500;w=-|ships=[1:0:1,6:12000:0,0,0:1;2:0:2,4:12000:0,0,0:1;3:0:1,5:12000:0,0,0:1;4:1:2,23:23200:0,0,0:1;5:1:4,20:8600:0,0,0:1;6:1:2,24:12000:0,0,0:1;7:3:47,-16:12000:0,0,0:1;8:3:44,-17:12000:0,0,0:1;9:3:45,-15:12000:0,0,0:1;10:2:51,4:12000:0,0,0:1;11:2:52,2:12000:0,0,0:1;12:2:50,0:12000:0,0,0:1;13:4:4,16:12000:0,0,0:1;14:4:1,18:12000:0,0,0:1;15:4:0,19:12000:0,1,0:1;16:5:50,-8:12000:0,0,0:1;17:5:51,-10:12000:0,0,0:1;18:5:46,-9:12000:0,0,0:1;19:6:29,-12:12000:0,0,0:1;20:6:29,-11:12000:0,0,0:1;21:6:28,-11:12000:0,0,0:1;22:7:28,15:12000:0,0,0:1;23:7:23,20:12000:0,0,0:1;24:7:30,13:12000:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:3:70000:0;3:2:70000:0;4:4:70000:0;5:5:70000:0;6:6:70000:0;7:7:70000:0;8:8:45000:0;9:8:45000:0;10:8:45000:0;11:8:45000:0;12:8:45000:0;13:8:45000:0;14:8:56000:0;15:8:56000:0;16:8:56000:0]|res=[0:26:15;1:80:158;2:235:58;3:235:50;4:80:50;5:176:68;6:80:50;7:137:60]|team=[0:0;1:1;2:2;3:3;4:4;5:5;6:6;7:7;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:0;17:0;18:0]|gifts=[0:52,4:gold:1;1:35,2:wood:0;2:31,11:upgrade:0;3:30,4:festive:0;4:46,-14:gold:1;5:3,22:wood:1;6:15,-6:upgrade:0;7:39,0:festive:0;8:24,0:gold:0;9:24,-4:wood:0;10:0,20:upgrade:1;11:30,-10:festive:0;12:53,-26:gold:0;13:31,-7:wood:0]|structs=[1:fort:8:9,14:26000;2:fort:8:20,17:26000;3:tower:8:17,14:16000;4:tower:8:52,-5:16000;5:dock:8:36,0:20000]|obj=[]|out=[bool(true);count(0);count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3);none;none;count(0);count(3)]",
+   "digest": "9b9e02dfc0589395",
+   "section_digests": {
+    "time": "587009deba3f6989",
+    "ships": "1da447a9d509f3d9",
+    "towns": "67b89c26415feb0d",
+    "res": "051228e598f544a0",
+    "team": "83a716a7bf73fa9b",
+    "missions": "cfbf7e89f878915e",
+    "gifts": "1f64ecd6836d8158",
+    "structs": "2f038ba67f18df0f",
+    "obj": "e85f309a15088f05",
+    "out": "6b4809c9b611ffb4"
+   },
+   "event_count": 64,
+   "event_digest": "b063321cb251c569"
+  },
+  {
+   "tick": 240,
+   "snapshot": {
+    "time_c": 800,
+    "winner": null,
+    "ships": [
+     {
+      "sid": 1,
+      "faction": 0,
+      "hex": [
+       4,
+       6
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 2,
+      "faction": 0,
+      "hex": [
+       5,
+       4
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 3,
+      "faction": 0,
+      "hex": [
+       4,
+       5
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 4,
+      "faction": 1,
+      "hex": [
+       2,
+       20
+      ],
+      "hp_c": 23200,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 5,
+      "faction": 1,
+      "hex": [
+       4,
+       16
+      ],
+      "hp_c": 7844,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 6,
+      "faction": 1,
+      "hex": [
+       4,
+       22
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 7,
+      "faction": 3,
+      "hex": [
+       44,
+       -16
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 8,
+      "faction": 3,
+      "hex": [
+       41,
+       -14
+      ],
+      "hp_c": 11000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 9,
+      "faction": 3,
+      "hex": [
+       43,
+       -15
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 10,
+      "faction": 2,
+      "hex": [
+       51,
+       1
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 11,
+      "faction": 2,
+      "hex": [
+       52,
+       -1
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 12,
+      "faction": 2,
+      "hex": [
+       50,
+       -2
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 13,
+      "faction": 4,
+      "hex": [
+       6,
+       16
+      ],
+      "hp_c": 11600,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 14,
+      "faction": 4,
+      "hex": [
+       3,
+       17
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 15,
+      "faction": 4,
+      "hex": [
+       2,
+       19
+      ],
+      "hp_c": 11600,
+      "sails": 0,
+      "cannons": 1,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 16,
+      "faction": 5,
+      "hex": [
+       52,
+       -8
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 17,
+      "faction": 5,
+      "hex": [
+       51,
+       -7
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 18,
+      "faction": 5,
+      "hex": [
+       42,
+       -7
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 19,
+      "faction": 6,
+      "hex": [
+       30,
+       -11
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 20,
+      "faction": 6,
+      "hex": [
+       31,
+       -12
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 21,
+      "faction": 6,
+      "hex": [
+       29,
+       -11
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 22,
+      "faction": 7,
+      "hex": [
+       29,
+       13
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 23,
+      "faction": 7,
+      "hex": [
+       23,
+       17
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 24,
+      "faction": 7,
+      "hex": [
+       28,
+       12
+      ],
+      "hp_c": 12000,
+      "sails": 1,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     }
+    ],
+    "towns": [
+     {
+      "id": 0,
+      "owner": 0,
+      "hp_c": 87500,
+      "tier": 1
+     },
+     {
+      "id": 1,
+      "owner": 1,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 2,
+      "owner": 3,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 3,
+      "owner": 2,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 4,
+      "owner": 4,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 5,
+      "owner": 5,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 6,
+      "owner": 6,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 7,
+      "owner": 7,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 8,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 9,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 10,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 11,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 12,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 13,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 14,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     },
+     {
+      "id": 15,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     },
+     {
+      "id": 16,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     }
+    ],
+    "res": [
+     [
+      0,
+      26,
+      15
+     ],
+     [
+      1,
+      93,
+      166
+     ],
+     [
+      2,
+      235,
+      58
+     ],
+     [
+      3,
+      248,
+      58
+     ],
+     [
+      4,
+      93,
+      58
+     ],
+     [
+      5,
+      176,
+      68
+     ],
+     [
+      6,
+      133,
+      98
+     ],
+     [
+      7,
+      150,
+      68
+     ]
+    ],
+    "team": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      3,
+      3
+     ],
+     [
+      4,
+      4
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      6,
+      6
+     ],
+     [
+      7,
+      7
+     ],
+     [
+      8,
+      99
+     ]
+    ],
+    "missions": [
+     [
+      1,
+      false
+     ],
+     [
+      2,
+      false
+     ],
+     [
+      3,
+      false
+     ],
+     [
+      4,
+      false
+     ],
+     [
+      5,
+      false
+     ],
+     [
+      6,
+      false
+     ],
+     [
+      7,
+      false
+     ],
+     [
+      8,
+      false
+     ],
+     [
+      9,
+      false
+     ],
+     [
+      10,
+      false
+     ],
+     [
+      11,
+      false
+     ],
+     [
+      12,
+      false
+     ],
+     [
+      13,
+      false
+     ],
+     [
+      14,
+      false
+     ],
+     [
+      15,
+      false
+     ],
+     [
+      16,
+      false
+     ],
+     [
+      17,
+      false
+     ],
+     [
+      18,
+      false
+     ]
+    ],
+    "gifts": [
+     {
+      "id": 0,
+      "hex": [
+       52,
+       4
+      ],
+      "kind": "gold",
+      "taken": true
+     },
+     {
+      "id": 1,
+      "hex": [
+       35,
+       2
+      ],
+      "kind": "wood",
+      "taken": false
+     },
+     {
+      "id": 2,
+      "hex": [
+       31,
+       11
+      ],
+      "kind": "upgrade",
+      "taken": true
+     },
+     {
+      "id": 3,
+      "hex": [
+       30,
+       4
+      ],
+      "kind": "festive",
+      "taken": false
+     },
+     {
+      "id": 4,
+      "hex": [
+       46,
+       -14
+      ],
+      "kind": "gold",
+      "taken": true
+     },
+     {
+      "id": 5,
+      "hex": [
+       3,
+       22
+      ],
+      "kind": "wood",
+      "taken": true
+     },
+     {
+      "id": 6,
+      "hex": [
+       15,
+       -6
+      ],
+      "kind": "upgrade",
+      "taken": false
+     },
+     {
+      "id": 7,
+      "hex": [
+       39,
+       0
+      ],
+      "kind": "festive",
+      "taken": false
+     },
+     {
+      "id": 8,
+      "hex": [
+       24,
+       0
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 9,
+      "hex": [
+       24,
+       -4
+      ],
+      "kind": "wood",
+      "taken": false
+     },
+     {
+      "id": 10,
+      "hex": [
+       0,
+       20
+      ],
+      "kind": "upgrade",
+      "taken": true
+     },
+     {
+      "id": 11,
+      "hex": [
+       30,
+       -10
+      ],
+      "kind": "festive",
+      "taken": true
+     },
+     {
+      "id": 12,
+      "hex": [
+       53,
+       -26
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 13,
+      "hex": [
+       31,
+       -7
+      ],
+      "kind": "wood",
+      "taken": false
+     }
+    ],
+    "structs": [
+     {
+      "id": 1,
+      "kind": "fort",
+      "owner": 8,
+      "hex": [
+       9,
+       14
+      ],
+      "hp_c": 26000
+     },
+     {
+      "id": 2,
+      "kind": "fort",
+      "owner": 8,
+      "hex": [
+       20,
+       17
+      ],
+      "hp_c": 26000
+     },
+     {
+      "id": 3,
+      "kind": "tower",
+      "owner": 8,
+      "hex": [
+       17,
+       14
+      ],
+      "hp_c": 16000
+     },
+     {
+      "id": 4,
+      "kind": "tower",
+      "owner": 8,
+      "hex": [
+       52,
+       -5
+      ],
+      "hp_c": 16000
+     },
+     {
+      "id": 5,
+      "kind": "dock",
+      "owner": 8,
+      "hex": [
+       36,
+       0
+      ],
+      "hp_c": 20000
+     }
+    ],
+    "objectives": []
+   },
+   "canonical": "t=800;w=-|ships=[1:0:4,6:12000:0,0,0:1;2:0:5,4:12000:0,0,0:1;3:0:4,5:12000:0,0,0:1;4:1:2,20:23200:0,0,0:1;5:1:4,16:7844:0,0,0:1;6:1:4,22:12000:0,0,0:1;7:3:44,-16:12000:0,0,0:1;8:3:41,-14:11000:0,0,0:1;9:3:43,-15:12000:0,0,0:1;10:2:51,1:12000:0,0,0:1;11:2:52,-1:12000:0,0,0:1;12:2:50,-2:12000:0,0,0:1;13:4:6,16:11600:0,0,0:1;14:4:3,17:12000:0,0,0:1;15:4:2,19:11600:0,1,0:1;16:5:52,-8:12000:0,0,0:1;17:5:51,-7:12000:0,0,0:1;18:5:42,-7:12000:0,0,0:1;19:6:30,-11:12000:0,0,0:1;20:6:31,-12:12000:0,0,0:1;21:6:29,-11:12000:0,0,0:1;22:7:29,13:12000:0,0,0:1;23:7:23,17:12000:0,0,0:1;24:7:28,12:12000:1,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:3:70000:0;3:2:70000:0;4:4:70000:0;5:5:70000:0;6:6:70000:0;7:7:70000:0;8:8:45000:0;9:8:45000:0;10:8:45000:0;11:8:45000:0;12:8:45000:0;13:8:45000:0;14:8:56000:0;15:8:56000:0;16:8:56000:0]|res=[0:26:15;1:93:166;2:235:58;3:248:58;4:93:58;5:176:68;6:133:98;7:150:68]|team=[0:0;1:1;2:2;3:3;4:4;5:5;6:6;7:7;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:0;17:0;18:0]|gifts=[0:52,4:gold:1;1:35,2:wood:0;2:31,11:upgrade:1;3:30,4:festive:0;4:46,-14:gold:1;5:3,22:wood:1;6:15,-6:upgrade:0;7:39,0:festive:0;8:24,0:gold:0;9:24,-4:wood:0;10:0,20:upgrade:1;11:30,-10:festive:1;12:53,-26:gold:0;13:31,-7:wood:0]|structs=[1:fort:8:9,14:26000;2:fort:8:20,17:26000;3:tower:8:17,14:16000;4:tower:8:52,-5:16000;5:dock:8:36,0:20000]|obj=[]|out=[bool(true);count(0);count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3);none;none;count(0);count(3);bool(false);none;none;none;none;bool(false)]",
+   "digest": "252e8074736ac566",
+   "section_digests": {
+    "time": "914fc7c9c9c8ad3e",
+    "ships": "4e907e98ba70c742",
+    "towns": "67b89c26415feb0d",
+    "res": "9ac9ab1b17bf46c7",
+    "team": "83a716a7bf73fa9b",
+    "missions": "cfbf7e89f878915e",
+    "gifts": "c00307f0122381e6",
+    "structs": "2f038ba67f18df0f",
+    "obj": "e85f309a15088f05",
+    "out": "1c6e7933436794bc"
+   },
+   "event_count": 157,
+   "event_digest": "4fdcb2c9a409d85b"
+  },
+  {
+   "tick": 330,
+   "snapshot": {
+    "time_c": 1100,
+    "winner": null,
+    "ships": [
+     {
+      "sid": 1,
+      "faction": 0,
+      "hex": [
+       5,
+       6
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 2,
+      "faction": 0,
+      "hex": [
+       6,
+       4
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 3,
+      "faction": 0,
+      "hex": [
+       5,
+       4
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 4,
+      "faction": 1,
+      "hex": [
+       3,
+       19
+      ],
+      "hp_c": 21820,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 5,
+      "faction": 1,
+      "hex": [
+       4,
+       13
+      ],
+      "hp_c": 5540,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 6,
+      "faction": 1,
+      "hex": [
+       6,
+       20
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 7,
+      "faction": 3,
+      "hex": [
+       41,
+       -16
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 8,
+      "faction": 3,
+      "hex": [
+       41,
+       -14
+      ],
+      "hp_c": 10000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 9,
+      "faction": 3,
+      "hex": [
+       41,
+       -15
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 10,
+      "faction": 2,
+      "hex": [
+       51,
+       -2
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 11,
+      "faction": 2,
+      "hex": [
+       52,
+       -3
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 12,
+      "faction": 2,
+      "hex": [
+       50,
+       -4
+      ],
+      "hp_c": 11160,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 13,
+      "faction": 4,
+      "hex": [
+       8,
+       14
+      ],
+      "hp_c": 9800,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 14,
+      "faction": 4,
+      "hex": [
+       5,
+       17
+      ],
+      "hp_c": 11334,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 15,
+      "faction": 4,
+      "hex": [
+       4,
+       19
+      ],
+      "hp_c": 8428,
+      "sails": 0,
+      "cannons": 1,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 16,
+      "faction": 5,
+      "hex": [
+       52,
+       -6
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 17,
+      "faction": 5,
+      "hex": [
+       51,
+       -5
+      ],
+      "hp_c": 11160,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 18,
+      "faction": 5,
+      "hex": [
+       39,
+       -4
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 19,
+      "faction": 6,
+      "hex": [
+       31,
+       -10
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 20,
+      "faction": 6,
+      "hex": [
+       32,
+       -11
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 21,
+      "faction": 6,
+      "hex": [
+       30,
+       -10
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 22,
+      "faction": 7,
+      "hex": [
+       29,
+       11
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 23,
+      "faction": 7,
+      "hex": [
+       21,
+       17
+      ],
+      "hp_c": 10200,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 24,
+      "faction": 7,
+      "hex": [
+       25,
+       12
+      ],
+      "hp_c": 12000,
+      "sails": 1,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     }
+    ],
+    "towns": [
+     {
+      "id": 0,
+      "owner": 0,
+      "hp_c": 87500,
+      "tier": 1
+     },
+     {
+      "id": 1,
+      "owner": 1,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 2,
+      "owner": 3,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 3,
+      "owner": 2,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 4,
+      "owner": 4,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 5,
+      "owner": 5,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 6,
+      "owner": 6,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 7,
+      "owner": 7,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 8,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 9,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 10,
+      "owner": 8,
+      "hp_c": 43738,
+      "tier": 0
+     },
+     {
+      "id": 11,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 12,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 13,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 14,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     },
+     {
+      "id": 15,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     },
+     {
+      "id": 16,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     }
+    ],
+    "res": [
+     [
+      0,
+      42,
+      25
+     ],
+     [
+      1,
+      93,
+      166
+     ],
+     [
+      2,
+      248,
+      66
+     ],
+     [
+      3,
+      248,
+      58
+     ],
+     [
+      4,
+      93,
+      58
+     ],
+     [
+      5,
+      189,
+      76
+     ],
+     [
+      6,
+      133,
+      98
+     ],
+     [
+      7,
+      150,
+      68
+     ]
+    ],
+    "team": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      3,
+      3
+     ],
+     [
+      4,
+      4
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      6,
+      6
+     ],
+     [
+      7,
+      7
+     ],
+     [
+      8,
+      99
+     ]
+    ],
+    "missions": [
+     [
+      1,
+      false
+     ],
+     [
+      2,
+      false
+     ],
+     [
+      3,
+      false
+     ],
+     [
+      4,
+      false
+     ],
+     [
+      5,
+      false
+     ],
+     [
+      6,
+      false
+     ],
+     [
+      7,
+      false
+     ],
+     [
+      8,
+      false
+     ],
+     [
+      9,
+      false
+     ],
+     [
+      10,
+      false
+     ],
+     [
+      11,
+      false
+     ],
+     [
+      12,
+      false
+     ],
+     [
+      13,
+      false
+     ],
+     [
+      14,
+      false
+     ],
+     [
+      15,
+      false
+     ],
+     [
+      16,
+      false
+     ],
+     [
+      17,
+      false
+     ],
+     [
+      18,
+      false
+     ]
+    ],
+    "gifts": [
+     {
+      "id": 0,
+      "hex": [
+       52,
+       4
+      ],
+      "kind": "gold",
+      "taken": true
+     },
+     {
+      "id": 1,
+      "hex": [
+       35,
+       2
+      ],
+      "kind": "wood",
+      "taken": false
+     },
+     {
+      "id": 2,
+      "hex": [
+       31,
+       11
+      ],
+      "kind": "upgrade",
+      "taken": true
+     },
+     {
+      "id": 3,
+      "hex": [
+       30,
+       4
+      ],
+      "kind": "festive",
+      "taken": false
+     },
+     {
+      "id": 4,
+      "hex": [
+       46,
+       -14
+      ],
+      "kind": "gold",
+      "taken": true
+     },
+     {
+      "id": 5,
+      "hex": [
+       3,
+       22
+      ],
+      "kind": "wood",
+      "taken": true
+     },
+     {
+      "id": 6,
+      "hex": [
+       15,
+       -6
+      ],
+      "kind": "upgrade",
+      "taken": false
+     },
+     {
+      "id": 7,
+      "hex": [
+       39,
+       0
+      ],
+      "kind": "festive",
+      "taken": false
+     },
+     {
+      "id": 8,
+      "hex": [
+       24,
+       0
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 9,
+      "hex": [
+       24,
+       -4
+      ],
+      "kind": "wood",
+      "taken": false
+     },
+     {
+      "id": 10,
+      "hex": [
+       0,
+       20
+      ],
+      "kind": "upgrade",
+      "taken": true
+     },
+     {
+      "id": 11,
+      "hex": [
+       30,
+       -10
+      ],
+      "kind": "festive",
+      "taken": true
+     },
+     {
+      "id": 12,
+      "hex": [
+       53,
+       -26
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 13,
+      "hex": [
+       31,
+       -7
+      ],
+      "kind": "wood",
+      "taken": false
+     }
+    ],
+    "structs": [
+     {
+      "id": 1,
+      "kind": "fort",
+      "owner": 8,
+      "hex": [
+       9,
+       14
+      ],
+      "hp_c": 26000
+     },
+     {
+      "id": 2,
+      "kind": "fort",
+      "owner": 8,
+      "hex": [
+       20,
+       17
+      ],
+      "hp_c": 25580
+     },
+     {
+      "id": 3,
+      "kind": "tower",
+      "owner": 8,
+      "hex": [
+       17,
+       14
+      ],
+      "hp_c": 16000
+     },
+     {
+      "id": 4,
+      "kind": "tower",
+      "owner": 8,
+      "hex": [
+       52,
+       -5
+      ],
+      "hp_c": 16000
+     },
+     {
+      "id": 5,
+      "kind": "dock",
+      "owner": 8,
+      "hex": [
+       36,
+       0
+      ],
+      "hp_c": 20000
+     }
+    ],
+    "objectives": []
+   },
+   "canonical": "t=1100;w=-|ships=[1:0:5,6:12000:0,0,0:1;2:0:6,4:12000:0,0,0:1;3:0:5,4:12000:0,0,0:1;4:1:3,19:21820:0,0,0:1;5:1:4,13:5540:0,0,0:1;6:1:6,20:12000:0,0,0:1;7:3:41,-16:12000:0,0,0:1;8:3:41,-14:10000:0,0,0:1;9:3:41,-15:12000:0,0,0:1;10:2:51,-2:12000:0,0,0:1;11:2:52,-3:12000:0,0,0:1;12:2:50,-4:11160:0,0,0:1;13:4:8,14:9800:0,0,0:1;14:4:5,17:11334:0,0,0:1;15:4:4,19:8428:0,1,0:1;16:5:52,-6:12000:0,0,0:1;17:5:51,-5:11160:0,0,0:1;18:5:39,-4:12000:0,0,0:1;19:6:31,-10:12000:0,0,0:1;20:6:32,-11:12000:0,0,0:1;21:6:30,-10:12000:0,0,0:1;22:7:29,11:12000:0,0,0:1;23:7:21,17:10200:0,0,0:1;24:7:25,12:12000:1,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:3:70000:0;3:2:70000:0;4:4:70000:0;5:5:70000:0;6:6:70000:0;7:7:70000:0;8:8:45000:0;9:8:45000:0;10:8:43738:0;11:8:45000:0;12:8:45000:0;13:8:45000:0;14:8:56000:0;15:8:56000:0;16:8:56000:0]|res=[0:42:25;1:93:166;2:248:66;3:248:58;4:93:58;5:189:76;6:133:98;7:150:68]|team=[0:0;1:1;2:2;3:3;4:4;5:5;6:6;7:7;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:0;17:0;18:0]|gifts=[0:52,4:gold:1;1:35,2:wood:0;2:31,11:upgrade:1;3:30,4:festive:0;4:46,-14:gold:1;5:3,22:wood:1;6:15,-6:upgrade:0;7:39,0:festive:0;8:24,0:gold:0;9:24,-4:wood:0;10:0,20:upgrade:1;11:30,-10:festive:1;12:53,-26:gold:0;13:31,-7:wood:0]|structs=[1:fort:8:9,14:26000;2:fort:8:20,17:25580;3:tower:8:17,14:16000;4:tower:8:52,-5:16000;5:dock:8:36,0:20000]|obj=[]|out=[bool(true);count(0);count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3);none;none;count(0);count(3);bool(false);none;none;none;none;bool(false);count(3);none;none;none;count(0);none]",
+   "digest": "ad7fae441667dace",
+   "section_digests": {
+    "time": "cdd71179737a9dc0",
+    "ships": "8e14a9a023ff1124",
+    "towns": "9899c0325e99d419",
+    "res": "d56842e10b603160",
+    "team": "83a716a7bf73fa9b",
+    "missions": "cfbf7e89f878915e",
+    "gifts": "c00307f0122381e6",
+    "structs": "359ff81b2f22950f",
+    "obj": "e85f309a15088f05",
+    "out": "623990da1c4a4391"
+   },
+   "event_count": 388,
+   "event_digest": "aaf5fc815d550754"
+  },
+  {
+   "tick": 420,
+   "snapshot": {
+    "time_c": 1400,
+    "winner": null,
+    "ships": [
+     {
+      "sid": 1,
+      "faction": 0,
+      "hex": [
+       5,
+       6
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 2,
+      "faction": 0,
+      "hex": [
+       6,
+       4
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 3,
+      "faction": 0,
+      "hex": [
+       6,
+       3
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 4,
+      "faction": 1,
+      "hex": [
+       5,
+       16
+      ],
+      "hp_c": 20081,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 5,
+      "faction": 1,
+      "hex": [
+       4,
+       11
+      ],
+      "hp_c": 3740,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 6,
+      "faction": 1,
+      "hex": [
+       8,
+       17
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 7,
+      "faction": 3,
+      "hex": [
+       40,
+       -15
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 8,
+      "faction": 3,
+      "hex": [
+       41,
+       -14
+      ],
+      "hp_c": 8500,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 9,
+      "faction": 3,
+      "hex": [
+       41,
+       -15
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 10,
+      "faction": 2,
+      "hex": [
+       50,
+       -3
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 11,
+      "faction": 2,
+      "hex": [
+       50,
+       -4
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 12,
+      "faction": 2,
+      "hex": [
+       51,
+       -5
+      ],
+      "hp_c": 9396,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 13,
+      "faction": 4,
+      "hex": [
+       8,
+       14
+      ],
+      "hp_c": 8600,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 14,
+      "faction": 4,
+      "hex": [
+       7,
+       15
+      ],
+      "hp_c": 11334,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 15,
+      "faction": 4,
+      "hex": [
+       5,
+       18
+      ],
+      "hp_c": 6642,
+      "sails": 0,
+      "cannons": 1,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 16,
+      "faction": 5,
+      "hex": [
+       52,
+       -6
+      ],
+      "hp_c": 11244,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 17,
+      "faction": 5,
+      "hex": [
+       51,
+       -5
+      ],
+      "hp_c": 10236,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 18,
+      "faction": 5,
+      "hex": [
+       37,
+       -1
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 19,
+      "faction": 6,
+      "hex": [
+       31,
+       -8
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 20,
+      "faction": 6,
+      "hex": [
+       32,
+       -9
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 21,
+      "faction": 6,
+      "hex": [
+       30,
+       -8
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 22,
+      "faction": 7,
+      "hex": [
+       29,
+       8
+      ],
+      "hp_c": 12000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 23,
+      "faction": 7,
+      "hex": [
+       21,
+       17
+      ],
+      "hp_c": 9000,
+      "sails": 0,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     },
+     {
+      "sid": 24,
+      "faction": 7,
+      "hex": [
+       21,
+       16
+      ],
+      "hp_c": 12000,
+      "sails": 1,
+      "cannons": 0,
+      "hull": 0,
+      "alive": true
+     }
+    ],
+    "towns": [
+     {
+      "id": 0,
+      "owner": 0,
+      "hp_c": 87500,
+      "tier": 1
+     },
+     {
+      "id": 1,
+      "owner": 1,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 2,
+      "owner": 3,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 3,
+      "owner": 2,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 4,
+      "owner": 4,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 5,
+      "owner": 5,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 6,
+      "owner": 6,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 7,
+      "owner": 7,
+      "hp_c": 70000,
+      "tier": 0
+     },
+     {
+      "id": 8,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 9,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 10,
+      "owner": 8,
+      "hp_c": 41873,
+      "tier": 0
+     },
+     {
+      "id": 11,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 12,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 13,
+      "owner": 8,
+      "hp_c": 45000,
+      "tier": 0
+     },
+     {
+      "id": 14,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     },
+     {
+      "id": 15,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     },
+     {
+      "id": 16,
+      "owner": 8,
+      "hp_c": 56000,
+      "tier": 0
+     }
+    ],
+    "res": [
+     [
+      0,
+      42,
+      25
+     ],
+     [
+      1,
+      106,
+      174
+     ],
+     [
+      2,
+      248,
+      66
+     ],
+     [
+      3,
+      261,
+      66
+     ],
+     [
+      4,
+      106,
+      66
+     ],
+     [
+      5,
+      189,
+      76
+     ],
+     [
+      6,
+      146,
+      223
+     ],
+     [
+      7,
+      203,
+      76
+     ]
+    ],
+    "team": [
+     [
+      0,
+      0
+     ],
+     [
+      1,
+      1
+     ],
+     [
+      2,
+      2
+     ],
+     [
+      3,
+      3
+     ],
+     [
+      4,
+      4
+     ],
+     [
+      5,
+      5
+     ],
+     [
+      6,
+      6
+     ],
+     [
+      7,
+      7
+     ],
+     [
+      8,
+      99
+     ]
+    ],
+    "missions": [
+     [
+      1,
+      false
+     ],
+     [
+      2,
+      false
+     ],
+     [
+      3,
+      false
+     ],
+     [
+      4,
+      false
+     ],
+     [
+      5,
+      false
+     ],
+     [
+      6,
+      false
+     ],
+     [
+      7,
+      false
+     ],
+     [
+      8,
+      false
+     ],
+     [
+      9,
+      false
+     ],
+     [
+      10,
+      false
+     ],
+     [
+      11,
+      false
+     ],
+     [
+      12,
+      false
+     ],
+     [
+      13,
+      false
+     ],
+     [
+      14,
+      false
+     ],
+     [
+      15,
+      false
+     ],
+     [
+      16,
+      false
+     ],
+     [
+      17,
+      true
+     ],
+     [
+      18,
+      false
+     ]
+    ],
+    "gifts": [
+     {
+      "id": 0,
+      "hex": [
+       52,
+       4
+      ],
+      "kind": "gold",
+      "taken": true
+     },
+     {
+      "id": 1,
+      "hex": [
+       35,
+       2
+      ],
+      "kind": "wood",
+      "taken": false
+     },
+     {
+      "id": 2,
+      "hex": [
+       31,
+       11
+      ],
+      "kind": "upgrade",
+      "taken": true
+     },
+     {
+      "id": 3,
+      "hex": [
+       30,
+       4
+      ],
+      "kind": "festive",
+      "taken": false
+     },
+     {
+      "id": 4,
+      "hex": [
+       46,
+       -14
+      ],
+      "kind": "gold",
+      "taken": true
+     },
+     {
+      "id": 5,
+      "hex": [
+       3,
+       22
+      ],
+      "kind": "wood",
+      "taken": true
+     },
+     {
+      "id": 6,
+      "hex": [
+       15,
+       -6
+      ],
+      "kind": "upgrade",
+      "taken": false
+     },
+     {
+      "id": 7,
+      "hex": [
+       39,
+       0
+      ],
+      "kind": "festive",
+      "taken": false
+     },
+     {
+      "id": 8,
+      "hex": [
+       24,
+       0
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 9,
+      "hex": [
+       24,
+       -4
+      ],
+      "kind": "wood",
+      "taken": false
+     },
+     {
+      "id": 10,
+      "hex": [
+       0,
+       20
+      ],
+      "kind": "upgrade",
+      "taken": true
+     },
+     {
+      "id": 11,
+      "hex": [
+       30,
+       -10
+      ],
+      "kind": "festive",
+      "taken": true
+     },
+     {
+      "id": 12,
+      "hex": [
+       53,
+       -26
+      ],
+      "kind": "gold",
+      "taken": false
+     },
+     {
+      "id": 13,
+      "hex": [
+       31,
+       -7
+      ],
+      "kind": "wood",
+      "taken": true
+     }
+    ],
+    "structs": [
+     {
+      "id": 1,
+      "kind": "fort",
+      "owner": 8,
+      "hex": [
+       9,
+       14
+      ],
+      "hp_c": 25300
+     },
+     {
+      "id": 2,
+      "kind": "fort",
+      "owner": 8,
+      "hex": [
+       20,
+       17
+      ],
+      "hp_c": 25020
+     },
+     {
+      "id": 3,
+      "kind": "tower",
+      "owner": 8,
+      "hex": [
+       17,
+       14
+      ],
+      "hp_c": 16000
+     },
+     {
+      "id": 4,
+      "kind": "tower",
+      "owner": 8,
+      "hex": [
+       52,
+       -5
+      ],
+      "hp_c": 15953
+     },
+     {
+      "id": 5,
+      "kind": "dock",
+      "owner": 8,
+      "hex": [
+       36,
+       0
+      ],
+      "hp_c": 20000
+     }
+    ],
+    "objectives": []
+   },
+   "canonical": "t=1400;w=-|ships=[1:0:5,6:12000:0,0,0:1;2:0:6,4:12000:0,0,0:1;3:0:6,3:12000:0,0,0:1;4:1:5,16:20081:0,0,0:1;5:1:4,11:3740:0,0,0:1;6:1:8,17:12000:0,0,0:1;7:3:40,-15:12000:0,0,0:1;8:3:41,-14:8500:0,0,0:1;9:3:41,-15:12000:0,0,0:1;10:2:50,-3:12000:0,0,0:1;11:2:50,-4:12000:0,0,0:1;12:2:51,-5:9396:0,0,0:1;13:4:8,14:8600:0,0,0:1;14:4:7,15:11334:0,0,0:1;15:4:5,18:6642:0,1,0:1;16:5:52,-6:11244:0,0,0:1;17:5:51,-5:10236:0,0,0:1;18:5:37,-1:12000:0,0,0:1;19:6:31,-8:12000:0,0,0:1;20:6:32,-9:12000:0,0,0:1;21:6:30,-8:12000:0,0,0:1;22:7:29,8:12000:0,0,0:1;23:7:21,17:9000:0,0,0:1;24:7:21,16:12000:1,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:3:70000:0;3:2:70000:0;4:4:70000:0;5:5:70000:0;6:6:70000:0;7:7:70000:0;8:8:45000:0;9:8:45000:0;10:8:41873:0;11:8:45000:0;12:8:45000:0;13:8:45000:0;14:8:56000:0;15:8:56000:0;16:8:56000:0]|res=[0:42:25;1:106:174;2:248:66;3:261:66;4:106:66;5:189:76;6:146:223;7:203:76]|team=[0:0;1:1;2:2;3:3;4:4;5:5;6:6;7:7;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:0;17:1;18:0]|gifts=[0:52,4:gold:1;1:35,2:wood:0;2:31,11:upgrade:1;3:30,4:festive:0;4:46,-14:gold:1;5:3,22:wood:1;6:15,-6:upgrade:0;7:39,0:festive:0;8:24,0:gold:0;9:24,-4:wood:0;10:0,20:upgrade:1;11:30,-10:festive:1;12:53,-26:gold:0;13:31,-7:wood:1]|structs=[1:fort:8:9,14:25300;2:fort:8:20,17:25020;3:tower:8:17,14:16000;4:tower:8:52,-5:15953;5:dock:8:36,0:20000]|obj=[]|out=[bool(true);count(0);count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3);none;none;count(0);count(3);bool(false);none;none;none;none;bool(false);count(3);none;none;none;count(0);none;bool(false);none;none;bool(false);none;count(0);count(3)]",
+   "digest": "6c1c18f7b3d66c43",
+   "section_digests": {
+    "time": "4eb0ca50cfe90763",
+    "ships": "53521a2e27c7bd83",
+    "towns": "fd6beff7faa73273",
+    "res": "6f86a969e9ae71d2",
+    "team": "83a716a7bf73fa9b",
+    "missions": "eb00c50ecd21d639",
+    "gifts": "c00043f01221b203",
+    "structs": "cf22563f3aaab8a6",
+    "obj": "e85f309a15088f05",
+    "out": "f7451fdbac67417d"
+   },
+   "event_count": 704,
+   "event_digest": "e5aeca7ba09c4682"
+  }
+ ],
+ "summary": {
+  "time": 15.0,
+  "winner": null,
+  "towns_by_owner": {
+   "0": 1,
+   "1": 1,
+   "3": 1,
+   "2": 1,
+   "4": 1,
+   "5": 1,
+   "6": 1,
+   "7": 1,
+   "8": 9
+  },
+  "ships": 24,
+  "ships_alive": 24,
+  "structs": 5,
+  "gifts": 14,
+  "missions": 18,
+  "objectives": []
+ }
+}

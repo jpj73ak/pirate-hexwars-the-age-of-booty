@@ -1,0 +1,558 @@
+namespace booty.server
+
+// Pure server helper tests: origin allow-list, header tokens, name/cfg cleaning, room codes and
+// tokens, static path safety pieces, CLI parsing, and HTTP response builders.
+
+test "origin allow list" {
+    let none: Vec<str> = []
+    assert origin_ok(none, Option.None) == true
+    assert origin_ok(none, Option.Some("https://evil.example")) == true
+    let allow: Vec<str> = ["https://play.example.com"]
+    assert origin_ok(allow, Option.None) == true // non-browser client
+    assert origin_ok(allow, Option.Some("https://play.example.com")) == true
+    assert origin_ok(allow, Option.Some("https://play.example.com/")) == true
+    assert origin_ok(allow, Option.Some("HTTPS://PLAY.EXAMPLE.COM")) == true
+    assert origin_ok(allow, Option.Some("https://evil.example.net")) == false
+    assert origin_ok(allow, Option.Some("https://play.example.com.evil.net")) == false
+    let two: Vec<str> = ["https://a.example", "http://localhost:5173"]
+    assert origin_ok(two, Option.Some("http://localhost:5173")) == true
+    assert origin_ok(two, Option.Some("http://localhost:5174")) == false
+    assert norm_origin("HTTPS://Play.Example.com/") == "https://play.example.com"
+}
+
+test "connection header tokens" {
+    assert header_has_token("Upgrade", "upgrade")
+    assert header_has_token("keep-alive, Upgrade", "Upgrade")
+    assert header_has_token("Upgrade, keep-alive", "upgrade")
+    assert !header_has_token("keep-alive", "upgrade")
+    assert !header_has_token("", "upgrade")
+    assert !header_has_token("upgraded", "upgrade")
+    assert header_has_token("close", "close")
+    assert header_has_token("a,  b ,c", "b")
+}
+
+test "clean_name whitelist" {
+    assert clean_name(Option.Some(booty.net.Jv.Str("Ann"))) == "Ann"
+    assert clean_name(Option.Some(booty.net.Jv.Str("  Captain Jack  "))) == "Captain Jack"
+    assert clean_name(Option.Some(booty.net.Jv.Str("A<script>alert(1)</script>B"))) == "Ascriptalert1scr"
+    assert clean_name(Option.Some(booty.net.Jv.Str("12345678901234567890"))) == "1234567890123456"
+    assert clean_name(Option.Some(booty.net.Jv.Str("O'Neil-_.  Jr"))) == "O'Neil-_.  Jr"
+    assert clean_name(Option.Some(booty.net.Jv.Str("   "))) == "Captain"
+    assert clean_name(Option.Some(booty.net.Jv.Str("!!!"))) == "Captain"
+    assert clean_name(Option.Some(booty.net.Jv.Int(5i64))) == "Captain"
+    assert clean_name(Option.None) == "Captain"
+    assert clean_name(Option.Some(booty.net.Jv.Str("é"))) == "Captain"
+}
+
+test "clean_cfg and fix_cfg free play" {
+    let c: booty.core.Cfg = booty.core.Cfg.new()
+    let v: booty.net.Jv = booty.net.parse_json_str("{\"humans\":4,\"ai\":3,\"allies\":1,\"aiteam\":1,\"diff\":2,\"listed\":1,\"chat\":2,\"shipcls\":0,\"ammo\":0,\"weather\":1,\"wind\":1,\"chapter\":\"ch1\",\"evil\":9}") ?? booty.net.Jv.Null
+    apply_clean_cfg(mut c, v)
+    assert c.humans == 4u32
+    assert c.ai == 3u32
+    assert c.allies == 1u32
+    assert c.aiteam == 1u32
+    assert c.diff == 2u32
+    assert c.listed == 1u32
+    assert c.chat == 2u32
+    assert c.shipcls == 0u32
+    assert c.ammo == 0u32
+    assert c.weather == 1u32
+    assert c.wind == 1u32
+    assert c.chapter == "ch1"
+    // out of range / wrong types are ignored
+    let c2: booty.core.Cfg = booty.core.Cfg.new()
+    let v2: booty.net.Jv = booty.net.parse_json_str("{\"humans\":99,\"ai\":-1,\"allies\":2,\"aiteam\":true,\"diff\":3,\"listed\":1.0,\"chat\":5,\"shipcls\":2,\"ammo\":\"1\",\"weather\":-1,\"wind\":2,\"chapter\":\"xx\"}") ?? booty.net.Jv.Null
+    apply_clean_cfg(mut c2, v2)
+    assert c2.humans == 1u32
+    assert c2.ai == 1u32
+    assert c2.allies == 0u32
+    assert c2.aiteam == 0u32
+    assert c2.diff == 0u32
+    assert c2.listed == 0u32
+    assert c2.chat == 1u32
+    assert c2.shipcls == 1u32
+    assert c2.ammo == 1u32
+    assert c2.weather == 0u32
+    assert c2.wind == 0u32
+    assert c2.chapter == ""
+    // non-object cfg ignored
+    let c3: booty.core.Cfg = booty.core.Cfg.new()
+    apply_clean_cfg(mut c3, booty.net.Jv.Null)
+    assert c3.humans == 1u32
+    // chapter "ch9" is not a known chapter -> ignored
+    let c4: booty.core.Cfg = booty.core.Cfg { chapter: "ch2", ..booty.core.Cfg.new() }
+    apply_clean_cfg(mut c4, booty.net.parse_json_str("{\"chapter\":\"ch9\"}") ?? booty.net.Jv.Null)
+    assert c4.chapter == "ch2"
+}
+
+test "fix_cfg rules" {
+    // free play: humans 1 forces ai >= 1; ai clamped to 8 - humans; humans+ai >= 2
+    let a: booty.core.Cfg = booty.core.Cfg { humans: 1, ai: 0, ..booty.core.Cfg.new() }
+    fix_cfg(mut a)
+    assert a.ai == 1u32
+    let b: booty.core.Cfg = booty.core.Cfg { humans: 3, ai: 7, ..booty.core.Cfg.new() }
+    fix_cfg(mut b)
+    assert b.ai == 5u32
+    let c: booty.core.Cfg = booty.core.Cfg { humans: 8, ai: 3, ..booty.core.Cfg.new() }
+    fix_cfg(mut c)
+    assert c.humans == 8u32 && c.ai == 0u32
+    let d: booty.core.Cfg = booty.core.Cfg { humans: 0, ai: 0, ..booty.core.Cfg.new() }
+    fix_cfg(mut d)
+    assert d.humans == 1u32 && d.ai == 1u32
+    // chapter: forces ai/diff/weather/wind/shipcls/ammo from the story; humans 1..=min(6, 8-ai)
+    let ch: booty.core.Cfg = booty.core.Cfg { humans: 8, ai: 0, diff: 0, weather: 0, wind: 0, shipcls: 0, ammo: 0, chapter: "ch2", ..booty.core.Cfg.new() }
+    fix_cfg(mut ch)
+    assert ch.ai == 1u32
+    assert ch.diff == 1u32
+    assert ch.weather == 1u32
+    assert ch.wind == 0u32
+    assert ch.shipcls == 1u32
+    assert ch.ammo == 1u32
+    assert ch.humans == 6u32
+    assert ch.allies == 0u32 && ch.aiteam == 0u32
+    let ch1: booty.core.Cfg = booty.core.Cfg { humans: 4, ai: 2, diff: 2, weather: 1, wind: 1, shipcls: 1, ammo: 1, chapter: "ch1", ..booty.core.Cfg.new() }
+    fix_cfg(mut ch1)
+    assert ch1.ai == 1u32 && ch1.diff == 0u32 && ch1.weather == 0u32 && ch1.wind == 0u32 && ch1.shipcls == 0u32 && ch1.ammo == 0u32
+    assert ch1.humans == 4u32
+}
+
+test "room codes and tokens" {
+    provide { std.sys.Random.Live } {
+        for _ in 0..20u64 {
+            let code: str = new_room_code("") ?? ""
+            assert code.len() == 4u64
+            for i in 0..4u64 {
+                let c: u8 = code.byte(i)
+                assert c >= 0x41u8 && c <= 0x5au8
+                assert c != 0x49u8 && c != 0x4fu8 // no I or O
+            }
+        }
+        // collision avoidance
+        let first: str = new_room_code("") ?? "AAAA"
+        let taken: str = "${first}\n"
+        let second: str = new_room_code(taken) ?? ""
+        assert second != first
+        // tokens: 24 url-safe chars from 18 bytes
+        let t: str = new_token() ?? ""
+        assert t.len() == 24u64
+        let t2: str = new_token() ?? ""
+        assert t != t2
+        assert token_eq(t, t)
+        assert !token_eq(t, t2)
+        assert !token_eq(t, "")
+        // seed < 2^30
+        for _ in 0..10u64 {
+            let s: u64 = rand_seed() ?? 1u64
+            assert s < 1073741824u64
+        }
+    }
+    // room code validation
+    assert normalize_room_code(Option.Some(booty.net.Jv.Str("abcd"))) is Option.Some(_)
+    assert normalize_room_code(Option.Some(booty.net.Jv.Str("  AbCd  "))) is Option.Some(_)
+    assert normalize_room_code(Option.Some(booty.net.Jv.Str("ABC"))) is Option.None
+    assert normalize_room_code(Option.Some(booty.net.Jv.Str("ABCDE"))) is Option.None
+    assert normalize_room_code(Option.Some(booty.net.Jv.Str("AB1D"))) is Option.None
+    assert normalize_room_code(Option.Some(booty.net.Jv.Str("ABID"))) is Option.None
+    assert normalize_room_code(Option.Some(booty.net.Jv.Str("ABOD"))) is Option.None
+    assert normalize_room_code(Option.Some(booty.net.Jv.Int(1234i64))) is Option.None
+    assert normalize_room_code(Option.None) is Option.None
+    match normalize_room_code(Option.Some(booty.net.Jv.Str("abcd"))) {
+        Option.Some(c) => assert c == "ABCD",
+        Option.None => assert false,
+    }
+    // base64url without padding
+    assert base64url_nopad([]) == ""
+    assert base64url_nopad("Man") == "TWFu"
+    assert base64url_nopad("Ma") == "TWE"
+    assert base64url_nopad("M") == "TQ"
+    let bin: [u8; 3] = [251u8, 255u8, 190u8]
+    assert base64url_nopad(bin) == "-_--"
+}
+
+test "static path safety primitives" {
+    // percent decode strict
+    assert percent_decode("/a%20b") is Option.Some(_)
+    assert percent_decode("/%2e%2e/x") is Option.Some(_)
+    assert percent_decode("/%") is Option.None
+    assert percent_decode("/%2") is Option.None
+    assert percent_decode("/%zz") is Option.None
+    // containment
+    assert path_within("/srv/web", "/srv/web/index.html")
+    assert path_within("/srv/web", "/srv/web")
+    assert !path_within("/srv/web", "/srv/webevil/index.html")
+    assert !path_within("/srv/web", "/srv/outside.txt")
+    assert !path_within("/srv/web", "/srv/we")
+    // mime map identical to server.py
+    assert mime_for("index.html") == "text/html; charset=utf-8"
+    assert mime_for("a.js") == "text/javascript; charset=utf-8"
+    assert mime_for("a.mjs") == "text/javascript; charset=utf-8"
+    assert mime_for("a.css") == "text/css; charset=utf-8"
+    assert mime_for("a.json") == "application/json"
+    assert mime_for("a.webmanifest") == "application/manifest+json"
+    assert mime_for("a.svg") == "image/svg+xml"
+    assert mime_for("a.png") == "image/png"
+    assert mime_for("a.jpg") == "image/jpeg"
+    assert mime_for("a.ico") == "image/x-icon"
+    assert mime_for("a.woff2") == "font/woff2"
+    assert mime_for("a.txt") == "text/plain; charset=utf-8"
+    assert mime_for("a.map") == "application/json"
+    assert mime_for("a.wasm") == "application/wasm"
+    assert mime_for("A.PNG") == "image/png"
+    assert mime_for("a.bin") == "application/octet-stream"
+    assert mime_for("noext") == "application/octet-stream"
+    assert mime_for("/dir.v2/file") == "application/octet-stream"
+    assert mime_for("/dir.v2/file.HTML") == "text/html; charset=utf-8"
+    // hashed cache rule
+    assert is_hashed_name("/assets/index-AbCdEf123456.js")
+    assert is_hashed_name("app-12345678.css")
+    assert is_hashed_name("font-abcdefgh.woff2")
+    assert is_hashed_name("x-abcdefgh.png")
+    assert is_hashed_name("x-abcdefgh.svg")
+    assert !is_hashed_name("/assets/index-AbCdEf1.js") // only 7 chars
+    assert !is_hashed_name("/assets/plain.css")
+    assert !is_hashed_name("/assets/index-AbCdEf123456.js.map")
+    assert !is_hashed_name("/assets/index-AbCdEf123456.json")
+    assert cache_control_for("/assets/index-AbCdEf123456.js") == "public, max-age=31536000, immutable"
+    assert cache_control_for("/assets/plain.css") == "no-cache"
+    assert basename("/a/b/c.txt") == "c.txt"
+    assert basename("c.txt") == "c.txt"
+}
+
+test "clean_xff strictness" {
+    assert clean_xff(Option.Some("203.0.113.9")) is Option.Some(_)
+    assert clean_xff(Option.Some(" 203.0.113.9 , 10.0.0.1")) is Option.Some(_)
+    assert clean_xff(Option.Some("2001:db8::1")) is Option.Some(_)
+    assert clean_xff(Option.Some("")) is Option.None
+    assert clean_xff(Option.Some("evil\nname")) is Option.None
+    assert clean_xff(Option.Some("203.0.113.9,evil")) is Option.Some(_)
+    assert clean_xff(Option.Some("1.2.3.4\\5")) is Option.None
+    assert clean_xff(Option.Some("1.2.3.4/24")) is Option.None
+    assert clean_xff(Option.Some("1.2.3.4<script>")) is Option.None
+    assert clean_xff(Option.Some("1.2.3.4\nevil")) is Option.None
+    assert clean_xff(Option.Some("[2001:db8::1]:443")) is Option.Some(_)
+    assert clean_xff(Option.Some("fe80::1%12")) is Option.Some(_)
+    assert clean_xff(Option.Some("fe80::1%eth0")) is Option.None // only hex/address characters
+    assert clean_xff(Option.Some("::ffff:10.0.0.1")) is Option.Some(_)
+    assert clean_xff(Option.None) is Option.None
+    let long: str = "1"
+    for _ in 0..80u64 { long.push("1") }
+    assert clean_xff(Option.Some(long)) is Option.None
+    match clean_xff(Option.Some(" 203.0.113.9 , 10.0.0.1")) {
+        Option.Some(x) => assert x == "203.0.113.9",
+        Option.None => assert false,
+    }
+}
+
+test "CLI parsing" {
+    let a1: Option<ParsedArgs> = parse_args([])
+    assert a1 is Option.Some(_)
+    match a1 {
+        Option.Some(p) => {
+            assert p.host is Option.None
+            assert p.port is Option.None
+            assert !p.trust_proxy
+            assert !p.debug
+        },
+        Option.None => assert false,
+    }
+    let args: Vec<str> = ["--host", "0.0.0.0", "--port", "9001", "--web-dir", "/tmp/web", "--allow-origin", "https://Play.Example.com/", "--allow-origin", "http://localhost:5173", "--max-per-ip", "5000", "--trust-proxy", "--debug"]
+    let a2: Option<ParsedArgs> = parse_args(args)
+    assert a2 is Option.Some(_)
+    match a2 {
+        Option.Some(p) => {
+            assert p.host is Option.Some("0.0.0.0")
+            assert p.port is Option.Some(9001u16)
+            assert p.web_dir is Option.Some("/tmp/web")
+            assert p.origins.len() == 2u64
+            assert p.origins[0u64] == "https://play.example.com"
+            assert p.origins[1u64] == "http://localhost:5173"
+            assert p.max_per_ip is Option.Some(1000u32) // clamped to 1000
+            assert p.trust_proxy
+            assert p.debug
+        },
+        Option.None => assert false,
+    }
+    // --key=value form
+    let args3: Vec<str> = ["--port=0", "--max-per-ip=0"]
+    match parse_args(args3) {
+        Option.Some(p) => {
+            assert p.port is Option.Some(0u16)
+            assert p.max_per_ip is Option.Some(1u32) // clamped to 1
+        },
+        Option.None => assert false,
+    }
+    // bad inputs
+    assert parse_args(["--port", "abc"]) is Option.None
+    assert parse_args(["--port", "70000"]) is Option.None
+    assert parse_args(["--port"]) is Option.None
+    assert parse_args(["--bogus"]) is Option.None
+    assert parse_args(["--help"]) is Option.None
+    assert parse_args(["--max-per-ip", "-1"]) is Option.None
+}
+
+test "resolve_opts env fallbacks" {
+    let p: ParsedArgs = ParsedArgs {}
+    let o: ServerOpts = resolve_opts(p, Option.Some("0.0.0.0"), Option.Some("9999"), Option.Some("/w"), Option.Some("https://a.example, https://b.example/"), Option.Some("40"), Option.Some("1"))
+    assert o.host == "0.0.0.0"
+    assert o.port == 9999u16
+    assert o.web_root == "/w"
+    assert o.origins.len() == 2u64
+    assert o.origins[0u64] == "https://a.example"
+    assert o.origins[1u64] == "https://b.example"
+    assert o.max_per_ip == 40u32
+    assert o.trust_proxy
+    // defaults
+    let o2: ServerOpts = resolve_opts(ParsedArgs {}, Option.None, Option.None, Option.None, Option.None, Option.None, Option.None)
+    assert o2.host == "127.0.0.1" && o2.port == 8770u16 && o2.web_root == "" && o2.origins.len() == 0u64 && o2.max_per_ip == 8u32 && !o2.trust_proxy
+    // CLI overrides env
+    let p3: ParsedArgs = ParsedArgs { host: Option.Some("127.0.0.1"), port: Option.Some(1234u16), max_per_ip: Option.Some(3u32), ..ParsedArgs {} }
+    let o3: ServerOpts = resolve_opts(p3, Option.Some("0.0.0.0"), Option.Some("9999"), Option.None, Option.None, Option.Some("40"), Option.Some("1"))
+    assert o3.host == "127.0.0.1" && o3.port == 1234u16 && o3.max_per_ip == 3u32
+    // env trust proxy only when exactly "1"
+    let o4: ServerOpts = resolve_opts(ParsedArgs {}, Option.None, Option.None, Option.None, Option.None, Option.None, Option.Some("true"))
+    assert !o4.trust_proxy
+    // bad env values fall back
+    let o5: ServerOpts = resolve_opts(ParsedArgs {}, Option.None, Option.Some("abc"), Option.None, Option.None, Option.Some("x"), Option.None)
+    assert o5.port == 8770u16 && o5.max_per_ip == 8u32
+}
+
+test "host parsing and response builders" {
+    assert parse_host("127.0.0.1") is Option.Some(0x7f000001u32)
+    assert parse_host("0.0.0.0") is Option.Some(0u32)
+    assert parse_host("999.1.1.1") is Option.None
+    assert parse_host("localhost") is Option.None
+    // security headers on every response builder
+    let r1: http.Response = text_response(404u16, "Not found\n", "")
+    assert r1.status == 404u16
+    assert r1.headers.contains("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws: wss:; font-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+    assert r1.headers.contains("X-Content-Type-Options: nosniff")
+    assert r1.headers.contains("Referrer-Policy: no-referrer")
+    assert r1.headers.contains("X-Frame-Options: DENY")
+    assert r1.headers.contains("Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()")
+    assert r1.headers.contains("Cross-Origin-Opener-Policy: same-origin")
+    assert !r1.headers.contains("Access-Control-Allow-Origin")
+    let r2: http.Response = method_not_allowed()
+    assert r2.status == 405u16
+    assert r2.headers.contains("Allow: GET, HEAD")
+    assert r2.headers.contains("Content-Security-Policy")
+    let r3: http.Response = json_response(200u16, "{}", "Cache-Control: no-store\r\n")
+    assert r3.headers.contains("Cache-Control: no-store")
+    assert r3.headers.contains("X-Frame-Options: DENY")
+    let r4: http.Response = not_found()
+    assert r4.status == 404u16
+    assert r4.headers.contains("Content-Security-Policy")
+}
+
+test "game_check_head rejects bodies and non-read methods" {
+    let req_get: Option<http.Request> = make_req("GET /health HTTP/1.1\r\nHost: x\r\n\r\n")
+    match req_get {
+        Option.Some(req) => assert game_check_head(req) is http.HeadVerdict.Proceed,
+        Option.None => assert false,
+    }
+    let req_post: Option<http.Request> = make_req("POST /health HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\nhi")
+    match req_post {
+        Option.Some(req) => assert game_check_head(req) is http.HeadVerdict.Reply(_),
+        Option.None => assert false,
+    }
+    let req_get_body: Option<http.Request> = make_req("GET / HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\nhi")
+    match req_get_body {
+        Option.Some(req) => assert game_check_head(req) is http.HeadVerdict.Reply(_),
+        Option.None => assert false,
+    }
+    let req_head: Option<http.Request> = make_req("HEAD / HTTP/1.1\r\nHost: x\r\n\r\n")
+    match req_head {
+        Option.Some(req) => assert game_check_head(req) is http.HeadVerdict.Proceed,
+        Option.None => assert false,
+    }
+}
+
+priv fn make_req(raw: str) -> Option<http.Request> {
+    let bytes: [u8] = raw
+    let end: u64 = try { raw.find("\r\n\r\n")? + 4u64 } catch { std.NotFound { .. } => return Option.None }
+    let head: http.RequestHead = match (try http.parse_head(bytes, end, http.ConnLimits {})) {
+        std.Result.Ok(h) => h,
+        std.Result.Err(_) => return Option.None,
+    };
+    let wire: http.WireRequest = http.WireRequest { head: head, body: std.bytes.Span { off: 0u32, len: 0u32 }, trailers: std.bytes.Span { off: 0u32, len: 0u32 } }
+    Option.Some(http.Request.from_wire(wire, std.bytes.Bytes.new()))
+}
+
+test "health and games json shapes" {
+    let st: ServerState = ServerState.new(ServerOpts { port: 8770u16, max_per_ip: 8u32 }, 1000u64)
+    let hj: booty.net.Jv = booty.net.parse_json_str(health_json(st, 61000u64)) ?? booty.net.Jv.Null
+    assert booty.net.jget(hj, "ok") is Option.Some(booty.net.Jv.Bool(true))
+    assert (booty.net.jget_int(hj, "rooms") ?? -1i64) == 0i64
+    assert (booty.net.jget_int(hj, "players") ?? -1i64) == 0i64
+    assert (booty.net.jget_int(hj, "playing") ?? -1i64) == 0i64
+    assert (booty.net.jget_int(hj, "uptime_s") ?? -1i64) == 60i64
+    assert (booty.net.jget_int(hj, "games_started") ?? -1i64) == 0i64
+    assert booty.net.jget_str(hj, "version") is Option.Some(_)
+    let gj: booty.net.Jv = booty.net.parse_json_str(games_json(st)) ?? booty.net.Jv.Null
+    assert (booty.net.jget_int(gj, "playing") ?? -1i64) == 0i64
+    assert booty.net.jget(gj, "games") is Option.Some(booty.net.Jv.Arr(_))
+    // campaign catalogue
+    let raw_c: str = campaign_json()
+    let cj: booty.net.Jv = booty.net.parse_json_str(raw_c) ?? booty.net.Jv.Null
+    match booty.net.jget(cj, "chapters") {
+        Option.Some(booty.net.Jv.Arr(chs)) => {
+            assert chs.len() == 8u64
+            let ch0: booty.net.Jv = chs[0u64].clone()
+            assert (booty.net.jget_str(ch0, "key") ?? "") == "ch1"
+            assert (booty.net.jget_int(ch0, "order") ?? -1i64) == 1i64
+            assert (booty.net.jget_int(ch0, "humans_max") ?? -1i64) == 6i64
+            assert booty.net.jget(ch0, "hint_no") is Option.None
+        },
+        _ => assert false,
+    }
+    assert !raw_c.contains("\"seed\"")
+    assert !raw_c.contains("\"lines\"")
+}
+
+test "status page html shapes" {
+    let st: ServerState = ServerState.new(ServerOpts { port: 8770u16, max_per_ip: 8u32 }, 1000u64)
+    {
+        let empty: str = status_html(st, 61000u64, 4096u64, 8192u64)
+        assert empty.contains("Healthy")
+        assert empty.contains("0.15.0")
+        assert empty.contains("No rooms right now")
+        assert empty.contains("meta http-equiv='refresh' content='5'")
+        assert !empty.contains("<script")
+        assert empty.contains("1m 0s")
+        // lobby room: no room code or name leaks
+        let ps: Vec<u64> = Vec.new()
+        ps.push(7u64)
+        let lobby: Room = Room { code: "ABCD", host: 7u64, players: move ps, cfg: booty.core.Cfg.new(), created_ms: 1000u64 }
+        st.rooms.push(lobby)
+        let h1: str = status_html(st, 61000u64, 4096u64, 8192u64)
+        assert h1.contains("<td>lobby</td>")
+        assert !h1.contains("ABCD")
+        assert h1.contains("Players</span><b>1</b>")
+        // playing room with a real world
+        let w: booty.sim.World = booty.sim.World.new(booty.core.Cfg.new(), 123u64, 456u64, Option.None)
+        let ps2: Vec<u64> = Vec.new()
+        ps2.push(8u64)
+        let play: Room = Room { code: "WXYZ", host: 8u64, players: move ps2, cfg: booty.core.Cfg.new(), state: ROOM_PLAY, world: Option.Some(w), created_ms: 1000u64, ticks: 120u64, slow: 2u64, max_ms: 0.5 }
+        st.rooms.push(play)
+        let h2: str = status_html(st, 61000u64, 4096u64, 8192u64)
+        assert h2.contains("<td>playing</td>")
+        assert h2.contains("<td>120</td>")
+        assert h2.contains("0.50 ms")
+        assert !h2.contains("WXYZ")
+        assert !h2.contains("ABCD")
+        assert h2.contains("Rooms</span><b>2</b>")
+        assert h2.contains("Memory (RSS)</span><b>4.0 MiB</b>")
+        assert h2.contains("Peak RSS</span><b>8.0 MiB</b>")
+    }
+}
+
+test "message builders" {
+    assert hi_msg() == "{\"t\":\"hi\",\"proto\":1,\"version\":\"0.15.0\"}"
+    assert left_msg() == "{\"t\":\"left\"}"
+    assert over_msg() == "{\"t\":\"over\",\"reason\":\"finished\"}"
+    assert err_msg(ERR_FULL) == "{\"t\":\"err\",\"msg\":\"The server is full right now. Try again in a few minutes.\"}"
+    assert pong_msg(booty.net.Jv.Int(7i64)) == "{\"t\":\"pong\",\"c\":7}"
+    assert pong_msg(booty.net.Jv.Null) == "{\"t\":\"pong\",\"c\":null}"
+    assert pong_msg(booty.net.Jv.Str("x")) == "{\"t\":\"pong\",\"c\":\"x\"}"
+    let jm: booty.net.Jv = booty.net.parse_json_str(joined_msg("tok", "ABCD", 1u32, 2u32)) ?? booty.net.Jv.Null
+    assert (booty.net.jget_str(jm, "t") ?? "") == "joined"
+    assert (booty.net.jget_str(jm, "token") ?? "") == "tok"
+    assert (booty.net.jget_str(jm, "room") ?? "") == "ABCD"
+    assert (booty.net.jget_int(jm, "slot") ?? -1i64) == 1i64
+    assert (booty.net.jget_int(jm, "faction") ?? -1i64) == 2i64
+    // fixed error texts never reflect input
+    assert !ERR_NO_GAME.contains("%s")
+}
+
+test "conn rate limiting" {
+    let c: Conn = Conn { id: 1u64, fd: -1i32, ip: "127.0.0.1", rx: std.bytes.Bytes.new() }
+    // burst 120 allowed at one instant
+    let allowed: u64 = 0u64
+    for _ in 0..200u64 {
+        if conn_allow(mut c, 1000u64) { allowed += 1u64 }
+    }
+    assert allowed == 120u64
+    // 1 second later: 60 more tokens
+    let allowed2: u64 = 0u64
+    for _ in 0..100u64 {
+        if conn_allow(mut c, 2000u64) { allowed2 += 1u64 }
+    }
+    assert allowed2 == 60u64
+    // never exceeds burst
+    let allowed3: u64 = 0u64
+    for _ in 0..300u64 {
+        if conn_allow(mut c, 1000000u64) { allowed3 += 1u64 }
+    }
+    assert allowed3 == 120u64
+}
+
+test "outbound queue bounded drops oldest state" {
+    let c: Conn = Conn { id: 1u64, fd: 1i32, ip: "127.0.0.1", rx: std.bytes.Bytes.new() }
+    for i in 0..100u64 {
+        let msg: str = "{\"t\":\"s\",\"n\":${i}}"
+        conn_queue(mut c, move msg)
+    }
+    assert c.out.len() == 64u64
+    // oldest state dropped: first message is n=36, last is n=99
+    assert c.out[0u64] == "{\"t\":\"s\",\"n\":36}"
+    assert c.out[63u64] == "{\"t\":\"s\",\"n\":99}"
+    // non-state messages are dropped only when no state is present
+    let c2: Conn = Conn { id: 2u64, fd: 1i32, ip: "127.0.0.1", rx: std.bytes.Bytes.new() }
+    for i in 0..70u64 {
+        let msg: str = "{\"t\":\"err\",\"n\":${i}}"
+        conn_queue(mut c2, move msg)
+    }
+    assert c2.out.len() == 64u64
+    assert c2.out[0u64] == "{\"t\":\"err\",\"n\":6}"
+}
+
+
+test "websocket key validation" {
+    assert valid_ws_key("dGhlIHNhbXBsZSBub25jZQ==")
+    assert valid_ws_key("x3JJHMbDL1EzLkh9GBhXDw==")
+    assert !valid_ws_key("")
+    assert !valid_ws_key("c2hvcnQ=")
+    assert !valid_ws_key("dGhlIHNhbXBsZSBub25jZQ=") // 23 chars
+    assert !valid_ws_key("dGhlIHNhbXBsZSBub25jZQ") // missing padding
+    assert !valid_ws_key("dGhlIHNhbXBsZSBub25j!==") // non-base64
+    assert !valid_ws_key("!!!!!!!!!!!!!!!!!!!!!!!!")
+    assert !valid_ws_key("dGhlIHNhbXBsZSBub25jZQ==extra")
+    assert valid_ws_key("dGhlIHNhbXBsZSBub25jZQ==")
+}
+
+test "per-ip counters are pruned when connections close" {
+    let s: ServerState = ServerState.new(ServerOpts { max_per_ip: 8u32 }, 0u64)
+    for i in 0..50u64 {
+        let ip: str = "10.0.0.${i}"
+        ip_add(mut s, ip, 1i32)
+        ip_add(mut s, ip, 1i32)
+        assert ip_get(s, ip) == 2u32
+        assert s.ip_counts.len() == 1u64
+        ip_add(mut s, ip, -1i32)
+        assert ip_get(s, ip) == 1u32
+        ip_add(mut s, ip, -1i32)
+        assert ip_get(s, ip) == 0u32
+        assert s.ip_counts.len() == 0u64 // entry pruned at zero: no leak across rotating addresses
+    }
+    // repeated open/close of the same address
+    for _ in 0..1000u64 {
+        ip_add(mut s, "203.0.113.7", 1i32)
+        ip_add(mut s, "203.0.113.7", -1i32)
+    }
+    assert s.ip_counts.len() == 0u64
+    // decrement on an unknown address does not create an entry or underflow
+    ip_add(mut s, "198.51.100.1", -5i32)
+    assert s.ip_counts.len() == 0u64
+    assert ip_get(s, "198.51.100.1") == 0u32
+    // many concurrent addresses stay bounded to the active ones
+    for i in 0..1024u64 {
+        let ip: str = "10.1.${i / 256u64}.${i % 256u64}"
+        ip_add(mut s, ip, 1i32)
+    }
+    assert s.ip_counts.len() == 1024u64
+    for i in 0..1024u64 {
+        let ip: str = "10.1.${i / 256u64}.${i % 256u64}"
+        ip_add(mut s, ip, -1i32)
+    }
+    assert s.ip_counts.len() == 0u64
+}

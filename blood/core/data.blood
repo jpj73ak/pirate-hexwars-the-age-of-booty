@@ -1,0 +1,878 @@
+namespace booty.core
+
+// Pure game data ported from booty/data.py: ship names, captains (with their looks) and
+// their speech lines. Every table holds `str` owners, so accessors hand back owned clones;
+// all names and look keys fit inside the 23-byte inline string, so clones never allocate.
+
+// ------------------------------------------------------------------ ship names
+priv const SHIP_NAMES_P0: [str; 6] = ["Salty Mary", "Sea Wolf", "Blue Barnacle", "Wavebreaker", "Lady Fortune", "Driftwood Jack"]
+priv const SHIP_NAMES_P1: [str; 6] = ["Crimson Tide", "Red Corsair", "Dread Gull", "Scarlet Fang", "Bloody Anchor", "Iron Maiden"]
+priv const SHIP_NAMES_P2: [str; 6] = ["Emerald Gale", "Jade Serpent", "Verdant Wake", "Moss Runner", "Green Ghost", "Clover's Curse"]
+priv const SHIP_NAMES_P3: [str; 6] = ["Violet Dusk", "Amethyst Raven", "Night Orchid", "Twilight Queen", "Plum Phantom", "Lilac Doom"]
+priv const SHIP_NAMES_P4: [str; 6] = ["Golden Hind", "Amber Wraith", "Sunspar", "Gilded Gull", "Brass Tempest", "Midas Wake"]
+priv const SHIP_NAMES_P5: [str; 6] = ["Tide Serpent", "Turquoise Dawn", "Coral Dagger", "Sea Jade", "Lagoon Specter", "Tidal Whisper"]
+priv const SHIP_NAMES_P6: [str; 6] = ["Ember Star", "Copper Blaze", "Sunset Raider", "Cinder Fox", "Flame Gull", "Rusty Cutlass"]
+priv const SHIP_NAMES_P7: [str; 6] = ["Rose Tattoo", "Pink Pearl", "Blush Corsair", "Thorn Maiden", "Blossom Revenge", "Sugar Fury"]
+
+priv fn pick6(t: [str; 6], idx: u64) -> str {
+    t[idx % 6].clone()
+}
+
+/// SHIP_NAMES[f][idx % 6].
+pub fn ship_name(f: u32, idx: u64) -> str {
+    match f {
+        0 => pick6(SHIP_NAMES_P0, idx),
+        1 => pick6(SHIP_NAMES_P1, idx),
+        2 => pick6(SHIP_NAMES_P2, idx),
+        3 => pick6(SHIP_NAMES_P3, idx),
+        4 => pick6(SHIP_NAMES_P4, idx),
+        5 => pick6(SHIP_NAMES_P5, idx),
+        6 => pick6(SHIP_NAMES_P6, idx),
+        7 => pick6(SHIP_NAMES_P7, idx),
+        _ => pick6(SHIP_NAMES_P0, idx),
+    }
+}
+
+/// All six ship names of a fleet as an owned list.
+pub fn ship_names(f: u32) -> Vec<str> {
+    match f {
+        0 => copy_strs(SHIP_NAMES_P0),
+        1 => copy_strs(SHIP_NAMES_P1),
+        2 => copy_strs(SHIP_NAMES_P2),
+        3 => copy_strs(SHIP_NAMES_P3),
+        4 => copy_strs(SHIP_NAMES_P4),
+        5 => copy_strs(SHIP_NAMES_P5),
+        6 => copy_strs(SHIP_NAMES_P6),
+        7 => copy_strs(SHIP_NAMES_P7),
+        _ => copy_strs(SHIP_NAMES_P0),
+    }
+}
+
+priv fn copy_strs(xs: [str]) -> Vec<str> {
+    let v = Vec.with_capacity<str>(xs.len())
+    for s in xs {
+        v.push(s.clone())
+    }
+    v
+}
+
+priv const CLASS_NAMES: [str; 10] = ["Sloop", "Brigantine", "Brigantine", "Frigate", "Frigate", "Galleon", "Galleon", "Man-o'-War", "Man-o'-War", "Dreadnought"]
+
+/// Upgrade class title for a ship: class_name((sails, cannons, hull)), like Python class_name(t).
+pub fn class_name(total: (i32, i32, i32)) -> str {
+    let sum = total.0 + total.1 + total.2
+    let i: i32 = if sum < 0 { 0 } else if sum > 9 { 9 } else { sum }
+    CLASS_NAMES[i.to_u64()].clone()
+}
+
+// ------------------------------------------------------------------ captain archetypes
+pub const ARCH_KEYS: [str; 6] = ["bold", "salt", "scholar", "merchant", "charmer", "stoic"]
+
+/// ARCH[arch][0]: the archetype title ("Swashbuckler", ...); "" when unknown.
+pub fn arch_title(arch: str) -> str {
+    match arch {
+        "bold" => "Swashbuckler",
+        "salt" => "Old Salt",
+        "scholar" => "Navigator",
+        "merchant" => "Quartermaster",
+        "charmer" => "Rogue",
+        "stoic" => "Gunner",
+        _ => "",
+    }
+}
+
+/// ARCH[arch][1]: the archetype bonus text; "" when unknown.
+pub fn arch_desc(arch: str) -> str {
+    match arch {
+        "bold" => "+10% cannon damage",
+        "salt" => "-12% damage taken",
+        "scholar" => "+1 sight range",
+        "merchant" => "loot+, cheaper upgrades",
+        "charmer" => "+12% speed",
+        "stoic" => "faster reload",
+        _ => "",
+    }
+}
+
+// ------------------------------------------------------------------ captains
+/// The look keys of a Captain (booty/data.py `look` kwargs). Absent keys keep their defaults:
+/// hair/beardc/hatc/coat are `None` (Python `None` / missing), hairstyle/beard/special are "",
+/// hat defaults to "none" (every captain in the data names a hat).
+@derive(Eq, Show)
+pub struct Look {
+    pub skin: Rgb
+    pub hair: Option<Rgb> = .None
+    pub hairstyle: str = ""
+    pub beard: str = ""
+    pub beardc: Option<Rgb> = .None
+    pub hat: str = "none"
+    pub hatc: Option<Rgb> = .None
+    pub coat: Option<Rgb> = .None
+    pub special: str = ""
+    pub specs: bool = false
+    pub smile: bool = false
+    pub ear: bool = false
+    pub scar: bool = false
+    pub patch: bool = false
+}
+
+/// A captain: name, archetype key (see ARCH_KEYS), voice pitch and look.
+@derive(Eq, Show)
+pub struct Captain {
+    pub name: str
+    pub arch: str
+    pub voice: u32
+    pub look: Look
+}
+
+priv const CAPTAINS_F0: [Captain; 6] = [
+    Captain { name: "Mabel Quill", arch: "scholar", voice: 7, look: Look { skin: Rgb { r: 236, g: 190, b: 150 }, hair: .Some(Rgb { r: 228, g: 228, b: 234 }), hairstyle: "bun", hat: "cap", hatc: .Some(Rgb { r: 60, g: 92, b: 176 }), coat: .Some(Rgb { r: 52, g: 86, b: 170 }), specs: true, smile: true } },
+    Captain { name: "Jack Holt", arch: "bold", voice: 2, look: Look { skin: Rgb { r: 198, g: 142, b: 100 }, hair: .Some(Rgb { r: 60, g: 36, b: 24 }), beard: "goatee", hat: "tricorn", hatc: .Some(Rgb { r: 28, g: 44, b: 104 }), smile: true, ear: true, scar: true } },
+    Captain { name: "Barnaby Crook", arch: "salt", voice: 0, look: Look { skin: Rgb { r: 220, g: 170, b: 130 }, hair: .Some(Rgb { r: 200, g: 200, b: 204 }), beard: "full", beardc: .Some(Rgb { r: 206, g: 206, b: 210 }), hat: "cap", hatc: .Some(Rgb { r: 70, g: 76, b: 100 }), coat: .Some(Rgb { r: 64, g: 88, b: 140 }) } },
+    Captain { name: "Rosalind Reyes", arch: "charmer", voice: 9, look: Look { skin: Rgb { r: 150, g: 100, b: 68 }, hair: .Some(Rgb { r: 30, g: 20, b: 22 }), hairstyle: "long", hat: "bandana", hatc: .Some(Rgb { r: 224, g: 70, b: 80 }), smile: true, ear: true } },
+    Captain { name: "Tobias Stone", arch: "stoic", voice: 1, look: Look { skin: Rgb { r: 112, g: 76, b: 52 }, hair: .None, beard: "mustache", beardc: .Some(Rgb { r: 30, g: 24, b: 24 }), hat: "none", patch: true } },
+    Captain { name: "Penny Doubloon", arch: "merchant", voice: 10, look: Look { skin: Rgb { r: 244, g: 208, b: 176 }, hair: .Some(Rgb { r: 204, g: 112, b: 44 }), hairstyle: "long", hat: "tricorn", hatc: .Some(Rgb { r: 124, g: 84, b: 44 }), smile: true } },
+]
+
+priv const CAPTAINS_F1: [Captain; 6] = [
+    Captain { name: "Blackheart Dredge", arch: "bold", voice: 3, look: Look { skin: Rgb { r: 170, g: 120, b: 84 }, hair: .Some(Rgb { r: 22, g: 18, b: 18 }), beard: "full", hat: "captain", hatc: .Some(Rgb { r: 30, g: 20, b: 24 }), coat: .Some(Rgb { r: 120, g: 30, b: 34 }), smile: true, scar: true } },
+    Captain { name: "Scarlett Vex", arch: "charmer", voice: 8, look: Look { skin: Rgb { r: 236, g: 190, b: 150 }, hair: .Some(Rgb { r: 150, g: 30, b: 42 }), hairstyle: "long", hat: "tricorn", hatc: .Some(Rgb { r: 94, g: 22, b: 32 }), coat: .Some(Rgb { r: 130, g: 30, b: 50 }), smile: true, ear: true } },
+    Captain { name: "One-Eye Gruff", arch: "salt", voice: 1, look: Look { skin: Rgb { r: 198, g: 142, b: 100 }, hair: .Some(Rgb { r: 120, g: 80, b: 50 }), beard: "stubble", hat: "bandana", hatc: .Some(Rgb { r: 56, g: 56, b: 62 }), coat: .Some(Rgb { r: 110, g: 40, b: 40 }), patch: true } },
+    Captain { name: "Professor Skarn", arch: "scholar", voice: 6, look: Look { skin: Rgb { r: 222, g: 202, b: 182 }, hair: .None, beard: "goatee", beardc: .Some(Rgb { r: 150, g: 150, b: 156 }), hat: "none", coat: .Some(Rgb { r: 100, g: 36, b: 70 }), specs: true } },
+    Captain { name: "Grim Morrow", arch: "stoic", voice: 0, look: Look { skin: Rgb { r: 112, g: 76, b: 52 }, hair: .Some(Rgb { r: 20, g: 20, b: 20 }), beard: "mustache", beardc: .Some(Rgb { r: 20, g: 20, b: 20 }), hat: "cap", hatc: .Some(Rgb { r: 44, g: 44, b: 54 }), coat: .Some(Rgb { r: 100, g: 30, b: 30 }) } },
+    Captain { name: "Sly Nico Fang", arch: "merchant", voice: 11, look: Look { skin: Rgb { r: 198, g: 142, b: 100 }, hair: .Some(Rgb { r: 30, g: 30, b: 30 }), beard: "goatee", beardc: .Some(Rgb { r: 30, g: 30, b: 30 }), hat: "bandana", hatc: .Some(Rgb { r: 232, g: 190, b: 60 }), coat: .Some(Rgb { r: 140, g: 50, b: 30 }), smile: true, ear: true } },
+]
+
+priv const CAPTAINS_F2: [Captain; 6] = [
+    Captain { name: "Fern Halloran", arch: "salt", voice: 1, look: Look { skin: Rgb { r: 198, g: 142, b: 100 }, hair: .Some(Rgb { r: 120, g: 80, b: 50 }), beard: "stubble", hat: "bandana", hatc: .Some(Rgb { r: 74, g: 149, b: 89 }), coat: .Some(Rgb { r: 93, g: 144, b: 81 }), patch: true } },
+    Captain { name: "Captain Moss", arch: "scholar", voice: 6, look: Look { skin: Rgb { r: 222, g: 202, b: 182 }, hair: .None, beard: "goatee", beardc: .Some(Rgb { r: 150, g: 150, b: 156 }), hat: "none", coat: .Some(Rgb { r: 89, g: 142, b: 92 }), specs: true } },
+    Captain { name: "Juniper Vane", arch: "stoic", voice: 0, look: Look { skin: Rgb { r: 112, g: 76, b: 52 }, hair: .Some(Rgb { r: 20, g: 20, b: 20 }), beard: "mustache", beardc: .Some(Rgb { r: 20, g: 20, b: 20 }), hat: "cap", hatc: .Some(Rgb { r: 70, g: 145, b: 86 }), coat: .Some(Rgb { r: 89, g: 140, b: 78 }) } },
+    Captain { name: "Basil Crake", arch: "merchant", voice: 11, look: Look { skin: Rgb { r: 198, g: 142, b: 100 }, hair: .Some(Rgb { r: 30, g: 30, b: 30 }), beard: "goatee", beardc: .Some(Rgb { r: 30, g: 30, b: 30 }), hat: "bandana", hatc: .Some(Rgb { r: 135, g: 196, b: 88 }), coat: .Some(Rgb { r: 103, g: 147, b: 78 }), smile: true, ear: true } },
+    Captain { name: "Olive Redfern", arch: "bold", voice: 3, look: Look { skin: Rgb { r: 170, g: 120, b: 84 }, hair: .Some(Rgb { r: 22, g: 18, b: 18 }), beard: "full", hat: "captain", hatc: .Some(Rgb { r: 65, g: 137, b: 76 }), coat: .Some(Rgb { r: 96, g: 140, b: 79 }), smile: true, scar: true } },
+    Captain { name: "Sage Thorn", arch: "charmer", voice: 8, look: Look { skin: Rgb { r: 236, g: 190, b: 150 }, hair: .Some(Rgb { r: 150, g: 30, b: 42 }), hairstyle: "long", hat: "tricorn", hatc: .Some(Rgb { r: 87, g: 137, b: 78 }), coat: .Some(Rgb { r: 100, g: 140, b: 85 }), smile: true, ear: true } },
+]
+
+priv const CAPTAINS_F3: [Captain; 6] = [
+    Captain { name: "Lady Amethyst", arch: "stoic", voice: 0, look: Look { skin: Rgb { r: 112, g: 76, b: 52 }, hair: .Some(Rgb { r: 20, g: 20, b: 20 }), beard: "mustache", beardc: .Some(Rgb { r: 20, g: 20, b: 20 }), hat: "cap", hatc: .Some(Rgb { r: 131, g: 88, b: 174 }), coat: .Some(Rgb { r: 150, g: 83, b: 166 }) } },
+    Captain { name: "Orion Drake", arch: "merchant", voice: 11, look: Look { skin: Rgb { r: 198, g: 142, b: 100 }, hair: .Some(Rgb { r: 30, g: 30, b: 30 }), beard: "goatee", beardc: .Some(Rgb { r: 30, g: 30, b: 30 }), hat: "bandana", hatc: .Some(Rgb { r: 196, g: 139, b: 177 }), coat: .Some(Rgb { r: 164, g: 90, b: 166 }), smile: true, ear: true } },
+    Captain { name: "Violet Nightingale", arch: "bold", voice: 3, look: Look { skin: Rgb { r: 170, g: 120, b: 84 }, hair: .Some(Rgb { r: 22, g: 18, b: 18 }), beard: "full", hat: "captain", hatc: .Some(Rgb { r: 126, g: 79, b: 164 }), coat: .Some(Rgb { r: 157, g: 83, b: 167 }), smile: true, scar: true } },
+    Captain { name: "Silas Dusk", arch: "charmer", voice: 8, look: Look { skin: Rgb { r: 236, g: 190, b: 150 }, hair: .Some(Rgb { r: 150, g: 30, b: 42 }), hairstyle: "long", hat: "tricorn", hatc: .Some(Rgb { r: 148, g: 80, b: 167 }), coat: .Some(Rgb { r: 161, g: 83, b: 173 }), smile: true, ear: true } },
+    Captain { name: "Plum Harrow", arch: "salt", voice: 1, look: Look { skin: Rgb { r: 198, g: 142, b: 100 }, hair: .Some(Rgb { r: 120, g: 80, b: 50 }), beard: "stubble", hat: "bandana", hatc: .Some(Rgb { r: 135, g: 92, b: 177 }), coat: .Some(Rgb { r: 154, g: 86, b: 170 }), patch: true } },
+    Captain { name: "Mauve McGee", arch: "scholar", voice: 6, look: Look { skin: Rgb { r: 222, g: 202, b: 182 }, hair: .None, beard: "goatee", beardc: .Some(Rgb { r: 150, g: 150, b: 156 }), hat: "none", coat: .Some(Rgb { r: 150, g: 85, b: 180 }), specs: true } },
+]
+
+priv const CAPTAINS_F4: [Captain; 6] = [
+    Captain { name: "Aurelia Vance", arch: "charmer", voice: 8, look: Look { skin: Rgb { r: 236, g: 190, b: 150 }, hair: .Some(Rgb { r: 150, g: 30, b: 42 }), hairstyle: "long", hat: "tricorn", hatc: .Some(Rgb { r: 190, g: 126, b: 46 }), coat: .Some(Rgb { r: 202, g: 128, b: 52 }), smile: true, ear: true } },
+    Captain { name: "Captain Saffron", arch: "salt", voice: 1, look: Look { skin: Rgb { r: 198, g: 142, b: 100 }, hair: .Some(Rgb { r: 120, g: 80, b: 50 }), beard: "stubble", hat: "bandana", hatc: .Some(Rgb { r: 176, g: 137, b: 56 }), coat: .Some(Rgb { r: 195, g: 132, b: 49 }), patch: true } },
+    Captain { name: "Golden Jack", arch: "scholar", voice: 6, look: Look { skin: Rgb { r: 222, g: 202, b: 182 }, hair: .None, beard: "goatee", beardc: .Some(Rgb { r: 150, g: 150, b: 156 }), hat: "none", coat: .Some(Rgb { r: 192, g: 130, b: 59 }), specs: true } },
+    Captain { name: "Marigold Pike", arch: "stoic", voice: 0, look: Look { skin: Rgb { r: 112, g: 76, b: 52 }, hair: .Some(Rgb { r: 20, g: 20, b: 20 }), beard: "mustache", beardc: .Some(Rgb { r: 20, g: 20, b: 20 }), hat: "cap", hatc: .Some(Rgb { r: 172, g: 133, b: 54 }), coat: .Some(Rgb { r: 192, g: 128, b: 45 }) } },
+    Captain { name: "Ambrose Cole", arch: "merchant", voice: 11, look: Look { skin: Rgb { r: 198, g: 142, b: 100 }, hair: .Some(Rgb { r: 30, g: 30, b: 30 }), beard: "goatee", beardc: .Some(Rgb { r: 30, g: 30, b: 30 }), hat: "bandana", hatc: .Some(Rgb { r: 238, g: 184, b: 56 }), coat: .Some(Rgb { r: 206, g: 135, b: 45 }), smile: true, ear: true } },
+    Captain { name: "Honey West", arch: "bold", voice: 3, look: Look { skin: Rgb { r: 170, g: 120, b: 84 }, hair: .Some(Rgb { r: 22, g: 18, b: 18 }), beard: "full", hat: "captain", hatc: .Some(Rgb { r: 167, g: 125, b: 43 }), coat: .Some(Rgb { r: 199, g: 128, b: 47 }), smile: true, scar: true } },
+]
+
+priv const CAPTAINS_F5: [Captain; 6] = [
+    Captain { name: "Marina Cove", arch: "scholar", voice: 6, look: Look { skin: Rgb { r: 222, g: 202, b: 182 }, hair: .None, beard: "goatee", beardc: .Some(Rgb { r: 150, g: 150, b: 156 }), hat: "none", coat: .Some(Rgb { r: 70, g: 145, b: 151 }), specs: true } },
+    Captain { name: "Cyan Sparrow", arch: "stoic", voice: 0, look: Look { skin: Rgb { r: 112, g: 76, b: 52 }, hair: .Some(Rgb { r: 20, g: 20, b: 20 }), beard: "mustache", beardc: .Some(Rgb { r: 20, g: 20, b: 20 }), hat: "cap", hatc: .Some(Rgb { r: 50, g: 148, b: 146 }), coat: .Some(Rgb { r: 70, g: 143, b: 137 }) } },
+    Captain { name: "Jade Holloway", arch: "merchant", voice: 11, look: Look { skin: Rgb { r: 198, g: 142, b: 100 }, hair: .Some(Rgb { r: 30, g: 30, b: 30 }), beard: "goatee", beardc: .Some(Rgb { r: 30, g: 30, b: 30 }), hat: "bandana", hatc: .Some(Rgb { r: 116, g: 199, b: 148 }), coat: .Some(Rgb { r: 84, g: 150, b: 137 }), smile: true, ear: true } },
+    Captain { name: "Captain Reef", arch: "bold", voice: 3, look: Look { skin: Rgb { r: 170, g: 120, b: 84 }, hair: .Some(Rgb { r: 22, g: 18, b: 18 }), beard: "full", hat: "captain", hatc: .Some(Rgb { r: 45, g: 139, b: 135 }), coat: .Some(Rgb { r: 77, g: 143, b: 139 }), smile: true, scar: true } },
+    Captain { name: "Aqua Sinclair", arch: "charmer", voice: 8, look: Look { skin: Rgb { r: 236, g: 190, b: 150 }, hair: .Some(Rgb { r: 150, g: 30, b: 42 }), hairstyle: "long", hat: "tricorn", hatc: .Some(Rgb { r: 68, g: 140, b: 138 }), coat: .Some(Rgb { r: 80, g: 143, b: 144 }), smile: true, ear: true } },
+    Captain { name: "Stormy Pearl", arch: "salt", voice: 1, look: Look { skin: Rgb { r: 198, g: 142, b: 100 }, hair: .Some(Rgb { r: 120, g: 80, b: 50 }), beard: "stubble", hat: "bandana", hatc: .Some(Rgb { r: 54, g: 152, b: 149 }), coat: .Some(Rgb { r: 73, g: 146, b: 141 }), patch: true } },
+]
+
+priv const CAPTAINS_F6: [Captain; 6] = [
+    Captain { name: "Emberly Hart", arch: "merchant", voice: 11, look: Look { skin: Rgb { r: 198, g: 142, b: 100 }, hair: .Some(Rgb { r: 30, g: 30, b: 30 }), beard: "goatee", beardc: .Some(Rgb { r: 30, g: 30, b: 30 }), hat: "bandana", hatc: .Some(Rgb { r: 239, g: 149, b: 52 }), coat: .Some(Rgb { r: 207, g: 100, b: 41 }), smile: true, ear: true } },
+    Captain { name: "Rusty Flint", arch: "bold", voice: 3, look: Look { skin: Rgb { r: 170, g: 120, b: 84 }, hair: .Some(Rgb { r: 22, g: 18, b: 18 }), beard: "full", hat: "captain", hatc: .Some(Rgb { r: 169, g: 90, b: 39 }), coat: .Some(Rgb { r: 200, g: 93, b: 43 }), smile: true, scar: true } },
+    Captain { name: "Sunny Delgado", arch: "charmer", voice: 8, look: Look { skin: Rgb { r: 236, g: 190, b: 150 }, hair: .Some(Rgb { r: 150, g: 30, b: 42 }), hairstyle: "long", hat: "tricorn", hatc: .Some(Rgb { r: 191, g: 90, b: 42 }), coat: .Some(Rgb { r: 204, g: 93, b: 48 }), smile: true, ear: true } },
+    Captain { name: "Copper Reyes", arch: "salt", voice: 1, look: Look { skin: Rgb { r: 198, g: 142, b: 100 }, hair: .Some(Rgb { r: 120, g: 80, b: 50 }), beard: "stubble", hat: "bandana", hatc: .Some(Rgb { r: 178, g: 102, b: 52 }), coat: .Some(Rgb { r: 197, g: 97, b: 45 }), patch: true } },
+    Captain { name: "Tangerine Jack", arch: "scholar", voice: 6, look: Look { skin: Rgb { r: 222, g: 202, b: 182 }, hair: .None, beard: "goatee", beardc: .Some(Rgb { r: 150, g: 150, b: 156 }), hat: "none", coat: .Some(Rgb { r: 193, g: 95, b: 55 }), specs: true } },
+    Captain { name: "Blaze Turner", arch: "stoic", voice: 0, look: Look { skin: Rgb { r: 112, g: 76, b: 52 }, hair: .Some(Rgb { r: 20, g: 20, b: 20 }), beard: "mustache", beardc: .Some(Rgb { r: 20, g: 20, b: 20 }), hat: "cap", hatc: .Some(Rgb { r: 174, g: 98, b: 50 }), coat: .Some(Rgb { r: 193, g: 93, b: 41 }) } },
+]
+
+priv const CAPTAINS_F7: [Captain; 6] = [
+    Captain { name: "Rosalind Bloom", arch: "salt", voice: 1, look: Look { skin: Rgb { r: 198, g: 142, b: 100 }, hair: .Some(Rgb { r: 120, g: 80, b: 50 }), beard: "stubble", hat: "bandana", hatc: .Some(Rgb { r: 175, g: 91, b: 132 }), coat: .Some(Rgb { r: 194, g: 85, b: 124 }), patch: true } },
+    Captain { name: "Pinkerton", arch: "scholar", voice: 6, look: Look { skin: Rgb { r: 222, g: 202, b: 182 }, hair: .None, beard: "goatee", beardc: .Some(Rgb { r: 150, g: 150, b: 156 }), hat: "none", coat: .Some(Rgb { r: 191, g: 84, b: 135 }), specs: true } },
+    Captain { name: "Lily Rosewood", arch: "stoic", voice: 0, look: Look { skin: Rgb { r: 112, g: 76, b: 52 }, hair: .Some(Rgb { r: 20, g: 20, b: 20 }), beard: "mustache", beardc: .Some(Rgb { r: 20, g: 20, b: 20 }), hat: "cap", hatc: .Some(Rgb { r: 171, g: 86, b: 129 }), coat: .Some(Rgb { r: 191, g: 82, b: 121 }) } },
+    Captain { name: "Briar Rose", arch: "merchant", voice: 11, look: Look { skin: Rgb { r: 198, g: 142, b: 100 }, hair: .Some(Rgb { r: 30, g: 30, b: 30 }), beard: "goatee", beardc: .Some(Rgb { r: 30, g: 30, b: 30 }), hat: "bandana", hatc: .Some(Rgb { r: 237, g: 138, b: 131 }), coat: .Some(Rgb { r: 205, g: 89, b: 121 }), smile: true, ear: true } },
+    Captain { name: "Captain Blush", arch: "bold", voice: 3, look: Look { skin: Rgb { r: 170, g: 120, b: 84 }, hair: .Some(Rgb { r: 22, g: 18, b: 18 }), beard: "full", hat: "captain", hatc: .Some(Rgb { r: 166, g: 78, b: 118 }), coat: .Some(Rgb { r: 198, g: 82, b: 122 }), smile: true, scar: true } },
+    Captain { name: "Poppy Rourke", arch: "charmer", voice: 8, look: Look { skin: Rgb { r: 236, g: 190, b: 150 }, hair: .Some(Rgb { r: 150, g: 30, b: 42 }), hairstyle: "long", hat: "tricorn", hatc: .Some(Rgb { r: 188, g: 79, b: 121 }), coat: .Some(Rgb { r: 201, g: 82, b: 128 }), smile: true, ear: true } },
+]
+
+/// CAPTAINS[f][idx % 6], f clamped to 0..7 (unknown f falls back to the player captains).
+pub fn captain(f: u32, idx: u64) -> Captain {
+    let i = idx % 6
+    match f {
+        0 => CAPTAINS_F0[i].clone(),
+        1 => CAPTAINS_F1[i].clone(),
+        2 => CAPTAINS_F2[i].clone(),
+        3 => CAPTAINS_F3[i].clone(),
+        4 => CAPTAINS_F4[i].clone(),
+        5 => CAPTAINS_F5[i].clone(),
+        6 => CAPTAINS_F6[i].clone(),
+        7 => CAPTAINS_F7[i].clone(),
+        _ => CAPTAINS_F0[i].clone(),
+    }
+}
+
+/// Every captain of one fleet as an owned list.
+pub fn captains(f: u32) -> Vec<Captain> {
+    match f {
+        0 => clone_caps(CAPTAINS_F0),
+        1 => clone_caps(CAPTAINS_F1),
+        2 => clone_caps(CAPTAINS_F2),
+        3 => clone_caps(CAPTAINS_F3),
+        4 => clone_caps(CAPTAINS_F4),
+        5 => clone_caps(CAPTAINS_F5),
+        6 => clone_caps(CAPTAINS_F6),
+        7 => clone_caps(CAPTAINS_F7),
+        _ => clone_caps(CAPTAINS_F0),
+    }
+}
+
+priv fn clone_caps(t: [Captain; 6]) -> Vec<Captain> {
+    let v = Vec.with_capacity<Captain>(6)
+    for c in t {
+        v.push(c.clone())
+    }
+    v
+}
+
+priv const RESCUED_CAPS: [Captain; 6] = [
+    Captain { name: "Finn Tidewell", arch: "charmer", voice: 4, look: Look { skin: Rgb { r: 236, g: 190, b: 150 }, hair: .Some(Rgb { r: 214, g: 150, b: 70 }), hairstyle: "long", hat: "bandana", hatc: .Some(Rgb { r: 60, g: 170, b: 150 }), smile: true, ear: true } },
+    Captain { name: "Old Maggie Flint", arch: "salt", voice: 5, look: Look { skin: Rgb { r: 222, g: 182, b: 150 }, hair: .Some(Rgb { r: 210, g: 210, b: 216 }), hairstyle: "bun", hat: "none", specs: true, smile: true } },
+    Captain { name: "Zeke Marlowe", arch: "bold", voice: 6, look: Look { skin: Rgb { r: 150, g: 100, b: 68 }, hair: .Some(Rgb { r: 24, g: 20, b: 22 }), beard: "goatee", hat: "tricorn", hatc: .Some(Rgb { r: 92, g: 60, b: 30 }), smile: true, scar: true } },
+    Captain { name: "Dr. Ines Vale", arch: "scholar", voice: 10, look: Look { skin: Rgb { r: 198, g: 142, b: 100 }, hair: .Some(Rgb { r: 40, g: 30, b: 40 }), hairstyle: "long", hat: "cap", hatc: .Some(Rgb { r: 40, g: 110, b: 110 }), specs: true } },
+    Captain { name: "Cutter Bramwell", arch: "stoic", voice: 2, look: Look { skin: Rgb { r: 222, g: 182, b: 150 }, hair: .None, beard: "full", beardc: .Some(Rgb { r: 120, g: 80, b: 50 }), hat: "none", patch: true } },
+    Captain { name: "Lucky Pim", arch: "merchant", voice: 11, look: Look { skin: Rgb { r: 236, g: 190, b: 150 }, hair: .Some(Rgb { r: 120, g: 80, b: 50 }), beard: "mustache", beardc: .Some(Rgb { r: 120, g: 80, b: 50 }), hat: "captain", hatc: .Some(Rgb { r: 120, g: 30, b: 30 }), smile: true } },
+]
+
+/// RESCUED[i % 6]: castaway captains found on the treasure/ rescue missions.
+pub fn rescued(i: u64) -> Captain {
+    RESCUED_CAPS[i % 6].clone()
+}
+
+/// All six castaway captains as an owned list.
+pub fn rescued_all() -> Vec<Captain> {
+    clone_caps(RESCUED_CAPS)
+}
+
+/// RESCUED_SHIPS: the ship names of the six castaway captains.
+pub const RESCUED_SHIPS: [str; 6] = ["Wandering Star", "Lost Fortune", "Pearl of the Deep", "Drifter's Luck", "Stormchaser", "Forgotten Promise"]
+
+/// RESCUED_SHIPS[i % 6].
+pub fn rescued_ship_name(i: u64) -> str {
+    pick6(RESCUED_SHIPS, i)
+}
+
+priv const HOLIDAY_CAPS: [Captain; 2] = [
+    Captain { name: "Father Time", arch: "salt", voice: 8, look: Look { skin: Rgb { r: 240, g: 214, b: 186 }, hair: .Some(Rgb { r: 245, g: 246, b: 250 }), beard: "full", beardc: .Some(Rgb { r: 244, g: 245, b: 250 }), hat: "none", coat: .Some(Rgb { r: 72, g: 64, b: 128 }), special: "fathertime" } },
+    Captain { name: "Baby New Year", arch: "charmer", voice: 11, look: Look { skin: Rgb { r: 250, g: 216, b: 188 }, hair: .Some(Rgb { r: 232, g: 196, b: 120 }), hairstyle: "short", hat: "none", coat: .Some(Rgb { r: 248, g: 244, b: 230 }), special: "babynewyear" } },
+]
+
+/// HOLIDAY[i % 2]: 0 = Father Time, 1 = Baby New Year.
+pub fn holiday(i: u64) -> Captain {
+    HOLIDAY_CAPS[i % 2].clone()
+}
+
+pub fn holiday_count() -> u64 { 2 }
+
+/// HOLIDAY_NAMES: the names of the two holiday captains.
+pub fn is_holiday_name(name: str) -> bool {
+    name == "Father Time" || name == "Baby New Year"
+}
+
+/// HOLIDAY_SHIPS: the special ship name of a holiday captain (None for anyone else).
+pub fn holiday_ship(name: str) -> Option<str> {
+    match name {
+        "Father Time" => .Some("Father Time's Hourglass"),
+        "Baby New Year" => .Some("Baby New Year's Firework"),
+        _ => .None,
+    }
+}
+
+/// CAPTAIN_BY_NAME (net.py): CAPTAINS + RESCUED + HOLIDAY by exact captain name.
+pub fn captain_by_name(name: str) -> Option<Captain> {
+    for c in CAPTAINS_F0 { if c.name == name { return .Some(c.clone()) } }
+    for c in CAPTAINS_F1 { if c.name == name { return .Some(c.clone()) } }
+    for c in CAPTAINS_F2 { if c.name == name { return .Some(c.clone()) } }
+    for c in CAPTAINS_F3 { if c.name == name { return .Some(c.clone()) } }
+    for c in CAPTAINS_F4 { if c.name == name { return .Some(c.clone()) } }
+    for c in CAPTAINS_F5 { if c.name == name { return .Some(c.clone()) } }
+    for c in CAPTAINS_F6 { if c.name == name { return .Some(c.clone()) } }
+    for c in CAPTAINS_F7 { if c.name == name { return .Some(c.clone()) } }
+    for c in RESCUED_CAPS { if c.name == name { return .Some(c.clone()) } }
+    for c in HOLIDAY_CAPS { if c.name == name { return .Some(c.clone()) } }
+    .None
+}
+
+// ------------------------------------------------------------------ bark lines
+// LINES (arch -> event -> texts) plus _EXTRA (map/treasure/rescue) and HOLIDAY_LINES.
+
+priv const LN_bold_MOVE: [str; 3] = ["Wind's up, lads! Let's ride!", "Full sail, straight at trouble!", "Try and keep up, ye barnacles!"]
+priv const LN_bold_ATTACK: [str; 3] = ["Guns out! Let 'em taste iron!", "Ha! A proper scrap at last!", "Broadside 'em, boys!"]
+priv const LN_bold_HOLD: [str; 2] = ["I'll hold it. Come and try me.", "Nobody touches her on my watch!"]
+priv const LN_bold_HIT: [str; 3] = ["Ha! Tickled me!", "That all ye got?", "Ye'll pay for that scratch!"]
+priv const LN_bold_LOW: [str; 2] = ["She's takin' water! Still fightin'!", "Bleedin' planks, but we're not done!"]
+priv const LN_bold_UPGRADE: [str; 2] = ["Now THAT'S a proper ship!", "Bigger, bolder, better!"]
+priv const LN_bold_LOOT: [str; 2] = ["Shiny! Mine now!", "Finders keepers, always!"]
+priv const LN_bold_DISCOVER: [str; 2] = ["New waters! New trouble!", "Ha! What's over there?"]
+priv const LN_bold_SINK: [str; 2] = ["Tell 'em I went out LOUD!", "Not like this... glug!"]
+priv const LN_bold_KILL: [str; 2] = ["Down she goes! Hahaha!", "Another one for the deep!"]
+priv const LN_bold_IDLE: [str; 2] = ["Itchin' for a fight, cap'n.", "Anyone fancy a brawl?"]
+priv const LN_bold_CAPTURE: [str; 2] = ["Plant the colors! She's ours!", "Another port for the crew!"]
+priv const LN_bold_MAP: [str; 2] = ["A map! Treasure, here I come!", "X marks my next fortune!"]
+priv const LN_bold_TREASURE: [str; 2] = ["HA! Gold by the chestful!", "Bigger than I dreamed!"]
+priv const LN_bold_RESCUE: [str; 2] = ["Welcome aboard, ye lucky souls!", "Saved! Now ye fight for me!"]
+priv const LN_salt_MOVE: [str; 3] = ["Aye. Heading out.", "Tides'll take us where they will.", "Bah, more sailing..."]
+priv const LN_salt_ATTACK: [str; 2] = ["Steady... fire.", "Seen better targets. Fire anyway."]
+priv const LN_salt_HOLD: [str; 2] = ["I've guarded worse places.", "Anchor's down. Nobody passes."]
+priv const LN_salt_HIT: [str; 2] = ["Ow! Me old bones!", "Bah! Ye dented the paint!"]
+priv const LN_salt_LOW: [str; 2] = ["She's creakin' like me knees!", "One more hit and it's the drink for us."]
+priv const LN_salt_UPGRADE: [str; 2] = ["Hmph. Finally, decent timber.", "Good oak. Better than last time."]
+priv const LN_salt_LOOT: [str; 2] = ["Bit o' salvage, eh? Lovely.", "Pockets'll jingle tonight."]
+priv const LN_salt_DISCOVER: [str; 2] = ["I know this coast. Mostly.", "Never trust an unmapped rock."]
+priv const LN_salt_SINK: [str; 2] = ["Forty years at sea... for this?", "Tell me wife I never liked fish."]
+priv const LN_salt_KILL: [str; 2] = ["Stay down, scallywag.", "Sea's got ye now."]
+priv const LN_salt_IDLE: [str; 2] = ["Back in my day, ships were wood.", "Smell that salt? Lovely."]
+priv const LN_salt_CAPTURE: [str; 2] = ["Hmph. Flag's up. Happy?", "Another port to worry about."]
+priv const LN_salt_MAP: [str; 2] = ["Hmph. A map. Could be real.", "Old paper, old secrets."]
+priv const LN_salt_TREASURE: [str; 2] = ["Well I'll be. Real gold.", "Forty years and finally!"]
+priv const LN_salt_RESCUE: [str; 2] = ["Climb aboard, don't drip.", "Thought the sea'd keep ye."]
+priv const LN_scholar_MOVE: [str; 3] = ["Plotting an optimal heading.", "Consulting the charts... off we go!", "Fascinating currents ahead."]
+priv const LN_scholar_ATTACK: [str; 2] = ["Calculating trajectory... fire!", "Physics is on our side!"]
+priv const LN_scholar_HOLD: [str; 2] = ["A strategic position. Excellent.", "I shall observe and defend."]
+priv const LN_scholar_HIT: [str; 2] = ["Most impolite!", "Ballistics noted. Ouch."]
+priv const LN_scholar_LOW: [str; 2] = ["Structural integrity... concerning!", "My calculations suggest retreat!"]
+priv const LN_scholar_UPGRADE: [str; 2] = ["A marvelous refinement!", "Engineering triumphs again!"]
+priv const LN_scholar_LOOT: [str; 2] = ["Salvage! For science. And gold.", "Fascinating cargo."]
+priv const LN_scholar_DISCOVER: [str; 2] = ["Uncharted! I must sketch this!", "A new entry for my atlas!"]
+priv const LN_scholar_SINK: [str; 2] = ["Hypothesis... disproved...", "Save my notes... blub."]
+priv const LN_scholar_KILL: [str; 2] = ["Q.E.D.", "As predicted."]
+priv const LN_scholar_IDLE: [str; 2] = ["Did you know gulls navigate by stars?", "Hm, the tide is 4% higher."]
+priv const LN_scholar_CAPTURE: [str; 2] = ["Flag raised. Logged for posterity.", "Conquest, meticulously executed."]
+priv const LN_scholar_MAP: [str; 2] = ["Cartographically exquisite!", "A chart! Delightful!"]
+priv const LN_scholar_TREASURE: [str; 2] = ["Hypothesis confirmed: gold!", "Excavation successful!"]
+priv const LN_scholar_RESCUE: [str; 2] = ["Fascinating survivors!", "Rescue logged. Welcome!"]
+priv const LN_merchant_MOVE: [str; 3] = ["Time is gold. Sailing!", "Off to drum up business.", "Coin won't earn itself."]
+priv const LN_merchant_ATTACK: [str; 2] = ["Bad for business, but fire!", "Consider it a hostile audit!"]
+priv const LN_merchant_HOLD: [str; 2] = ["Protecting the investment.", "This harbor's MY asset."]
+priv const LN_merchant_HIT: [str; 2] = ["That'll cost ye double!", "Damages! I'm billing ye!"]
+priv const LN_merchant_LOW: [str; 2] = ["Too expensive to lose! Retreat!", "Hull's bleeding coin!"]
+priv const LN_merchant_UPGRADE: [str; 2] = ["A sound investment!", "Returns guaranteed, I'm sure."]
+priv const LN_merchant_LOOT: [str; 2] = ["Profit! Beautiful profit!", "Every coin counts, friend."]
+priv const LN_merchant_DISCOVER: [str; 2] = ["New market! Lovely.", "Untapped trade routes!"]
+priv const LN_merchant_SINK: [str; 2] = ["Me ledger... me poor ledger...", "Refund! I want a refund!"]
+priv const LN_merchant_KILL: [str; 2] = ["Liquidated!", "Another debt collected."]
+priv const LN_merchant_IDLE: [str; 2] = ["Sure could use more gold.", "Counting coins. Again."]
+priv const LN_merchant_CAPTURE: [str; 2] = ["Acquisition complete!", "Deed's ours. Pleasure doing business."]
+priv const LN_merchant_MAP: [str; 2] = ["A map means profit!", "Buried assets, at last!"]
+priv const LN_merchant_TREASURE: [str; 2] = ["Jackpot! Write it down!", "Return on investment: huge!"]
+priv const LN_merchant_RESCUE: [str; 2] = ["More crew, more profit!", "Free labor! I mean, hello!"]
+priv const LN_charmer_MOVE: [str; 3] = ["Wind in my hair, let's go!", "Adventure calls, darling.", "Catch me if ye can."]
+priv const LN_charmer_ATTACK: [str; 2] = ["Sorry, sweetheart, nothing personal!", "Fire, and smile while ye do!"]
+priv const LN_charmer_HOLD: [str; 2] = ["I'll keep her safe. Promise.", "Lovely spot. I'll stay a while."]
+priv const LN_charmer_HIT: [str; 2] = ["Rude! Not the hair!", "Ooh, feisty!"]
+priv const LN_charmer_LOW: [str; 2] = ["Dear me, I'm coming apart!", "Not my best look, this sinking."]
+priv const LN_charmer_UPGRADE: [str; 2] = ["Darling, it suits us!", "New look, same charm."]
+priv const LN_charmer_LOOT: [str; 2] = ["Ooh, a little gift for me!", "How thoughtful of the sea."]
+priv const LN_charmer_DISCOVER: [str; 2] = ["Ooh, somewhere new to charm!", "Gorgeous view over there."]
+priv const LN_charmer_SINK: [str; 2] = ["Tell them I was fabulous...", "Such a waste of a coat."]
+priv const LN_charmer_KILL: [str; 2] = ["Ta-ta, sweetheart!", "Oh dear. Terribly sorry."]
+priv const LN_charmer_IDLE: [str; 2] = ["Anyone seen a decent tavern?", "Smile, lads, we're heroes."]
+priv const LN_charmer_CAPTURE: [str; 2] = ["Flag's up! Clap, everyone!", "Another heart won, another port."]
+priv const LN_charmer_MAP: [str; 2] = ["Ooh, a treasure map!", "Mysterious and gorgeous."]
+priv const LN_charmer_TREASURE: [str; 2] = ["Darling, we're rich!", "Shiny! All mine. Ours."]
+priv const LN_charmer_RESCUE: [str; 2] = ["Hop aboard, handsome!", "Rescued! You're welcome."]
+priv const LN_stoic_MOVE: [str; 3] = ["Moving.", "Course set.", "Understood."]
+priv const LN_stoic_ATTACK: [str; 3] = ["Target acquired.", "Firing.", "Guns ready. Fire."]
+priv const LN_stoic_HOLD: [str; 2] = ["Holding position.", "No one passes."]
+priv const LN_stoic_HIT: [str; 2] = ["Noted.", "Damage taken."]
+priv const LN_stoic_LOW: [str; 2] = ["Hull critical.", "Survival unlikely. Suggest retreat."]
+priv const LN_stoic_UPGRADE: [str; 2] = ["Upgrade complete.", "Acceptable."]
+priv const LN_stoic_LOOT: [str; 2] = ["Salvage secured.", "Cargo aboard."]
+priv const LN_stoic_DISCOVER: [str; 2] = ["New territory.", "Contact: land."]
+priv const LN_stoic_SINK: [str; 2] = ["...", "Mission failed."]
+priv const LN_stoic_KILL: [str; 2] = ["Target down.", "Threat neutralized."]
+priv const LN_stoic_IDLE: [str; 2] = ["Awaiting orders.", "Quiet. Too quiet."]
+priv const LN_stoic_CAPTURE: [str; 2] = ["Town secured.", "Flag raised."]
+priv const LN_stoic_MAP: [str; 2] = ["Map acquired.", "Coordinates noted."]
+priv const LN_stoic_TREASURE: [str; 2] = ["Treasure secured.", "Dig complete."]
+priv const LN_stoic_RESCUE: [str; 2] = ["Crew recovered.", "Castaways aboard."]
+
+priv const LN_HOL_FATHER_TIME_SINK: [str; 2] = ["Time catches up with us all...", "My last sand grain has fallen..."]
+priv const LN_HOL_FATHER_TIME_KILL: [str; 2] = ["Your time is up!", "Midnight strikes for you!"]
+priv const LN_HOL_FATHER_TIME_CAPTURE: [str; 2] = ["This harbor's time has come!", "A new year, a new flag!"]
+priv const LN_HOL_FATHER_TIME_LOW: [str; 2] = ["Even time must bend...", "My sand is running low!"]
+priv const LN_HOL_FATHER_TIME_HIT: [str; 2] = ["Oof! Mind the beard!", "That nearly stopped my clock!"]
+priv const LN_HOL_FATHER_TIME_ATTACK: [str; 2] = ["Time for a fresh start!", "Your last second is ticking!"]
+priv const LN_HOL_FATHER_TIME_MOVE: [str; 2] = ["Tick-tock, onward!", "The old year sails on."]
+priv const LN_HOL_FATHER_TIME_HOLD: [str; 2] = ["I'll keep watch over the new year.", "Nothing slips past Father Time."]
+priv const LN_HOL_FATHER_TIME_IDLE: [str; 2] = ["Happy New Year, sailors!", "A toast to the year ahead!"]
+priv const LN_HOL_BABY_NEW_YEAR_SINK: [str; 2] = ["Waah! I need a nap...", "Back to the nursery..."]
+priv const LN_HOL_BABY_NEW_YEAR_KILL: [str; 2] = ["New year, new victory!", "Out with the old!"]
+priv const LN_HOL_BABY_NEW_YEAR_CAPTURE: [str; 2] = ["This port is my birthday present!", "A new year and a new harbor!"]
+priv const LN_HOL_BABY_NEW_YEAR_LOW: [str; 2] = ["I'm too young to sink!", "Somebody fetch my bottle!"]
+priv const LN_HOL_BABY_NEW_YEAR_HIT: [str; 2] = ["Ouch! Not the party hat!", "Hey, watch the rattle!"]
+priv const LN_HOL_BABY_NEW_YEAR_ATTACK: [str; 2] = ["Party poppers away!", "Let's start the year with a bang!"]
+priv const LN_HOL_BABY_NEW_YEAR_MOVE: [str; 2] = ["Off to a fresh start!", "Full speed into the new year!"]
+priv const LN_HOL_BABY_NEW_YEAR_HOLD: [str; 2] = ["I'll guard it till midnight!", "Nothing gets past the New Year!"]
+priv const LN_HOL_BABY_NEW_YEAR_IDLE: [str; 2] = ["Happy New Year, everyone!", "This year is going to be grand!"]
+
+priv fn line_at_arr(xs: [str], i: u64) -> str {
+    if i < xs.len() { xs[i].clone() } else { "" }
+}
+
+/// Number of LINES[arch][ev] lines (0 when the arch or event is unknown).
+pub fn arch_line_count(arch: str, ev: str) -> u64 {
+    match arch {
+        "bold" => match ev {
+            "move" => LN_bold_MOVE.len(),
+            "attack" => LN_bold_ATTACK.len(),
+            "hold" => LN_bold_HOLD.len(),
+            "hit" => LN_bold_HIT.len(),
+            "low" => LN_bold_LOW.len(),
+            "upgrade" => LN_bold_UPGRADE.len(),
+            "loot" => LN_bold_LOOT.len(),
+            "discover" => LN_bold_DISCOVER.len(),
+            "sink" => LN_bold_SINK.len(),
+            "kill" => LN_bold_KILL.len(),
+            "idle" => LN_bold_IDLE.len(),
+            "capture" => LN_bold_CAPTURE.len(),
+            "map" => LN_bold_MAP.len(),
+            "treasure" => LN_bold_TREASURE.len(),
+            "rescue" => LN_bold_RESCUE.len(),
+            _ => 0,
+        },
+        "salt" => match ev {
+            "move" => LN_salt_MOVE.len(),
+            "attack" => LN_salt_ATTACK.len(),
+            "hold" => LN_salt_HOLD.len(),
+            "hit" => LN_salt_HIT.len(),
+            "low" => LN_salt_LOW.len(),
+            "upgrade" => LN_salt_UPGRADE.len(),
+            "loot" => LN_salt_LOOT.len(),
+            "discover" => LN_salt_DISCOVER.len(),
+            "sink" => LN_salt_SINK.len(),
+            "kill" => LN_salt_KILL.len(),
+            "idle" => LN_salt_IDLE.len(),
+            "capture" => LN_salt_CAPTURE.len(),
+            "map" => LN_salt_MAP.len(),
+            "treasure" => LN_salt_TREASURE.len(),
+            "rescue" => LN_salt_RESCUE.len(),
+            _ => 0,
+        },
+        "scholar" => match ev {
+            "move" => LN_scholar_MOVE.len(),
+            "attack" => LN_scholar_ATTACK.len(),
+            "hold" => LN_scholar_HOLD.len(),
+            "hit" => LN_scholar_HIT.len(),
+            "low" => LN_scholar_LOW.len(),
+            "upgrade" => LN_scholar_UPGRADE.len(),
+            "loot" => LN_scholar_LOOT.len(),
+            "discover" => LN_scholar_DISCOVER.len(),
+            "sink" => LN_scholar_SINK.len(),
+            "kill" => LN_scholar_KILL.len(),
+            "idle" => LN_scholar_IDLE.len(),
+            "capture" => LN_scholar_CAPTURE.len(),
+            "map" => LN_scholar_MAP.len(),
+            "treasure" => LN_scholar_TREASURE.len(),
+            "rescue" => LN_scholar_RESCUE.len(),
+            _ => 0,
+        },
+        "merchant" => match ev {
+            "move" => LN_merchant_MOVE.len(),
+            "attack" => LN_merchant_ATTACK.len(),
+            "hold" => LN_merchant_HOLD.len(),
+            "hit" => LN_merchant_HIT.len(),
+            "low" => LN_merchant_LOW.len(),
+            "upgrade" => LN_merchant_UPGRADE.len(),
+            "loot" => LN_merchant_LOOT.len(),
+            "discover" => LN_merchant_DISCOVER.len(),
+            "sink" => LN_merchant_SINK.len(),
+            "kill" => LN_merchant_KILL.len(),
+            "idle" => LN_merchant_IDLE.len(),
+            "capture" => LN_merchant_CAPTURE.len(),
+            "map" => LN_merchant_MAP.len(),
+            "treasure" => LN_merchant_TREASURE.len(),
+            "rescue" => LN_merchant_RESCUE.len(),
+            _ => 0,
+        },
+        "charmer" => match ev {
+            "move" => LN_charmer_MOVE.len(),
+            "attack" => LN_charmer_ATTACK.len(),
+            "hold" => LN_charmer_HOLD.len(),
+            "hit" => LN_charmer_HIT.len(),
+            "low" => LN_charmer_LOW.len(),
+            "upgrade" => LN_charmer_UPGRADE.len(),
+            "loot" => LN_charmer_LOOT.len(),
+            "discover" => LN_charmer_DISCOVER.len(),
+            "sink" => LN_charmer_SINK.len(),
+            "kill" => LN_charmer_KILL.len(),
+            "idle" => LN_charmer_IDLE.len(),
+            "capture" => LN_charmer_CAPTURE.len(),
+            "map" => LN_charmer_MAP.len(),
+            "treasure" => LN_charmer_TREASURE.len(),
+            "rescue" => LN_charmer_RESCUE.len(),
+            _ => 0,
+        },
+        "stoic" => match ev {
+            "move" => LN_stoic_MOVE.len(),
+            "attack" => LN_stoic_ATTACK.len(),
+            "hold" => LN_stoic_HOLD.len(),
+            "hit" => LN_stoic_HIT.len(),
+            "low" => LN_stoic_LOW.len(),
+            "upgrade" => LN_stoic_UPGRADE.len(),
+            "loot" => LN_stoic_LOOT.len(),
+            "discover" => LN_stoic_DISCOVER.len(),
+            "sink" => LN_stoic_SINK.len(),
+            "kill" => LN_stoic_KILL.len(),
+            "idle" => LN_stoic_IDLE.len(),
+            "capture" => LN_stoic_CAPTURE.len(),
+            "map" => LN_stoic_MAP.len(),
+            "treasure" => LN_stoic_TREASURE.len(),
+            "rescue" => LN_stoic_RESCUE.len(),
+            _ => 0,
+        },
+        _ => 0,
+    }
+}
+
+/// The i-th LINES[arch][ev] line ("" when unknown or out of range).
+pub fn arch_line_at(arch: str, ev: str, i: u64) -> str {
+    match arch {
+        "bold" => match ev {
+            "move" => line_at_arr(LN_bold_MOVE, i),
+            "attack" => line_at_arr(LN_bold_ATTACK, i),
+            "hold" => line_at_arr(LN_bold_HOLD, i),
+            "hit" => line_at_arr(LN_bold_HIT, i),
+            "low" => line_at_arr(LN_bold_LOW, i),
+            "upgrade" => line_at_arr(LN_bold_UPGRADE, i),
+            "loot" => line_at_arr(LN_bold_LOOT, i),
+            "discover" => line_at_arr(LN_bold_DISCOVER, i),
+            "sink" => line_at_arr(LN_bold_SINK, i),
+            "kill" => line_at_arr(LN_bold_KILL, i),
+            "idle" => line_at_arr(LN_bold_IDLE, i),
+            "capture" => line_at_arr(LN_bold_CAPTURE, i),
+            "map" => line_at_arr(LN_bold_MAP, i),
+            "treasure" => line_at_arr(LN_bold_TREASURE, i),
+            "rescue" => line_at_arr(LN_bold_RESCUE, i),
+            _ => "",
+        },
+        "salt" => match ev {
+            "move" => line_at_arr(LN_salt_MOVE, i),
+            "attack" => line_at_arr(LN_salt_ATTACK, i),
+            "hold" => line_at_arr(LN_salt_HOLD, i),
+            "hit" => line_at_arr(LN_salt_HIT, i),
+            "low" => line_at_arr(LN_salt_LOW, i),
+            "upgrade" => line_at_arr(LN_salt_UPGRADE, i),
+            "loot" => line_at_arr(LN_salt_LOOT, i),
+            "discover" => line_at_arr(LN_salt_DISCOVER, i),
+            "sink" => line_at_arr(LN_salt_SINK, i),
+            "kill" => line_at_arr(LN_salt_KILL, i),
+            "idle" => line_at_arr(LN_salt_IDLE, i),
+            "capture" => line_at_arr(LN_salt_CAPTURE, i),
+            "map" => line_at_arr(LN_salt_MAP, i),
+            "treasure" => line_at_arr(LN_salt_TREASURE, i),
+            "rescue" => line_at_arr(LN_salt_RESCUE, i),
+            _ => "",
+        },
+        "scholar" => match ev {
+            "move" => line_at_arr(LN_scholar_MOVE, i),
+            "attack" => line_at_arr(LN_scholar_ATTACK, i),
+            "hold" => line_at_arr(LN_scholar_HOLD, i),
+            "hit" => line_at_arr(LN_scholar_HIT, i),
+            "low" => line_at_arr(LN_scholar_LOW, i),
+            "upgrade" => line_at_arr(LN_scholar_UPGRADE, i),
+            "loot" => line_at_arr(LN_scholar_LOOT, i),
+            "discover" => line_at_arr(LN_scholar_DISCOVER, i),
+            "sink" => line_at_arr(LN_scholar_SINK, i),
+            "kill" => line_at_arr(LN_scholar_KILL, i),
+            "idle" => line_at_arr(LN_scholar_IDLE, i),
+            "capture" => line_at_arr(LN_scholar_CAPTURE, i),
+            "map" => line_at_arr(LN_scholar_MAP, i),
+            "treasure" => line_at_arr(LN_scholar_TREASURE, i),
+            "rescue" => line_at_arr(LN_scholar_RESCUE, i),
+            _ => "",
+        },
+        "merchant" => match ev {
+            "move" => line_at_arr(LN_merchant_MOVE, i),
+            "attack" => line_at_arr(LN_merchant_ATTACK, i),
+            "hold" => line_at_arr(LN_merchant_HOLD, i),
+            "hit" => line_at_arr(LN_merchant_HIT, i),
+            "low" => line_at_arr(LN_merchant_LOW, i),
+            "upgrade" => line_at_arr(LN_merchant_UPGRADE, i),
+            "loot" => line_at_arr(LN_merchant_LOOT, i),
+            "discover" => line_at_arr(LN_merchant_DISCOVER, i),
+            "sink" => line_at_arr(LN_merchant_SINK, i),
+            "kill" => line_at_arr(LN_merchant_KILL, i),
+            "idle" => line_at_arr(LN_merchant_IDLE, i),
+            "capture" => line_at_arr(LN_merchant_CAPTURE, i),
+            "map" => line_at_arr(LN_merchant_MAP, i),
+            "treasure" => line_at_arr(LN_merchant_TREASURE, i),
+            "rescue" => line_at_arr(LN_merchant_RESCUE, i),
+            _ => "",
+        },
+        "charmer" => match ev {
+            "move" => line_at_arr(LN_charmer_MOVE, i),
+            "attack" => line_at_arr(LN_charmer_ATTACK, i),
+            "hold" => line_at_arr(LN_charmer_HOLD, i),
+            "hit" => line_at_arr(LN_charmer_HIT, i),
+            "low" => line_at_arr(LN_charmer_LOW, i),
+            "upgrade" => line_at_arr(LN_charmer_UPGRADE, i),
+            "loot" => line_at_arr(LN_charmer_LOOT, i),
+            "discover" => line_at_arr(LN_charmer_DISCOVER, i),
+            "sink" => line_at_arr(LN_charmer_SINK, i),
+            "kill" => line_at_arr(LN_charmer_KILL, i),
+            "idle" => line_at_arr(LN_charmer_IDLE, i),
+            "capture" => line_at_arr(LN_charmer_CAPTURE, i),
+            "map" => line_at_arr(LN_charmer_MAP, i),
+            "treasure" => line_at_arr(LN_charmer_TREASURE, i),
+            "rescue" => line_at_arr(LN_charmer_RESCUE, i),
+            _ => "",
+        },
+        "stoic" => match ev {
+            "move" => line_at_arr(LN_stoic_MOVE, i),
+            "attack" => line_at_arr(LN_stoic_ATTACK, i),
+            "hold" => line_at_arr(LN_stoic_HOLD, i),
+            "hit" => line_at_arr(LN_stoic_HIT, i),
+            "low" => line_at_arr(LN_stoic_LOW, i),
+            "upgrade" => line_at_arr(LN_stoic_UPGRADE, i),
+            "loot" => line_at_arr(LN_stoic_LOOT, i),
+            "discover" => line_at_arr(LN_stoic_DISCOVER, i),
+            "sink" => line_at_arr(LN_stoic_SINK, i),
+            "kill" => line_at_arr(LN_stoic_KILL, i),
+            "idle" => line_at_arr(LN_stoic_IDLE, i),
+            "capture" => line_at_arr(LN_stoic_CAPTURE, i),
+            "map" => line_at_arr(LN_stoic_MAP, i),
+            "treasure" => line_at_arr(LN_stoic_TREASURE, i),
+            "rescue" => line_at_arr(LN_stoic_RESCUE, i),
+            _ => "",
+        },
+        _ => "",
+    }
+}
+
+/// LINES[arch][ev] as an owned list (empty when unknown).
+pub fn arch_lines(arch: str, ev: str) -> Vec<str> {
+    match arch {
+        "bold" => match ev {
+            "move" => copy_strs(LN_bold_MOVE),
+            "attack" => copy_strs(LN_bold_ATTACK),
+            "hold" => copy_strs(LN_bold_HOLD),
+            "hit" => copy_strs(LN_bold_HIT),
+            "low" => copy_strs(LN_bold_LOW),
+            "upgrade" => copy_strs(LN_bold_UPGRADE),
+            "loot" => copy_strs(LN_bold_LOOT),
+            "discover" => copy_strs(LN_bold_DISCOVER),
+            "sink" => copy_strs(LN_bold_SINK),
+            "kill" => copy_strs(LN_bold_KILL),
+            "idle" => copy_strs(LN_bold_IDLE),
+            "capture" => copy_strs(LN_bold_CAPTURE),
+            "map" => copy_strs(LN_bold_MAP),
+            "treasure" => copy_strs(LN_bold_TREASURE),
+            "rescue" => copy_strs(LN_bold_RESCUE),
+            _ => Vec.new(),
+        },
+        "salt" => match ev {
+            "move" => copy_strs(LN_salt_MOVE),
+            "attack" => copy_strs(LN_salt_ATTACK),
+            "hold" => copy_strs(LN_salt_HOLD),
+            "hit" => copy_strs(LN_salt_HIT),
+            "low" => copy_strs(LN_salt_LOW),
+            "upgrade" => copy_strs(LN_salt_UPGRADE),
+            "loot" => copy_strs(LN_salt_LOOT),
+            "discover" => copy_strs(LN_salt_DISCOVER),
+            "sink" => copy_strs(LN_salt_SINK),
+            "kill" => copy_strs(LN_salt_KILL),
+            "idle" => copy_strs(LN_salt_IDLE),
+            "capture" => copy_strs(LN_salt_CAPTURE),
+            "map" => copy_strs(LN_salt_MAP),
+            "treasure" => copy_strs(LN_salt_TREASURE),
+            "rescue" => copy_strs(LN_salt_RESCUE),
+            _ => Vec.new(),
+        },
+        "scholar" => match ev {
+            "move" => copy_strs(LN_scholar_MOVE),
+            "attack" => copy_strs(LN_scholar_ATTACK),
+            "hold" => copy_strs(LN_scholar_HOLD),
+            "hit" => copy_strs(LN_scholar_HIT),
+            "low" => copy_strs(LN_scholar_LOW),
+            "upgrade" => copy_strs(LN_scholar_UPGRADE),
+            "loot" => copy_strs(LN_scholar_LOOT),
+            "discover" => copy_strs(LN_scholar_DISCOVER),
+            "sink" => copy_strs(LN_scholar_SINK),
+            "kill" => copy_strs(LN_scholar_KILL),
+            "idle" => copy_strs(LN_scholar_IDLE),
+            "capture" => copy_strs(LN_scholar_CAPTURE),
+            "map" => copy_strs(LN_scholar_MAP),
+            "treasure" => copy_strs(LN_scholar_TREASURE),
+            "rescue" => copy_strs(LN_scholar_RESCUE),
+            _ => Vec.new(),
+        },
+        "merchant" => match ev {
+            "move" => copy_strs(LN_merchant_MOVE),
+            "attack" => copy_strs(LN_merchant_ATTACK),
+            "hold" => copy_strs(LN_merchant_HOLD),
+            "hit" => copy_strs(LN_merchant_HIT),
+            "low" => copy_strs(LN_merchant_LOW),
+            "upgrade" => copy_strs(LN_merchant_UPGRADE),
+            "loot" => copy_strs(LN_merchant_LOOT),
+            "discover" => copy_strs(LN_merchant_DISCOVER),
+            "sink" => copy_strs(LN_merchant_SINK),
+            "kill" => copy_strs(LN_merchant_KILL),
+            "idle" => copy_strs(LN_merchant_IDLE),
+            "capture" => copy_strs(LN_merchant_CAPTURE),
+            "map" => copy_strs(LN_merchant_MAP),
+            "treasure" => copy_strs(LN_merchant_TREASURE),
+            "rescue" => copy_strs(LN_merchant_RESCUE),
+            _ => Vec.new(),
+        },
+        "charmer" => match ev {
+            "move" => copy_strs(LN_charmer_MOVE),
+            "attack" => copy_strs(LN_charmer_ATTACK),
+            "hold" => copy_strs(LN_charmer_HOLD),
+            "hit" => copy_strs(LN_charmer_HIT),
+            "low" => copy_strs(LN_charmer_LOW),
+            "upgrade" => copy_strs(LN_charmer_UPGRADE),
+            "loot" => copy_strs(LN_charmer_LOOT),
+            "discover" => copy_strs(LN_charmer_DISCOVER),
+            "sink" => copy_strs(LN_charmer_SINK),
+            "kill" => copy_strs(LN_charmer_KILL),
+            "idle" => copy_strs(LN_charmer_IDLE),
+            "capture" => copy_strs(LN_charmer_CAPTURE),
+            "map" => copy_strs(LN_charmer_MAP),
+            "treasure" => copy_strs(LN_charmer_TREASURE),
+            "rescue" => copy_strs(LN_charmer_RESCUE),
+            _ => Vec.new(),
+        },
+        "stoic" => match ev {
+            "move" => copy_strs(LN_stoic_MOVE),
+            "attack" => copy_strs(LN_stoic_ATTACK),
+            "hold" => copy_strs(LN_stoic_HOLD),
+            "hit" => copy_strs(LN_stoic_HIT),
+            "low" => copy_strs(LN_stoic_LOW),
+            "upgrade" => copy_strs(LN_stoic_UPGRADE),
+            "loot" => copy_strs(LN_stoic_LOOT),
+            "discover" => copy_strs(LN_stoic_DISCOVER),
+            "sink" => copy_strs(LN_stoic_SINK),
+            "kill" => copy_strs(LN_stoic_KILL),
+            "idle" => copy_strs(LN_stoic_IDLE),
+            "capture" => copy_strs(LN_stoic_CAPTURE),
+            "map" => copy_strs(LN_stoic_MAP),
+            "treasure" => copy_strs(LN_stoic_TREASURE),
+            "rescue" => copy_strs(LN_stoic_RESCUE),
+            _ => Vec.new(),
+        },
+        _ => Vec.new(),
+    }
+}
+
+/// Number of HOLIDAY_LINES[name][ev] lines (0 when absent).
+pub fn holiday_line_count(name: str, ev: str) -> u64 {
+    match name {
+        "Father Time" => match ev {
+            "sink" => LN_HOL_FATHER_TIME_SINK.len(),
+            "kill" => LN_HOL_FATHER_TIME_KILL.len(),
+            "capture" => LN_HOL_FATHER_TIME_CAPTURE.len(),
+            "low" => LN_HOL_FATHER_TIME_LOW.len(),
+            "hit" => LN_HOL_FATHER_TIME_HIT.len(),
+            "attack" => LN_HOL_FATHER_TIME_ATTACK.len(),
+            "move" => LN_HOL_FATHER_TIME_MOVE.len(),
+            "hold" => LN_HOL_FATHER_TIME_HOLD.len(),
+            "idle" => LN_HOL_FATHER_TIME_IDLE.len(),
+            _ => 0,
+        },
+        "Baby New Year" => match ev {
+            "sink" => LN_HOL_BABY_NEW_YEAR_SINK.len(),
+            "kill" => LN_HOL_BABY_NEW_YEAR_KILL.len(),
+            "capture" => LN_HOL_BABY_NEW_YEAR_CAPTURE.len(),
+            "low" => LN_HOL_BABY_NEW_YEAR_LOW.len(),
+            "hit" => LN_HOL_BABY_NEW_YEAR_HIT.len(),
+            "attack" => LN_HOL_BABY_NEW_YEAR_ATTACK.len(),
+            "move" => LN_HOL_BABY_NEW_YEAR_MOVE.len(),
+            "hold" => LN_HOL_BABY_NEW_YEAR_HOLD.len(),
+            "idle" => LN_HOL_BABY_NEW_YEAR_IDLE.len(),
+            _ => 0,
+        },
+        _ => 0,
+    }
+}
+
+/// The i-th HOLIDAY_LINES[name][ev] line ("" when absent or out of range).
+pub fn holiday_line_at(name: str, ev: str, i: u64) -> str {
+    match name {
+        "Father Time" => match ev {
+            "sink" => line_at_arr(LN_HOL_FATHER_TIME_SINK, i),
+            "kill" => line_at_arr(LN_HOL_FATHER_TIME_KILL, i),
+            "capture" => line_at_arr(LN_HOL_FATHER_TIME_CAPTURE, i),
+            "low" => line_at_arr(LN_HOL_FATHER_TIME_LOW, i),
+            "hit" => line_at_arr(LN_HOL_FATHER_TIME_HIT, i),
+            "attack" => line_at_arr(LN_HOL_FATHER_TIME_ATTACK, i),
+            "move" => line_at_arr(LN_HOL_FATHER_TIME_MOVE, i),
+            "hold" => line_at_arr(LN_HOL_FATHER_TIME_HOLD, i),
+            "idle" => line_at_arr(LN_HOL_FATHER_TIME_IDLE, i),
+            _ => "",
+        },
+        "Baby New Year" => match ev {
+            "sink" => line_at_arr(LN_HOL_BABY_NEW_YEAR_SINK, i),
+            "kill" => line_at_arr(LN_HOL_BABY_NEW_YEAR_KILL, i),
+            "capture" => line_at_arr(LN_HOL_BABY_NEW_YEAR_CAPTURE, i),
+            "low" => line_at_arr(LN_HOL_BABY_NEW_YEAR_LOW, i),
+            "hit" => line_at_arr(LN_HOL_BABY_NEW_YEAR_HIT, i),
+            "attack" => line_at_arr(LN_HOL_BABY_NEW_YEAR_ATTACK, i),
+            "move" => line_at_arr(LN_HOL_BABY_NEW_YEAR_MOVE, i),
+            "hold" => line_at_arr(LN_HOL_BABY_NEW_YEAR_HOLD, i),
+            "idle" => line_at_arr(LN_HOL_BABY_NEW_YEAR_IDLE, i),
+            _ => "",
+        },
+        _ => "",
+    }
+}
+
+/// HOLIDAY_LINES[name][ev] as an owned list (empty when absent).
+pub fn holiday_lines(name: str, ev: str) -> Vec<str> {
+    match name {
+        "Father Time" => match ev {
+            "sink" => copy_strs(LN_HOL_FATHER_TIME_SINK),
+            "kill" => copy_strs(LN_HOL_FATHER_TIME_KILL),
+            "capture" => copy_strs(LN_HOL_FATHER_TIME_CAPTURE),
+            "low" => copy_strs(LN_HOL_FATHER_TIME_LOW),
+            "hit" => copy_strs(LN_HOL_FATHER_TIME_HIT),
+            "attack" => copy_strs(LN_HOL_FATHER_TIME_ATTACK),
+            "move" => copy_strs(LN_HOL_FATHER_TIME_MOVE),
+            "hold" => copy_strs(LN_HOL_FATHER_TIME_HOLD),
+            "idle" => copy_strs(LN_HOL_FATHER_TIME_IDLE),
+            _ => Vec.new(),
+        },
+        "Baby New Year" => match ev {
+            "sink" => copy_strs(LN_HOL_BABY_NEW_YEAR_SINK),
+            "kill" => copy_strs(LN_HOL_BABY_NEW_YEAR_KILL),
+            "capture" => copy_strs(LN_HOL_BABY_NEW_YEAR_CAPTURE),
+            "low" => copy_strs(LN_HOL_BABY_NEW_YEAR_LOW),
+            "hit" => copy_strs(LN_HOL_BABY_NEW_YEAR_HIT),
+            "attack" => copy_strs(LN_HOL_BABY_NEW_YEAR_ATTACK),
+            "move" => copy_strs(LN_HOL_BABY_NEW_YEAR_MOVE),
+            "hold" => copy_strs(LN_HOL_BABY_NEW_YEAR_HOLD),
+            "idle" => copy_strs(LN_HOL_BABY_NEW_YEAR_IDLE),
+            _ => Vec.new(),
+        },
+        _ => Vec.new(),
+    }
+}
+
+/// Lines a captain barks for an event: HOLIDAY_LINES[name][ev] when present, else LINES[arch][ev].
+/// Matches Python `HOLIDAY_LINES.get(name, {}).get(ev) or LINES[arch].get(ev)`.
+pub fn bark_line_count(name: str, arch: str, ev: str) -> u64 {
+    let h = holiday_line_count(name, ev)
+    if h > 0 { h } else { arch_line_count(arch, ev) }
+}
+
+/// The i-th bark line for (name, arch, ev); "" when there is none.
+pub fn bark_line_at(name: str, arch: str, ev: str, i: u64) -> str {
+    if holiday_line_count(name, ev) > 0 { holiday_line_at(name, ev, i) } else { arch_line_at(arch, ev, i) }
+}
+
+/// All bark lines for (name, arch, ev) as an owned list.
+pub fn bark_lines(name: str, arch: str, ev: str) -> Vec<str> {
+    let h = holiday_lines(name, ev)
+    if h.len() > 0 { h } else { arch_lines(arch, ev) }
+}

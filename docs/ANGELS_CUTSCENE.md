@@ -41,7 +41,7 @@ Music: `synthAngels()` is a 54 s arrangement of **“Hark! The Herald Angels Sin
 
 ```bash
 cd web/client && npm run build && cd ../..
-uv run server.py --web-dir web/dist
+./booty-server --web-dir web/dist   # or: uv run server.py --web-dir web/dist (Python reference)
 # open http://127.0.0.1:8770/
 #   ?cutscene=angels  (The Angels' Song, Play-with-Sound gate)
 #   ?cutscene=1       (Nicaea / true Gift, Play-with-Sound gate)

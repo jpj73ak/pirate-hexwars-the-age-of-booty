@@ -1,0 +1,145 @@
+namespace booty.sim
+
+// ------------------------------------------------------------------ ships
+pub struct Ship {
+    pub sid: u64
+    pub faction: u32
+    pub idx: u32
+    pub hex: booty.core.Hex
+    pub pos: (f64, f64)
+    pub heading: f64
+    pub hp: f64
+    pub max_hp: i64
+    pub speed: f64
+    pub ball_dmg: f64
+    pub armor: f64
+    pub vision: i32
+    pub ports: u32
+    pub salvo_dmg: f64
+    pub sails: u32
+    pub cannons: u32
+    pub hull: u32
+    pub kind: booty.core.ShipClass
+    pub ammo: booty.core.AmmoKind
+    pub name: str
+    pub captain: booty.core.Captain
+    pub holiday: bool
+    pub alive: bool
+    pub sink_t: f64
+    pub respawn_t: f64
+    pub flash: f64
+    pub chill_t: f64
+    pub cd: f64
+    pub moving: bool
+    pub path: Vec<booty.core.Hex>
+    pub mode: Option<OrderMode>
+    pub atk: Option<Target>
+    pub guard: Option<u32>
+    pub quest: Option<u32>
+    pub target_town: Option<u32>
+    pub state: AiState
+    pub think: f64
+    pub retarget: f64
+    pub pts: [booty.core.Hex; 2]
+    pub pt: u32
+    pub bark_t: f64
+    pub low_said: bool
+    pub fire_t: f64
+    pub desired: Option<f64>
+    pub say_text: Option<str>
+    pub say_t: f64
+    pub spawn_once: Option<u32>
+    pub start_hex: Option<booty.core.Hex>
+    pub seg_t: f64
+    pub seg_from: (f64, f64)
+    pub last_dmg_from: Option<u32>
+}
+
+pub fn Ship.mode_name(s: Ship) -> view str {
+    match s.mode {
+        .Some(m) => m.as_str(),
+        .None => ""
+    }
+}
+
+pub fn Ship.cl_name(s: Ship) -> view str {
+    cls_key(s.kind)
+}
+
+pub fn Ship.ammo_name(s: Ship) -> view str {
+    ammo_key(s.ammo)
+}
+
+pub fn Ship.tier_of(s: Ship, kind: booty.core.UpgradeKind) -> u32 {
+    match kind {
+        .Sails => s.sails,
+        .Cannons => s.cannons,
+        .Hull => s.hull
+    }
+}
+
+pub fn Ship.cost(s: Ship, kind: booty.core.UpgradeKind) -> Option<(i64, i64)> {
+    let tier = s.tier_of(kind)
+    if tier >= booty.core.MAX_TIER { return .None }
+    let k = (tier + 1).to_f64()
+    let m: f64 = if s.captain.arch == "merchant" { 0.9 } else { 1.0 }
+    let gold = (40.0 * k * m).to_i64()
+    let wood = (25.0 * k).to_i64()
+    .Some((gold, wood))
+}
+
+// ------------------------------------------------------------------ projectiles
+@derive(Copy, Eq, Show) pub struct ShotSpec {
+    pub delay: f64 = 0.0
+    pub miss: bool = false
+    pub firework: bool = false
+    pub ammo: booty.core.AmmoKind = booty.core.AmmoKind.Round
+}
+
+pub struct Projectile {
+    pub src: Src
+    pub target: Target
+    pub dmg: f64
+    pub faction: u32
+    pub ammo: booty.core.AmmoKind
+    pub delay: f64
+    pub t: f64
+    pub dur: f64
+    pub done: bool
+    pub p0: (f64, f64)
+    pub miss: bool
+    pub firework: bool
+    pub fired: bool
+    pub off: (f64, f64)
+    pub fixed: Option<(f64, f64)>
+}
+
+pub fn target_pos(w: World, t: Target) -> Option<(f64, f64)> {
+    match t {
+        .Ship(i) => match w.ships.get_view(i.to_u64()) { .Some(s) => .Some(s.pos), .None => .None },
+        .Town(i) => match w.towns.get_view(i.to_u64()) { .Some(tn) => .Some(tn.pos), .None => .None },
+        .Struct(i) => match w.structs.get_view(i.to_u64()) { .Some(st) => .Some(st.pos), .None => .None }
+    }
+}
+
+pub fn target_hex(w: World, t: Target) -> Option<booty.core.Hex> {
+    match t {
+        .Ship(i) => match w.ships.get_view(i.to_u64()) { .Some(s) => .Some(s.hex), .None => .None },
+        .Town(i) => match w.towns.get_view(i.to_u64()) { .Some(tn) => .Some(tn.hex), .None => .None },
+        .Struct(i) => match w.structs.get_view(i.to_u64()) { .Some(st) => .Some(st.hex), .None => .None }
+    }
+}
+
+pub fn Projectile.aim(p: Projectile, w: World) -> (f64, f64) {
+    if p.fixed is .Some(f) { return f }
+    let tp = target_pos(w, p.target) ?? p.p0
+    (tp.0 + p.off.0, tp.1 + p.off.1)
+}
+
+pub fn Projectile.arc_pos(p: Projectile, w: World) -> (f64, f64, f64) {
+    let a = p.aim(w)
+    let x = booty.core.lerp(p.p0.0, a.0, p.t)
+    let y = booty.core.lerp(p.p0.1, a.1, p.t)
+    let h = (if p.ammo is .Mortar { 64.0 } else { 26.0 }) * std.f64.sin(p.t * std.f64.PI)
+    (x, y, h)
+}

@@ -1,0 +1,1857 @@
+namespace booty.server
+
+// Authoritative game server state: HTTP routes, WebSocket connections, rooms/lobby and the
+// 30 Hz tick / 15 Hz state stream. All mutations happen inside one `std.sync.Mutex<ServerState>`
+// on the single reactor thread (nothing here blocks the tick).
+
+pub const ROOM_LOBBY: u8 = 0u8
+pub const ROOM_PLAY: u8 = 1u8
+pub const DT: f64 = 0.03333333333333333
+pub const TICK_MS: u64 = 33u64
+pub const LOOP_TICK_MS: u64 = 10u64
+
+pub struct ServerOpts {
+    pub host: str = "127.0.0.1",
+    pub port: u16 = 8770u16,
+    pub web_root: str = "",
+    pub origins: Vec<str> = [],
+    pub max_per_ip: u32 = 8u32,
+    pub trust_proxy: bool = false,
+    pub debug: bool = false,
+}
+
+pub struct Room {
+    pub code: str,
+    pub host: u64,
+    pub players: Vec<u64>,
+    pub cfg: booty.core.Cfg,
+    pub world: Option<booty.sim.World> = Option.None,
+    pub state: u8 = 0u8,
+    pub created_ms: u64 = 0u64,
+    pub empty_since: Option<u64> = Option.None,
+    pub tick_n: u64 = 0u64,
+    pub next_tick_ms: u64 = 0u64,
+    pub carry: Vec<booty.sim.Event> = [],
+    pub over_at: Option<u64> = Option.None,
+    pub ticks: u64 = 0u64,
+    pub slow: u64 = 0u64,
+    pub max_ms: f64 = 0.0,
+}
+
+pub struct Conn {
+    pub id: u64,
+    pub fd: i32,
+    pub ip: str,
+    pub name: str = "Captain",
+    pub token: str = "",
+    pub room_code: str = "",
+    pub slot: Option<u32> = Option.None,
+    pub faction: Option<u32> = Option.None,
+    pub cs: Option<booty.net.ConnState> = Option.None,
+    pub rate_tokens: f64 = 120.0,
+    pub rate_t: u64 = 0u64,
+    pub dropped_at: Option<u64> = Option.None,
+    pub last_recv_ms: u64 = 0u64,
+    pub last_ping_ms: u64 = 0u64,
+    pub rx: std.bytes.Bytes,
+    pub tx: std.bytes.Bytes = std.bytes.Bytes.new(),
+    pub out: Vec<str> = [],
+    pub out_bytes: u64 = 0u64,
+    pub frag_active: bool = false,
+    pub frag: std.bytes.Bytes = std.bytes.Bytes.new(),
+    pub closing: bool = false,
+    pub close_started_ms: u64 = 0u64,
+    pub dead: bool = false,
+    pub counted_active: bool = false,
+    pub counted_ip: bool = false,
+}
+
+pub struct ServerState {
+    pub opts: ServerOpts,
+    pub rooms: Vec<Room>,
+    pub conns: std.OrderedMap<u64, Conn>,
+    pub ip_counts: Vec<(str, u32)>,
+    pub active_conns: u64 = 0u64,
+    pub t0_ms: u64 = 0u64,
+    pub games_started: u64 = 0u64,
+    pub file_cache: FileCache,
+    pub pending_xff: Vec<(u64, str)> = [],
+    pub last_janitor_ms: u64 = 0u64,
+}
+
+pub fn ServerState.new(opts: ServerOpts, now_ms: u64) -> ServerState {
+    ServerState {
+        opts: opts.clone(),
+        rooms: Vec.new(),
+        conns: std.OrderedMap.new(),
+        ip_counts: Vec.new(),
+        active_conns: 0u64,
+        t0_ms: now_ms,
+        games_started: 0u64,
+        file_cache: FileCache.new(),
+        pending_xff: Vec.new(),
+        last_janitor_ms: now_ms,
+    }
+}
+
+pub fn log_info(msg: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("server: $msg")
+}
+
+pub fn log_warn(msg: str) needs { std.sys.Stdio } {
+    std.sys.Stdio.eprintln("server: WARN $msg")
+}
+
+/// RFC 6455 §4.1 client key: exactly 24 standard-base64 characters decoding to 16 bytes
+/// (e.g. `dGhlIHNhbXBsZSBub25jZQ==`). Rejects empty, short, non-base64 and bad padding.
+pub fn valid_ws_key(key: str) -> bool {
+    if key.len() != 24u64 { return false }
+    let out: [u8; 16] = [0u8; 16]
+    let size: u64 = try { std.enc.base64_decode_into(key, std.enc.Base64.Standard, mut out)? } catch { std.Malformed { .. } => 0u64 }
+    size == 16u64
+}
+
+// ------------------------------------------------------------------ small lookups
+
+pub fn ServerState.room_index(s: ServerState, code: str) -> Option<u64> {
+    if code.len() != 4u64 { return Option.None }
+    let i: u64 = 0u64
+    while i < s.rooms.len() {
+        if s.rooms.get_view(i) is Option.Some(r) {
+            if r.code == code { return Option.Some(i) }
+        }
+        i += 1u64
+    }
+    Option.None
+}
+
+pub fn players_index(r: Room, cid: u64) -> Option<u64> {
+    let i: u64 = 0u64
+    while i < r.players.len() {
+        if r.players.get_view(i) is Option.Some(x) {
+            if x == cid { return Option.Some(i) }
+        }
+        i += 1u64
+    }
+    Option.None
+}
+
+pub fn conn_name(s: ServerState, cid: u64) -> str {
+    match s.conns.get_view(cid) {
+        Option.Some(c) => c.name.clone(),
+        Option.None => "Captain",
+    }
+}
+
+pub fn ip_get(s: ServerState, ip: str) -> u32 {
+    let i: u64 = 0u64
+    while i < s.ip_counts.len() {
+        if s.ip_counts.get_view(i) is Option.Some(e) {
+            if e.0 == ip { return e.1 }
+        }
+        i += 1u64
+    }
+    0u32
+}
+
+/// Adds `delta` to the connection count of `ip`. Entries that drop to zero are removed, so
+/// rotating client addresses can never grow the table without bound (it never holds more
+/// entries than live counted connections).
+pub fn ip_add(mut s: ServerState, ip: str, delta: i32) {
+    let i: u64 = 0u64
+    while i < s.ip_counts.len() {
+        if s.ip_counts.get_view(i) is Option.Some(e) {
+            if e.0 == ip {
+                let cur: u32 = e.1
+                if delta >= 0i32 {
+                    s.ip_counts[i].1 = cur + delta.to_u32()
+                } else {
+                    let d: u32 = (-delta).to_u32()
+                    let left: u32 = if cur > d { cur - d } else { 0u32 }
+                    if left == 0u32 {
+                        match s.ip_counts.try_remove(i) {
+                            Option.Some(old) => { let _ = old },
+                            Option.None => (),
+                        }
+                    } else {
+                        s.ip_counts[i].1 = left
+                    }
+                }
+                return
+            }
+        }
+        i += 1u64
+    }
+    if delta > 0i32 {
+        if s.ip_counts.len() >= IP_TABLE_MAX {
+            prune_zero_ips(mut s)
+        }
+        s.ip_counts.push((ip.clone(), delta.to_u32()))
+    }
+}
+
+priv fn prune_zero_ips(mut s: ServerState) {
+    let i: u64 = 0u64
+    while i < s.ip_counts.len() {
+        let is_zero: bool = match s.ip_counts.get_view(i) {
+            Option.Some(e) => e.1 == 0u32,
+            Option.None => false,
+        };
+        if is_zero {
+            match s.ip_counts.try_remove(i) {
+                Option.Some(old) => { let _ = old },
+                Option.None => (),
+            }
+            continue
+        }
+        i += 1u64
+    }
+}
+
+// ------------------------------------------------------------------ outbound queue (bounded)
+
+pub fn conn_queue(mut c: Conn, move msg: str) {
+    if c.dead || c.fd < 0 { return }
+    let n: u64 = msg.len()
+    while c.out.len() >= OUT_QUEUE_MAX || (c.out_bytes + n > OUT_QUEUE_MAX_BYTES && c.out.len() > 0u64) {
+        let drop_i: u64 = find_oldest_state(c) ?? 0u64
+        match c.out.try_remove(drop_i) {
+            Option.Some(old) => {
+                if c.out_bytes >= old.len() { c.out_bytes -= old.len() } else { c.out_bytes = 0u64 }
+            },
+            Option.None => break,
+        }
+    }
+    c.out.push(move msg)
+    c.out_bytes += n
+}
+
+priv fn find_oldest_state(c: Conn) -> Option<u64> {
+    let i: u64 = 0u64
+    while i < c.out.len() {
+        if c.out.get_view(i) is Option.Some(m) {
+            if m.starts_with("{\"t\":\"s\"") { return Option.Some(i) }
+        }
+        i += 1u64
+    }
+    Option.None
+}
+
+pub fn conn_send(mut s: ServerState, cid: u64, move msg: str) {
+    match s.conns.remove(cid) {
+        Option.Some(c0) => {
+            let c = c0
+            conn_queue(mut c, move msg)
+            s.conns.insert(cid, c)
+        },
+        Option.None => (),
+    }
+}
+
+// ------------------------------------------------------------------ header helpers
+
+pub fn origin_ok(origins: Vec<str>, origin: Option<str>) -> bool {
+    if origins.len() == 0u64 { return true }
+    let o: str = match origin {
+        Option.Some(x) => x,
+        Option.None => return true,
+    }
+    let norm: str = ascii_lower(o)
+    let hi: u64 = norm.len()
+    let h2: u64 = strip_trailing_slash(norm, 0u64, hi)
+    let t: str = norm[0u64..h2]
+    let i: u64 = 0u64
+    while i < origins.len() {
+        if origins.get_view(i) is Option.Some(x0) {
+            if x0 == t { return true }
+        }
+        i += 1u64
+    }
+    false
+}
+
+priv fn strip_trailing_slash(s: str, lo: u64, hi: u64) -> u64 {
+    let h: u64 = hi
+    while h > lo && s.byte(h - 1u64) == 0x2fu8 { h -= 1u64 }
+    h
+}
+
+pub fn header_has_token(value: str, token: str) -> bool {
+    let tok_l: str = ascii_lower(token)
+    let i: u64 = 0u64
+    let start: u64 = 0u64
+    while i <= value.len() {
+        if i == value.len() || value.byte(i) == 0x2cu8 {
+            let seg: str = value[start..i]
+            let lo: u64 = 0u64
+            let lo2: u64 = skip_ows(seg, 0u64)
+            let hi2: u64 = trim_ows_end(seg, lo2)
+            let _ = lo
+            if hi2 > lo2 {
+                let t: str = ascii_lower(seg[lo2..hi2])
+                if t == tok_l { return true }
+            }
+            start = i + 1u64
+        }
+        i += 1u64
+    }
+    false
+}
+
+priv fn skip_ows(s: str, from: u64) -> u64 {
+    let i: u64 = from
+    while i < s.len() && (s.byte(i) == 0x20u8 || s.byte(i) == 0x09u8) { i += 1u64 }
+    i
+}
+
+priv fn trim_ows_end(s: str, lo: u64) -> u64 {
+    let h: u64 = s.len()
+    while h > lo && (s.byte(h - 1u64) == 0x20u8 || s.byte(h - 1u64) == 0x09u8) { h -= 1u64 }
+    h
+}
+
+// ------------------------------------------------------------------ HTTP dispatch
+
+pub fn game_check_head(req: http.Request) -> http.HeadVerdict {
+    let m: http.Method = req.head.method
+    let has_body: bool = req.head.chunked || req.head.content_length > 0u64
+    let is_get_head: bool = (m is http.Method.Get) || (m is http.Method.Head)
+    if !is_get_head {
+        return http.HeadVerdict.Reply(method_not_allowed())
+    }
+    if has_body {
+        return http.HeadVerdict.Reply(text_response(413u16, "Payload too large\n", ""))
+    }
+    http.HeadVerdict.Proceed
+}
+
+pub fn game_http(
+    mut s: ServerState,
+    id_raw: u64,
+    req: http.Request,
+    date: [u8],
+    close: bool,
+    mut tx: std.bytes.Bytes,
+) -> http.StreamAction needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock } {
+    let path_r: std.Result<str, std.Malformed> = try std.text.from_utf8_slice(req.path())
+    let path: str = match path_r {
+        std.Result.Ok(p) => p,
+        std.Result.Err(_) => "",
+    }
+    let method: http.Method = req.head.method
+    let is_head: bool = method is http.Method.Head
+    let upg: str = req.header("Upgrade") ?? ""
+    if upg.eq_ignore_ascii_case("websocket") {
+        return ws_upgrade(mut s, id_raw, req, date, close, mut tx)
+    }
+    if !(method is http.Method.Get) && !is_head {
+        let res: http.Response = method_not_allowed()
+        http.write_response(mut tx, move res, date, close, http.BodyMode.Full)
+        return http.StreamAction.Respond
+    }
+    let mode: http.BodyMode = if is_head { http.BodyMode.HeadOnly } else { http.BodyMode.Full }
+    if path == "/health" {
+        let now_ms: u64 = std.sys.Clock.now() / 1_000_000u64
+        let body: str = health_json(s, now_ms)
+        let res: http.Response = json_response(200u16, move body, "Cache-Control: no-store\r\n")
+        http.write_response(mut tx, move res, date, close, mode)
+        return http.StreamAction.Respond
+    }
+    if path == "/campaign" {
+        let body: str = campaign_json()
+        let res: http.Response = json_response(200u16, move body, "Cache-Control: no-store\r\n")
+        http.write_response(mut tx, move res, date, close, mode)
+        return http.StreamAction.Respond
+    }
+    if path == "/status" {
+        let now_s_ms: u64 = std.sys.Clock.now() / 1_000_000u64
+        let (rss_kb, peak_kb) = read_mem_kb()
+        let body: str = status_html(s, now_s_ms, rss_kb, peak_kb)
+        let res: http.Response = make_response(200u16, "text/html; charset=utf-8", http.Body.Text(move body), "Cache-Control: no-store\r\n")
+        http.write_response(mut tx, move res, date, close, mode)
+        return http.StreamAction.Respond
+    }
+    if path == "/games" {
+        let body: str = games_json(s)
+        let res: http.Response = json_response(200u16, move body, "Cache-Control: no-store\r\n")
+        http.write_response(mut tx, move res, date, close, mode)
+        return http.StreamAction.Respond
+    }
+    if s.opts.web_root.len() > 0u64 {
+        let root: str = s.opts.web_root.clone()
+        let hit: Option<StaticHit> = serve_static(mut s.file_cache, root, path)
+        match hit {
+            Option.Some(h0) => {
+                let cc_line: str = "Cache-Control: ${h0.cache_control}\r\n"
+                let res: http.Response = make_response(200u16, h0.ctype.clone(), http.Body.Bytes(h0.data.clone()), cc_line)
+                http.write_response(mut tx, move res, date, close, mode)
+                http.StreamAction.Respond
+            },
+            Option.None => {
+                let res: http.Response = not_found()
+                http.write_response(mut tx, move res, date, close, mode)
+                http.StreamAction.Respond
+            },
+        }
+    } else {
+        let res: http.Response = text_response(200u16, "Pirate Hexwars: The Age of Booty game server is running. Use the game client to connect.\n", "")
+        http.write_response(mut tx, move res, date, close, mode)
+        http.StreamAction.Respond
+    }
+}
+
+pub fn health_json(s: ServerState, now_ms: u64) -> str {
+    let b: booty.net.JBuf = booty.net.JBuf.new()
+    let players: u64 = 0u64
+    let playing: u64 = 0u64
+    let i: u64 = 0u64
+    while i < s.rooms.len() {
+        if s.rooms.get_view(i) is Option.Some(r) {
+            players += r.players.len()
+            if r.state == ROOM_PLAY { playing += 1u64 }
+        }
+        i += 1u64
+    }
+    let uptime: u64 = if now_ms >= s.t0_ms { (now_ms - s.t0_ms) / 1000u64 } else { 0u64 }
+    b.push_raw("{\"ok\":true,\"version\":")
+    b.push_str(VERSION)
+    b.push_raw(",\"rooms\":")
+    b.push_u64(s.rooms.len())
+    b.push_raw(",\"players\":")
+    b.push_u64(players)
+    b.push_raw(",\"playing\":")
+    b.push_u64(playing)
+    b.push_raw(",\"uptime_s\":")
+    b.push_u64(uptime)
+    b.push_raw(",\"games_started\":")
+    b.push_u64(s.games_started)
+    b.push_byte(0x7du8)
+    b.into_str()
+}
+
+
+// ------------------------------------------------------------------ /status (human-readable health page)
+
+priv fn scan_status_kb(b: [u8], key: str) -> u64 {
+    let kb: [u8] = key
+    let i: u64 = 0u64
+    let n: u64 = b.len
+    while i < n {
+        let start: u64 = i
+        while i < n && b[i] != 0x0au8 { i += 1u64 }
+        let line_end: u64 = i
+        if i < n { i += 1u64 }
+        if line_end >= start + kb.len {
+            let good: bool = true
+            let j: u64 = 0u64
+            while j < kb.len {
+                if b[start + j] != kb[j] { good = false }
+                j += 1u64
+            }
+            if good {
+                let p: u64 = start + kb.len
+                while p < line_end && (b[p] == 0x20u8 || b[p] == 0x09u8) { p += 1u64 }
+                let q: u64 = p
+                let val: u64 = 0u64
+                let any: bool = false
+                while q < line_end && b[q] >= 0x30u8 && b[q] <= 0x39u8 {
+                    val = val * 10u64 + (b[q] - 0x30u8).to_u64()
+                    any = true
+                    q += 1u64
+                }
+                if any { return val }
+            }
+        }
+    }
+    0u64
+}
+
+/// Reads VmRSS and VmHWM (KiB) from /proc/self/status; (0, 0) if unavailable.
+priv fn read_mem_kb() -> (u64, u64) needs { std.sys.Fs } {
+    let rr: std.Result<Vec<u8>, std.sys.IoError> = try std.sys.Fs.read("/proc/self/status")
+    match rr {
+        std.Result.Ok(v) => {
+            let b: [u8] = v.view_of()
+            (scan_status_kb(b, "VmRSS:"), scan_status_kb(b, "VmHWM:"))
+        },
+        std.Result.Err(_) => (0u64, 0u64),
+    }
+}
+
+priv fn fmt_duration(secs: u64) -> str {
+    let d: u64 = secs / 86400u64
+    let h: u64 = (secs % 86400u64) / 3600u64
+    let m: u64 = (secs % 3600u64) / 60u64
+    let s: u64 = secs % 60u64
+    if d > 0u64 { return "${d}d ${h}h ${m}m ${s}s" }
+    if h > 0u64 { return "${h}h ${m}m ${s}s" }
+    if m > 0u64 { return "${m}m ${s}s" }
+    return "${s}s"
+}
+
+priv fn fmt_mib(bytes: u64) -> str {
+    let tenths: u64 = (bytes * 10u64) / 1048576u64
+    return "${tenths / 10u64}.${tenths % 10u64} MiB"
+}
+
+/// Human-readable auto-refreshing status page (GET /status).
+/// Deliberately exposes no room codes, player names, tokens or IP addresses.
+pub fn status_html(s: ServerState, now_ms: u64, rss_kb: u64, peak_kb: u64) -> str {
+    let players: u64 = 0u64
+    let playing: u64 = 0u64
+    let slow_total: u64 = 0u64
+    let i: u64 = 0u64
+    while i < s.rooms.len() {
+        if s.rooms.get_view(i) is Option.Some(r) {
+            players += r.players.len()
+            if r.state == ROOM_PLAY { playing += 1u64 }
+            slow_total += r.slow
+        }
+        i += 1u64
+    }
+    let uptime: u64 = if now_ms >= s.t0_ms { (now_ms - s.t0_ms) / 1000u64 } else { 0u64 }
+    let rss: u64 = rss_kb * 1024u64
+    let peak: u64 = peak_kb * 1024u64
+    let out: str = ""
+    out.push("<!doctype html>\n<html lang='en'><head><meta charset='utf-8'>")
+    out.push("<meta name='viewport' content='width=device-width, initial-scale=1'>")
+    out.push("<meta http-equiv='refresh' content='5'>")
+    out.push("<title>Pirate Hexwars server status</title>")
+    out.push("<style>")
+    out.push("*{box-sizing:border-box}body{margin:0;background:#0b1d2a;color:#e8f1f8;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}")
+    out.push("main{max-width:860px;margin:0 auto;padding:24px 16px}h1{margin:0 0 4px;font-size:24px;letter-spacing:.02em}")
+    out.push(".ok{display:inline-block;margin:6px 0 18px;padding:2px 10px;border-radius:999px;background:#154c33;color:#9df3c4;font-weight:600}")
+    out.push(".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:22px}")
+    out.push(".card{background:#122b3d;border:1px solid #1e4560;border-radius:10px;padding:10px 12px}")
+    out.push(".card span{display:block;color:#8fb3c9;font-size:12px;text-transform:uppercase;letter-spacing:.06em}")
+    out.push(".card b{font-size:20px;font-weight:650}h2{font-size:17px;margin:22px 0 8px}")
+    out.push("table{width:100%;border-collapse:collapse;background:#122b3d;border-radius:10px;overflow:hidden}")
+    out.push("th,td{padding:8px 10px;text-align:right;border-bottom:1px solid #1e4560;white-space:nowrap}")
+    out.push("th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}")
+    out.push("th{color:#8fb3c9;font-size:12px;text-transform:uppercase;letter-spacing:.05em;font-weight:600}")
+    out.push("tr:last-child td{border-bottom:0}.empty{color:#8fb3c9;padding:14px;background:#122b3d;border-radius:10px}")
+    out.push(".note{margin-top:18px;color:#8fb3c9;font-size:13px}a{color:#7cc7ff}")
+    out.push("</style></head><body><main>")
+    out.push("<h1>Pirate Hexwars server</h1>")
+    out.push("<div class='ok'>Healthy &middot; version ${VERSION}</div>")
+    out.push("<div class='grid'>")
+    out.push("<div class='card'><span>Uptime</span><b>${fmt_duration(uptime)}</b></div>")
+    out.push("<div class='card'><span>Rooms</span><b>${s.rooms.len()}</b></div>")
+    out.push("<div class='card'><span>Playing</span><b>${playing}</b></div>")
+    out.push("<div class='card'><span>Players</span><b>${players}</b></div>")
+    out.push("<div class='card'><span>Games started</span><b>${s.games_started}</b></div>")
+    out.push("<div class='card'><span>Connections</span><b>${s.active_conns}</b></div>")
+    out.push("<div class='card'><span>Memory (RSS)</span><b>${fmt_mib(rss)}</b></div>")
+    out.push("<div class='card'><span>Peak RSS</span><b>${fmt_mib(peak)}</b></div>")
+    out.push("<div class='card'><span>Slow ticks total</span><b>${slow_total}</b></div>")
+    out.push("</div>")
+    out.push("<h2>Rooms</h2>")
+    if s.rooms.len() == 0u64 {
+        out.push("<div class='empty'>No rooms right now. Open the game page and create one.</div>")
+    } else {
+        out.push("<table><thead><tr><th>Room</th><th>State</th><th>Players</th><th>Game time</th><th>Ticks</th><th>Slow ticks</th><th>Max tick</th></tr></thead><tbody>")
+        let ri: u64 = 0u64
+        while ri < s.rooms.len() {
+            if s.rooms.get_view(ri) is Option.Some(r) {
+                let is_play: bool = r.state == ROOM_PLAY
+                let st_label: str = if is_play { "playing" } else { "lobby" }
+                let gt: str = "-"
+                let ticks_s: str = "-"
+                let slow_s: str = "-"
+                let mx_s: str = "-"
+                if is_play {
+                    ticks_s = "${r.ticks}"
+                    slow_s = "${r.slow}"
+                    mx_s = "${std.text.fmt_f64_fixed(r.max_ms, 2u64)} ms"
+                    if r.world is Option.Some(w) {
+                        gt = "${std.text.fmt_f64_fixed(w.time, 1u64)} s"
+                    }
+                }
+                out.push("<tr><td>#${ri + 1u64}</td><td>${st_label}</td><td>${r.players.len()}</td><td>${gt}</td><td>${ticks_s}</td><td>${slow_s}</td><td>${mx_s}</td></tr>")
+            }
+            ri += 1u64
+        }
+        out.push("</tbody></table>")
+    }
+    out.push("<p class='note'>Auto-refreshes every 5 seconds. A slow tick is one over 33.3 ms (30 Hz budget). ")
+    out.push("Machine-readable: <a href='/health'>/health</a> &middot; <a href='/games'>/games</a> &middot; <a href='/campaign'>/campaign</a></p>")
+    out.push("</main></body></html>\n")
+    out
+}
+
+pub fn games_json(s: ServerState) -> str {
+    let b: booty.net.JBuf = booty.net.JBuf.new()
+    let playing: u64 = 0u64
+    let i: u64 = 0u64
+    while i < s.rooms.len() {
+        if s.rooms.get_view(i) is Option.Some(r) {
+            if r.state == ROOM_PLAY { playing += 1u64 }
+        }
+        i += 1u64
+    }
+    b.push_raw("{\"games\":[")
+    let shown: u64 = 0u64
+    let j: u64 = 0u64
+    while j < s.rooms.len() && shown < 12u64 {
+        if s.rooms.get_view(j) is Option.Some(r) {
+            if r.state == ROOM_LOBBY && r.players.len() > 0u64 && r.cfg.listed != 0u32 && r.players.len() < r.cfg.humans.to_u64() {
+                let host_name: str = conn_name(s, r.host)
+                if shown > 0u64 { b.push_byte(0x2cu8) }
+                b.push_raw("{\"room\":")
+                b.push_str(r.code)
+                b.push_raw(",\"host\":")
+                b.push_str(host_name)
+                b.push_raw(",\"players\":")
+                b.push_u64(r.players.len())
+                b.push_raw(",\"max\":")
+                b.push_u64(r.cfg.humans.to_u64())
+                b.push_raw(",\"ai\":")
+                b.push_u64(r.cfg.ai.to_u64())
+                b.push_raw(",\"diff\":")
+                b.push_u64(r.cfg.diff.to_u64())
+                b.push_raw(",\"allies\":")
+                b.push_u64(r.cfg.allies.to_u64())
+                b.push_byte(0x7du8)
+                shown += 1u64
+            }
+        }
+        j += 1u64
+    }
+    b.push_raw("],\"playing\":")
+    b.push_u64(playing)
+    b.push_byte(0x7du8)
+    b.into_str()
+}
+
+// ------------------------------------------------------------------ WebSocket handshake
+
+priv fn ws_refuse(mut tx: std.bytes.Bytes, move res: http.Response, date: [u8]) -> http.StreamAction {
+    http.write_response(mut tx, move res, date, true, http.BodyMode.Full)
+    http.StreamAction.Respond
+}
+
+priv fn ws_upgrade(
+    mut s: ServerState,
+    id_raw: u64,
+    req: http.Request,
+    date: [u8],
+    close: bool,
+    mut tx: std.bytes.Bytes,
+) -> http.StreamAction needs { std.sys.Stdio } {
+    let _ = close
+    // Origin allow-list first: browser pages on other sites are refused before 101.
+    let origin: Option<str> = req.header("Origin")
+    if !origin_ok(s.opts.origins, origin) {
+        log_warn("refused websocket handshake: origin not allowed")
+        return ws_refuse(mut tx, text_response(403u16, "Origin not allowed\n", ""), date)
+    }
+    if !(req.head.method is http.Method.Get) {
+        return ws_refuse(mut tx, text_response(400u16, "Bad handshake\n", ""), date)
+    }
+    let conn_h: str = req.header("Connection") ?? ""
+    if !header_has_token(conn_h, "upgrade") || header_has_token(conn_h, "close") {
+        return ws_refuse(mut tx, text_response(400u16, "Bad handshake\n", ""), date)
+    }
+    let ver: str = req.header("Sec-WebSocket-Version") ?? ""
+    if ver != "13" {
+        return ws_refuse(mut tx, text_response(426u16, "Upgrade Required\n", "Sec-WebSocket-Version: 13\r\n"), date)
+    }
+    let key: str = req.header("Sec-WebSocket-Key") ?? ""
+    // RFC 6455 §4.1: exactly a 24-char standard base64 encoding of 16 bytes, then derived accept key.
+    if !valid_ws_key(key) {
+        return ws_refuse(mut tx, text_response(400u16, "Bad handshake\n", ""), date)
+    }
+    let accept: str = http.websocket_accept_key(key)
+    if accept.len() != 28u64 {
+        return ws_refuse(mut tx, text_response(400u16, "Bad handshake\n", ""), date)
+    }
+    if s.opts.trust_proxy {
+        if clean_xff(req.header("X-Forwarded-For")) is Option.Some(xff) {
+            set_pending_xff(mut s, id_raw, xff)
+        }
+    }
+    // Reject handshakes that ask for extensions? We simply never negotiate any (no response header).
+    if http.write_websocket_upgrade(mut tx, key, SEC_HEADERS, date) {
+        return http.StreamAction.UpgradeDetach
+    }
+    ws_refuse(mut tx, text_response(400u16, "Bad handshake\n", ""), date)
+}
+
+priv fn set_pending_xff(mut s: ServerState, id_raw: u64, move xff: str) {
+    let i: u64 = 0u64
+    while i < s.pending_xff.len() {
+        if s.pending_xff.get_view(i) is Option.Some(e) {
+            if e.0 == id_raw {
+                s.pending_xff[i].1 = xff
+                return
+            }
+        }
+        i += 1u64
+    }
+    if s.pending_xff.len() >= 512u64 {
+        s.pending_xff.clear()
+    }
+    s.pending_xff.push((id_raw, xff))
+}
+
+priv fn take_pending_xff(mut s: ServerState, id_raw: u64) -> str {
+    let i: u64 = 0u64
+    while i < s.pending_xff.len() {
+        if s.pending_xff.get_view(i) is Option.Some(e) {
+            if e.0 == id_raw {
+                let v: str = e.1.clone()
+                match s.pending_xff.try_remove(i) {
+                    Option.Some(old) => { let _ = old },
+                    Option.None => (),
+                }
+                return v
+            }
+        }
+        i += 1u64
+    }
+    ""
+}
+
+// ------------------------------------------------------------------ connection lifecycle
+
+pub fn game_on_detach(
+    mut s: ServerState,
+    id_raw: u64,
+    fd_raw: i32,
+    move buffered: std.bytes.Bytes,
+    peer: u32,
+    now_ms: u64,
+) needs { std.sys.Net, std.sys.Random, std.sys.Stdio } {
+    let xff: str = take_pending_xff(mut s, id_raw)
+    let ip: str = if s.opts.trust_proxy && xff.len() > 0u64 { xff.clone() }
+        else if peer != 0u32 { std.sys.Ipv4Addr.from_bits(peer).text() }
+        else if xff.len() > 0u64 { xff.clone() }
+        else { "unknown" }
+    if s.active_conns >= MAX_CONNS_GLOBAL {
+        std.sys.Net.close_quiet(std.os.from_raw(fd_raw))
+        log_warn("connection refused: global connection cap reached")
+        return
+    }
+    let token: str = new_token() ?? ""
+    let cur_ip: u32 = ip_get(s, ip)
+    let over_ip: bool = cur_ip >= s.opts.max_per_ip
+    let c: Conn = Conn {
+        id: id_raw,
+        fd: fd_raw,
+        ip: ip.clone(),
+        name: "Captain",
+        token: token,
+        rx: buffered,
+        rate_tokens: CMD_BURST,
+        rate_t: now_ms,
+        last_recv_ms: now_ms,
+        last_ping_ms: now_ms,
+        counted_active: true,
+        counted_ip: false,
+    }
+    s.active_conns += 1u64
+    if over_ip {
+        // refuse politely: close frame 1013 then close socket
+        let c2 = c
+        close_with(mut c2, 1013u16, "too many connections", now_ms)
+        s.conns.insert(id_raw, c2)
+    } else {
+        let c2 = c
+        c2.counted_ip = true
+        ip_add(mut s, ip, 1i32)
+        conn_queue(mut c2, hi_msg())
+        s.conns.insert(id_raw, c2)
+    }
+    if s.opts.debug {
+        log_info("connection from ${ip} (id=${id_raw})")
+    }
+}
+
+priv fn close_payload(code: u16, reason: str) -> std.bytes.Bytes {
+    let p: std.bytes.Bytes = std.bytes.Bytes.with_capacity(2u64 + reason.len())
+    p.push_u16_be(code)
+    if reason.len() <= 123u64 { p.push_str(reason) }
+    p
+}
+
+pub fn close_with(mut c: Conn, code: u16, reason: str, now_ms: u64) {
+    if c.closing || c.fd < 0 { return }
+    let p: std.bytes.Bytes = close_payload(code, reason)
+    http.ws_encode_frame_into(mut c.tx, true, 0x8u8, p.view_of(), Option.None)
+    c.closing = true
+    c.close_started_ms = now_ms
+}
+
+pub fn close_echo(mut c: Conn, payload: [u8], now_ms: u64) {
+    if c.closing || c.fd < 0 { return }
+    if payload.len >= 2u64 {
+        let code: u16 = (payload[0].to_u16() << 8u16) | payload[1].to_u16()
+        let p: std.bytes.Bytes = close_payload(code, "")
+        http.ws_encode_frame_into(mut c.tx, true, 0x8u8, p.view_of(), Option.None)
+    } else {
+        http.ws_encode_frame_into(mut c.tx, true, 0x8u8, "", Option.None)
+    }
+    c.closing = true
+    c.close_started_ms = now_ms
+}
+
+/// Token bucket: 60 messages/second, burst 120, for every message.
+pub fn conn_allow(mut c: Conn, now_ms: u64) -> bool {
+    let elapsed: f64 = if now_ms >= c.rate_t { (now_ms - c.rate_t).to_f64() / 1000.0 } else { 0.0 }
+    let tok: f64 = c.rate_tokens + elapsed * CMD_RATE
+    c.rate_tokens = if tok > CMD_BURST { CMD_BURST } else { tok }
+    c.rate_t = now_ms
+    if c.rate_tokens < 1.0 { return false }
+    c.rate_tokens -= 1.0
+    true
+}
+
+/// Handles the loss of a connection's socket: counts, seat removal or reconnect grace.
+pub fn conn_socket_lost(mut s: ServerState, cid: u64, now_ms: u64) needs { std.sys.Net, std.sys.Stdio } {
+    let c: Conn = match s.conns.remove(cid) {
+        Option.Some(x) => x,
+        Option.None => return,
+    };
+    if c.fd >= 0 {
+        std.sys.Net.close_quiet(std.os.from_raw(c.fd))
+        c.fd = -1
+    }
+    c.dead = true
+    if c.counted_active {
+        c.counted_active = false
+        if s.active_conns > 0u64 { s.active_conns -= 1u64 }
+    }
+    if c.counted_ip {
+        c.counted_ip = false
+        ip_add(mut s, c.ip, -1i32)
+    }
+    if c.room_code.len() == 0u64 { return }
+    let code: str = c.room_code.clone()
+    let ri: u64 = match s.room_index(code) {
+        Option.Some(i) => i,
+        Option.None => return,
+    };
+    if s.rooms[ri].state == ROOM_LOBBY {
+        let idx: Option<u64> = players_index(s.rooms[ri], cid)
+        if idx is Option.Some(ix) {
+            match s.rooms[ri].players.try_remove(ix) {
+                Option.Some(old) => { let _ = old },
+                Option.None => (),
+            }
+        }
+        if s.rooms[ri].players.len() == 0u64 {
+            let _ = s.rooms.try_remove(ri)
+        } else {
+            if s.rooms[ri].host == cid {
+                if s.rooms[ri].players.get_view(0u64) is Option.Some(nh) {
+                    s.rooms[ri].host = nh
+                }
+            }
+            broadcast_lobby(mut s, ri)
+        }
+    } else {
+        if c.faction is Option.Some(_) {
+            c.dropped_at = Option.Some(now_ms)
+            let pname: str = c.name.clone()
+            let wlog: str = "${pname} lost connection - the fleet will wait a moment"
+            log_room_world(mut s, ri, wlog, booty.core.Rgb { r: 255u8, g: 200u8, b: 140u8 })
+            if s.opts.debug {
+                log_info("room ${code}: ${pname} dropped (seat held)")
+            }
+            s.conns.insert(cid, c)
+            return
+        }
+    }
+}
+
+priv fn log_room_world(mut s: ServerState, ri: u64, text: str, col: booty.core.Rgb) {
+    if ri >= s.rooms.len() { return }
+    let w_opt: Option<booty.sim.World> = std.mem.replace(mut s.rooms[ri].world, Option.None)
+    if w_opt is Option.Some(w0) {
+        let w: booty.sim.World = w0
+        w.log(text, col)
+        s.rooms[ri].world = Option.Some(w)
+    }
+}
+
+// ------------------------------------------------------------------ WebSocket pump
+
+pub fn ws_service_conn(mut s: ServerState, cid: u64, now_ms: u64) needs { std.sys.Net, std.sys.Random, std.sys.Stdio } {
+    let c: Conn = match s.conns.remove(cid) {
+        Option.Some(x) => x,
+        Option.None => return,
+    };
+    let conn = c
+    if conn.dead || conn.fd < 0 {
+        s.conns.insert(cid, conn)
+        return
+    }
+    // 1. read available bytes (bounded per turn); EOF marks the socket dead after draining frames
+    let eof_seen: bool = read_available(mut conn)
+    // 2. decode frames (bounded count per turn)
+    let inbound: Vec<str> = Vec.new()
+    let frames_limit: u64 = 32u64
+    let mut_frames: u64 = 0u64
+    let got_bytes: bool = conn.rx.len() > 0u64
+    while mut_frames < frames_limit && !conn.closing {
+        if conn.rx.len() == 0u64 { break }
+        match http.ws_decode_frame(conn.rx.view_of(), MAX_MSG) {
+            http.WsDecoded.Incomplete => break,
+            http.WsDecoded.TooLarge { .. } => {
+                close_with(mut conn, 1009u16, "bad message", now_ms)
+                break
+            },
+            http.WsDecoded.Malformed => {
+                close_with(mut conn, 1002u16, "protocol error", now_ms)
+                break
+            },
+            http.WsDecoded.Frame { frame, consumed } => {
+                conn.rx.consume(consumed)
+                mut_frames += 1u64
+                if !frame.masked {
+                    close_with(mut conn, 1002u16, "protocol error", now_ms)
+                    break
+                }
+                let op: u8 = frame.opcode
+                if op == 0x1u8 {
+                    if conn.frag_active {
+                        close_with(mut conn, 1002u16, "protocol error", now_ms)
+                        break
+                    }
+                    if frame.fin {
+                        match bytes_to_str(frame.payload.view_of()) {
+                            Option.Some(txt) => inbound.push(move txt),
+                            Option.None => {
+                                close_with(mut conn, 1007u16, "bad utf8", now_ms)
+                                break
+                            },
+                        }
+                    } else {
+                        conn.frag_active = true
+                        conn.frag.clear()
+                        conn.frag.push_bytes(frame.payload.view_of())
+                    }
+                } else if op == 0x2u8 {
+                    // binary frames are rejected like Python's bytes message
+                    close_with(mut conn, 1009u16, "bad message", now_ms)
+                    break
+                } else if op == 0x0u8 {
+                    if !conn.frag_active {
+                        close_with(mut conn, 1002u16, "protocol error", now_ms)
+                        break
+                    }
+                    conn.frag.push_bytes(frame.payload.view_of())
+                    if conn.frag.len() > MAX_MSG {
+                        close_with(mut conn, 1009u16, "bad message", now_ms)
+                        conn.frag.clear()
+                        conn.frag_active = false
+                        break
+                    }
+                    if frame.fin {
+                        let ok: bool = std.bytes.is_valid_utf8(conn.frag.view_of())
+                        if !ok {
+                            close_with(mut conn, 1007u16, "bad utf8", now_ms)
+                        } else {
+                            match bytes_to_str(conn.frag.view_of()) {
+                                Option.Some(txt) => inbound.push(move txt),
+                                Option.None => (),
+                            }
+                        }
+                        conn.frag.clear()
+                        conn.frag_active = false
+                        if !ok { break }
+                    }
+                } else if op == 0x8u8 {
+                    close_echo(mut conn, frame.payload.view_of(), now_ms)
+                    break
+                } else if op == 0x9u8 {
+                    let pong: std.bytes.Bytes = http.ws_encode_frame(true, 0xau8, frame.payload.view_of(), Option.None)
+                    conn.tx.push_bytes(pong.view_of())
+                } else if op == 0xau8 {
+                    conn.last_recv_ms = now_ms
+                }
+            },
+        }
+    }
+    if got_bytes || mut_frames > 0u64 { conn.last_recv_ms = now_ms }
+    // 3. reject a client that keeps piling bytes without completing a frame
+    if conn.rx.len() > MAX_MSG + 64u64 && !conn.closing {
+        close_with(mut conn, 1009u16, "bad message", now_ms)
+    }
+    s.conns.insert(cid, conn)
+    // 4. handle inbound text messages in order
+    let mi: u64 = 0u64
+    while mi < inbound.len() {
+        if inbound.get_view(mi) is Option.Some(msg) {
+            handle_message(mut s, cid, msg.clone(), now_ms)
+        }
+        mi += 1u64
+    }
+    if eof_seen {
+        conn_socket_lost(mut s, cid, now_ms)
+        return
+    }
+    flush_conn(mut s, cid, now_ms)
+}
+
+/// Reads available bytes into conn.rx (bounded); returns true on peer EOF / fatal error.
+priv fn read_available(mut conn: Conn) -> bool needs { std.sys.Net } {
+    if conn.dead || conn.fd < 0 || conn.closing { return false }
+    let fd: std.os.Fd = std.os.from_raw(conn.fd)
+    defer { let _ = std.os.into_raw(move fd) }
+    let mut_read: u64 = 0u64
+    let failed: bool = false
+    let eof: bool = false
+    while mut_read < 8192u64 && conn.rx.len() < MAX_MSG + 256u64 {
+        let want: u64 = std.num.min(4096u64, 8192u64 - mut_read)
+        match (try std.sys.Net.recv_upto(fd, mut conn.rx, want)) {
+            std.Result.Ok(n) => {
+                if n == 0u64 {
+                    eof = true
+                    break
+                }
+                mut_read += n
+            },
+            std.Result.Err(err) => {
+                if err.kind is std.sys.IoKind.WouldBlock || std.sys.IoError.is_interrupted(err) {
+                    break
+                }
+                failed = true
+                break
+            },
+        }
+    }
+    eof || failed
+}
+
+pub fn flush_conn(mut s: ServerState, cid: u64, now_ms: u64) needs { std.sys.Net, std.sys.Stdio } {
+    let c: Conn = match s.conns.remove(cid) {
+        Option.Some(x) => x,
+        Option.None => return,
+    };
+    let conn = c
+    if conn.dead || conn.fd < 0 {
+        s.conns.insert(cid, conn)
+        return
+    }
+    // 1. move queued messages into tx frames (bounded)
+    while conn.out.len() > 0u64 && conn.tx.len() < WS_TX_MAX_BYTES {
+        match conn.out.try_remove(0u64) {
+            Option.Some(m0) => {
+                let old_len: u64 = m0.len()
+                if conn.out_bytes >= old_len { conn.out_bytes -= old_len } else { conn.out_bytes = 0u64 }
+                let bytes: [u8] = m0
+                http.ws_encode_frame_into(mut conn.tx, true, 0x1u8, bytes, Option.None)
+            },
+            Option.None => break,
+        }
+    }
+    // 2. heartbeat: server ping every ~20s, drop after ~25s without any client activity
+    if !conn.closing {
+        if now_ms >= conn.last_recv_ms + WS_TIMEOUT_MS {
+            conn.dead = true
+        } else if now_ms >= conn.last_ping_ms + WS_PING_MS {
+            let ping: std.bytes.Bytes = http.ws_encode_frame(true, 0x9u8, "", Option.None)
+            if conn.tx.len() + ping.len() <= WS_TX_MAX_BYTES {
+                conn.tx.push_bytes(ping.view_of())
+            }
+            conn.last_ping_ms = now_ms
+        }
+    }
+    // 3. send bytes (non-blocking, bounded work per turn)
+    if !conn.dead && conn.tx.len() > 0u64 {
+        let fd: std.os.Fd = std.os.from_raw(conn.fd)
+        defer { let _ = std.os.into_raw(move fd) }
+        let mut_sends: u64 = 0u64
+        while mut_sends < 8u64 && conn.tx.len() > 0u64 && !conn.dead {
+            match (try std.sys.Net.send_from(fd, conn.tx, 0u64)) {
+                std.Result.Ok(0u64) => {
+                    conn.dead = true
+                    break
+                },
+                std.Result.Ok(n) => {
+                    conn.tx.consume(n)
+                    mut_sends += 1u64
+                },
+                std.Result.Err(err) => {
+                    if err.kind is std.sys.IoKind.WouldBlock || std.sys.IoError.is_interrupted(err) {
+                        break
+                    }
+                    conn.dead = true
+                    break
+                },
+            }
+        }
+    }
+    if conn.closing && (conn.tx.len() == 0u64 || now_ms > conn.close_started_ms + 2000u64) {
+        conn.dead = true
+    }
+    if conn.dead {
+        s.conns.insert(cid, conn)
+        conn_socket_lost(mut s, cid, now_ms)
+        return
+    }
+    s.conns.insert(cid, conn)
+}
+
+// ------------------------------------------------------------------ inbound JSON protocol
+
+priv fn handle_message(mut s: ServerState, cid: u64, msg_text: str, now_ms: u64) needs { std.sys.Random, std.sys.Stdio } {
+    let parsed: Option<booty.net.Jv> = booty.net.parse_json_str(msg_text)
+    let v: booty.net.Jv = match parsed {
+        Option.Some(x) => x,
+        Option.None => return,
+    };
+    if !(v is booty.net.Jv.Obj(_)) { return }
+    let t: str = booty.net.jget_str(v, "t") ?? ""
+    if t == "ping" {
+        let c_jv: booty.net.Jv = booty.net.jget(v, "c") ?? booty.net.Jv.Null
+        conn_send(mut s, cid, pong_msg(c_jv))
+        return
+    }
+    if t == "cmd" {
+        // like Python: a command outside a running game is ignored before the rate limit
+        let fac_opt: Option<u32> = match s.conns.get_view(cid) { Option.Some(c) => c.faction, Option.None => Option.None };
+        let code: str = match s.conns.get_view(cid) { Option.Some(c) => c.room_code.clone(), Option.None => "" };
+        let fac: u32 = match fac_opt { Option.Some(x) => x, Option.None => return };
+        if code.len() == 0u64 { return }
+        let ri: u64 = match s.room_index(code) { Option.Some(i) => i, Option.None => return };
+        if s.rooms[ri].state != ROOM_PLAY || s.rooms[ri].world is Option.None { return }
+        let allowed: bool = match s.conns.remove(cid) {
+            Option.Some(c0) => {
+                let c = c0
+                let a: bool = conn_allow(mut c, now_ms)
+                s.conns.insert(cid, c)
+                a
+            },
+            Option.None => false,
+        };
+        if !allowed { return }
+        let cmd_jv: booty.net.Jv = booty.net.jget(v, "c") ?? booty.net.Jv.Null
+        match booty.net.sanitize(fac, cmd_jv) {
+            Option.Some(cmd) => apply_room_cmd(mut s, ri, cmd),
+            Option.None => (),
+        }
+        return
+    }
+    // every other message counts against the rate limit (60/s, burst 120)
+    let allowed: bool = match s.conns.remove(cid) {
+        Option.Some(c0) => {
+            let c = c0
+            let a: bool = conn_allow(mut c, now_ms)
+            s.conns.insert(cid, c)
+            a
+        },
+        Option.None => false,
+    };
+    if !allowed { return }
+    if t == "hello" {
+        let proto_ok: bool = match booty.net.jget(v, "proto") {
+            Option.Some(booty.net.Jv.Int(n)) => n == 1i64,
+            Option.Some(booty.net.Jv.Num(x)) => x == 1.0f64,
+            _ => false,
+        };
+        if !proto_ok {
+            conn_send(mut s, cid, err_msg(ERR_PROTO))
+            return
+        }
+        let new_name: str = clean_name(booty.net.jget(v, "name"))
+        match s.conns.remove(cid) {
+            Option.Some(c0) => {
+                let c = c0
+                c.name = new_name
+                s.conns.insert(cid, c)
+            },
+            Option.None => (),
+        }
+        return
+    }
+    if t == "create" { h_create(mut s, cid, v, now_ms); return }
+    if t == "join" { h_join(mut s, cid, v, now_ms); return }
+    if t == "rejoin" { h_rejoin(mut s, cid, v, now_ms); return }
+    if t == "cfg" { h_cfg(mut s, cid, v, now_ms); return }
+    if t == "start" { h_start(mut s, cid, now_ms); return }
+    if t == "leave" { h_leave(mut s, cid, now_ms); return }
+}
+
+priv fn apply_room_cmd(mut s: ServerState, ri: u64, cmd: booty.sim.Cmd) {
+    if ri >= s.rooms.len() { return }
+    if s.rooms[ri].state != ROOM_PLAY { return }
+    let w_opt: Option<booty.sim.World> = std.mem.replace(mut s.rooms[ri].world, Option.None)
+    if w_opt is Option.Some(w0) {
+        let w: booty.sim.World = w0
+        let _ = w.apply(cmd)
+        s.rooms[ri].world = Option.Some(w)
+    }
+}
+
+/// Takes a connection out of its room (lobby: seat removed; play: fleet handed to AI).
+pub fn leave_room(mut s: ServerState, cid: u64) {
+    let code: str = match s.conns.get_view(cid) { Option.Some(c) => c.room_code.clone(), Option.None => return };
+    if code.len() == 0u64 { return }
+    let ri: u64 = match s.room_index(code) { Option.Some(i) => i, Option.None => return };
+    if s.rooms[ri].state == ROOM_PLAY {
+        let fac_opt: Option<u32> = match s.conns.get_view(cid) { Option.Some(c) => c.faction, Option.None => Option.None };
+        if fac_opt is Option.Some(f) {
+            let w_opt: Option<booty.sim.World> = std.mem.replace(mut s.rooms[ri].world, Option.None)
+            if w_opt is Option.Some(w0) {
+                let w: booty.sim.World = w0
+                w.hand_to_ai(f)
+                s.rooms[ri].world = Option.Some(w)
+            }
+        }
+        let idx: Option<u64> = players_index(s.rooms[ri], cid)
+        if idx is Option.Some(ix) {
+            match s.rooms[ri].players.try_remove(ix) { Option.Some(old) => { let _ = old }, Option.None => () }
+        }
+    } else {
+        let idx: Option<u64> = players_index(s.rooms[ri], cid)
+        if idx is Option.Some(ix) {
+            match s.rooms[ri].players.try_remove(ix) { Option.Some(old) => { let _ = old }, Option.None => () }
+        }
+    }
+    match s.conns.remove(cid) {
+        Option.Some(c0) => {
+            let c = c0
+            c.room_code = ""
+            c.faction = Option.None
+            c.slot = Option.None
+            c.cs = Option.None
+            c.dropped_at = Option.None
+            s.conns.insert(cid, c)
+        },
+        Option.None => (),
+    }
+    if s.rooms[ri].players.len() == 0u64 {
+        if s.rooms[ri].state != ROOM_PLAY {
+            let _ = s.rooms.try_remove(ri)
+        }
+        return
+    }
+    if s.rooms[ri].host == cid {
+        if s.rooms[ri].players.get_view(0u64) is Option.Some(nh) { s.rooms[ri].host = nh }
+    }
+    if s.rooms[ri].state == ROOM_LOBBY { broadcast_lobby(mut s, ri) }
+}
+
+pub fn broadcast_lobby(mut s: ServerState, ri: u64) {
+    if ri >= s.rooms.len() { return }
+    let code: str = s.rooms[ri].code.clone()
+    let cfg: booty.core.Cfg = s.rooms[ri].cfg.clone()
+    let pids: Vec<u64> = s.rooms[ri].players.clone()
+    let names: Vec<str> = Vec.with_capacity<str>(pids.len())
+    for i in 0..pids.len() {
+        if pids.get_view(i) is Option.Some(pid) { names.push(conn_name(s, pid)) }
+    }
+    let host_id: u64 = s.rooms[ri].host
+    let host_idx: i64 = match players_index(s.rooms[ri], host_id) { Option.Some(ix) => ix.to_i64(), Option.None => 0i64 }
+    let state_s: str = if s.rooms[ri].state == ROOM_PLAY { "play" } else { "lobby" }
+    for i in 0..pids.len() {
+        if pids.get_view(i) is Option.Some(pid) {
+            let msg: str = lobby_msg(code, cfg, names, host_idx, i.to_i64(), state_s)
+            conn_send(mut s, pid, msg)
+        }
+    }
+}
+
+priv fn h_create(mut s: ServerState, cid: u64, v: booty.net.Jv, now_ms: u64) needs { std.sys.Random, std.sys.Stdio } {
+    let in_room: bool = match s.conns.get_view(cid) {
+        Option.Some(c) => c.room_code.len() > 0u64,
+        Option.None => true,
+    };
+    if in_room { leave_room(mut s, cid) }
+    if s.rooms.len() >= MAX_ROOMS.to_u64() {
+        conn_send(mut s, cid, err_msg(ERR_FULL))
+        return
+    }
+    let existing: str = ""
+    for i in 0..s.rooms.len() {
+        if s.rooms.get_view(i) is Option.Some(r) {
+            existing.push(r.code)
+            existing.push_byte(0x0au8)
+        }
+    }
+    let code: str = match new_room_code(existing) {
+        Option.Some(c) => c,
+        Option.None => {
+            conn_send(mut s, cid, err_msg(ERR_FULL))
+            return
+        },
+    };
+    let cfg: booty.core.Cfg = booty.core.Cfg.new()
+    cfg.humans = 2u32
+    cfg.ai = 1u32
+    cfg.allies = 0u32
+    cfg.diff = 0u32
+    cfg.listed = 1u32
+    let cfg_jv: booty.net.Jv = booty.net.jget(v, "cfg") ?? booty.net.Jv.Null
+    apply_clean_cfg(mut cfg, cfg_jv)
+    fix_cfg(mut cfg)
+    let players: Vec<u64> = Vec.with_capacity<u64>(1u64)
+    players.push(cid)
+    let room: Room = Room {
+        code: code.clone(),
+        host: cid,
+        players: move players,
+        cfg: cfg,
+        created_ms: now_ms,
+    }
+    s.rooms.push(room)
+    let ri: u64 = s.rooms.len() - 1u64
+    match s.conns.remove(cid) {
+        Option.Some(c0) => {
+            let c = c0
+            c.room_code = code.clone()
+            c.slot = Option.None
+            c.faction = Option.None
+            c.cs = Option.None
+            c.dropped_at = Option.None
+            s.conns.insert(cid, c)
+        },
+        Option.None => (),
+    }
+    broadcast_lobby(mut s, ri)
+    let pname: str = conn_name(s, cid)
+    log_info("room ${code} created by ${pname}")
+}
+
+priv fn h_join(mut s: ServerState, cid: u64, v: booty.net.Jv, now_ms: u64) needs { std.sys.Stdio } {
+    let _ = now_ms
+    let code: str = match normalize_room_code(booty.net.jget(v, "room")) {
+        Option.Some(c) => c,
+        Option.None => {
+            conn_send(mut s, cid, err_msg(ERR_NO_GAME))
+            return
+        },
+    };
+    let ri: u64 = match s.room_index(code) {
+        Option.Some(i) => i,
+        Option.None => {
+            conn_send(mut s, cid, err_msg(ERR_NO_GAME))
+            return
+        },
+    };
+    if s.rooms[ri].state != ROOM_LOBBY {
+        conn_send(mut s, cid, err_msg(ERR_STARTED))
+        return
+    }
+    if s.rooms[ri].players.len() >= s.rooms[ri].cfg.humans.to_u64() {
+        conn_send(mut s, cid, err_msg(ERR_FULL_GAME))
+        return
+    }
+    let in_room: bool = match s.conns.get_view(cid) { Option.Some(c) => c.room_code.len() > 0u64, Option.None => false };
+    if in_room { leave_room(mut s, cid) }
+    let ri2: u64 = match s.room_index(code) {
+        Option.Some(i) => i,
+        Option.None => {
+            conn_send(mut s, cid, err_msg(ERR_NO_GAME))
+            return
+        },
+    };
+    if s.rooms[ri2].state != ROOM_LOBBY || s.rooms[ri2].players.len() >= s.rooms[ri2].cfg.humans.to_u64() {
+        conn_send(mut s, cid, err_msg(ERR_FULL_GAME))
+        return
+    }
+    s.rooms[ri2].players.push(cid)
+    match s.conns.remove(cid) {
+        Option.Some(c0) => {
+            let c = c0
+            c.room_code = code.clone()
+            c.slot = Option.None
+            c.faction = Option.None
+            c.cs = Option.None
+            s.conns.insert(cid, c)
+        },
+        Option.None => (),
+    }
+    broadcast_lobby(mut s, ri2)
+    let pname: str = conn_name(s, cid)
+    log_info("room ${code}: ${pname} joined")
+}
+
+priv fn h_rejoin(mut s: ServerState, cid: u64, v: booty.net.Jv, now_ms: u64) needs { std.sys.Random, std.sys.Stdio } {
+    let _ = now_ms
+    let code: str = match normalize_room_code(booty.net.jget(v, "room")) {
+        Option.Some(c) => c,
+        Option.None => {
+            conn_send(mut s, cid, err_msg(ERR_REJOIN))
+            return
+        },
+    };
+    let ri: u64 = match s.room_index(code) {
+        Option.Some(i) => i,
+        Option.None => {
+            conn_send(mut s, cid, err_msg(ERR_REJOIN))
+            return
+        },
+    };
+    if s.rooms[ri].state != ROOM_PLAY {
+        conn_send(mut s, cid, err_msg(ERR_REJOIN))
+        return
+    }
+    let tok: str = match booty.net.jget_str(v, "token") {
+        Option.Some(t) => t,
+        Option.None => {
+            conn_send(mut s, cid, err_msg(ERR_REJOIN))
+            return
+        },
+    };
+    // scan every held seat with constant-time token compare (no early exit)
+    let found: Option<u64> = Option.None
+    let pids: Vec<u64> = s.rooms[ri].players.clone()
+    for i in 0..pids.len() {
+        let pid: u64 = match pids.get_view(i) { Option.Some(x) => x, Option.None => continue };
+        if pid != cid {
+            if s.conns.get_view(pid) is Option.Some(oldc) {
+                if oldc.dropped_at is Option.Some(_) {
+                    if token_eq(oldc.token, tok) { found = Option.Some(pid) }
+                }
+            }
+        }
+    }
+    let old_id: u64 = match found {
+        Option.Some(x) => x,
+        Option.None => {
+            conn_send(mut s, cid, err_msg(ERR_REJOIN))
+            return
+        },
+    };
+    let had_room: bool = match s.conns.get_view(cid) { Option.Some(c) => c.room_code.len() > 0u64, Option.None => false };
+    if had_room { leave_room(mut s, cid) }
+    let ri2: u64 = match s.room_index(code) {
+        Option.Some(i) => i,
+        Option.None => {
+            conn_send(mut s, cid, err_msg(ERR_REJOIN))
+            return
+        },
+    };
+    let old: Conn = match s.conns.remove(old_id) {
+        Option.Some(x) => x,
+        Option.None => {
+            conn_send(mut s, cid, err_msg(ERR_REJOIN))
+            return
+        },
+    };
+    let newc: Conn = match s.conns.remove(cid) {
+        Option.Some(x) => x,
+        Option.None => {
+            s.conns.insert(old_id, old)
+            return
+        },
+    };
+    let new_name: str = old.name.clone()
+    let new_slot: Option<u32> = old.slot
+    let new_faction: Option<u32> = old.faction
+    let rotated: str = new_token() ?? old.token.clone()
+    let nc = newc
+    nc.name = new_name.clone()
+    nc.slot = new_slot
+    nc.faction = new_faction
+    nc.token = rotated.clone()
+    nc.room_code = code.clone()
+    nc.dropped_at = Option.None
+    nc.cs = Option.None
+    s.conns.insert(cid, nc)
+    let oi: Option<u64> = players_index(s.rooms[ri2], old_id)
+    if oi is Option.Some(ix) { s.rooms[ri2].players[ix] = cid }
+    if s.rooms[ri2].host == old_id { s.rooms[ri2].host = cid }
+    let fac: u32 = new_faction ?? 0u32
+    let names: Vec<(u32, str)> = Vec.new()
+    let pids2: Vec<u64> = s.rooms[ri2].players.clone()
+    for i in 0..pids2.len() {
+        let pid: u64 = match pids2.get_view(i) { Option.Some(x) => x, Option.None => continue };
+        if s.conns.get_view(pid) is Option.Some(pc) {
+            if pc.faction is Option.Some(pf) { names.push((pf, pc.name.clone())) }
+        }
+    }
+    let w_opt: Option<booty.sim.World> = std.mem.replace(mut s.rooms[ri2].world, Option.None)
+    if w_opt is Option.Some(w0) {
+        let w: booty.sim.World = w0
+        let welcome: str = booty.net.build_welcome(w, fac, names, code)
+        let cs: booty.net.ConnState = booty.net.ConnState.new(w, fac)
+        let back_msg: str = "${new_name} is back"
+        w.log(back_msg, booty.core.Rgb { r: 170u8, g: 240u8, b: 160u8 })
+        s.rooms[ri2].world = Option.Some(w)
+        match s.conns.remove(cid) {
+            Option.Some(c0) => {
+                let c = c0
+                c.cs = Option.Some(cs)
+                s.conns.insert(cid, c)
+            },
+            Option.None => (),
+        }
+        conn_send(mut s, cid, welcome)
+        let slot_v: u32 = new_slot ?? 0u32
+        conn_send(mut s, cid, joined_msg(rotated, code, slot_v, fac))
+        log_info("room ${code}: ${new_name} rejoined")
+    } else {
+        conn_send(mut s, cid, err_msg(ERR_REJOIN))
+    }
+}
+
+priv fn h_cfg(mut s: ServerState, cid: u64, v: booty.net.Jv, now_ms: u64) {
+    let _ = now_ms
+    let code: str = match s.conns.get_view(cid) { Option.Some(c) => c.room_code.clone(), Option.None => return };
+    if code.len() == 0u64 { return }
+    let ri: u64 = match s.room_index(code) { Option.Some(i) => i, Option.None => return };
+    if s.rooms[ri].host != cid || s.rooms[ri].state != ROOM_LOBBY { return }
+    let cfg_jv: booty.net.Jv = booty.net.jget(v, "cfg") ?? booty.net.Jv.Null
+    let cfg: booty.core.Cfg = s.rooms[ri].cfg.clone()
+    apply_clean_cfg(mut cfg, cfg_jv)
+    fix_cfg(mut cfg)
+    s.rooms[ri].cfg = cfg
+    let need: u64 = s.rooms[ri].cfg.humans.to_u64()
+    while s.rooms[ri].players.len() > need {
+        let last: u64 = s.rooms[ri].players.len() - 1u64
+        let pid: u64 = match s.rooms[ri].players.try_remove(last) { Option.Some(x) => x, Option.None => break };
+        match s.conns.remove(pid) {
+            Option.Some(c0) => {
+                let c = c0
+                c.room_code = ""
+                c.faction = Option.None
+                c.slot = Option.None
+                c.cs = Option.None
+                s.conns.insert(pid, c)
+            },
+            Option.None => (),
+        }
+        conn_send(mut s, pid, err_msg(ERR_CAPTAINS))
+        conn_send(mut s, pid, left_msg())
+    }
+    broadcast_lobby(mut s, ri)
+}
+
+priv fn h_start(mut s: ServerState, cid: u64, now_ms: u64) needs { std.sys.Random, std.sys.Stdio } {
+    let code: str = match s.conns.get_view(cid) { Option.Some(c) => c.room_code.clone(), Option.None => return };
+    if code.len() == 0u64 { return }
+    let ri: u64 = match s.room_index(code) { Option.Some(i) => i, Option.None => return };
+    if s.rooms[ri].host != cid || s.rooms[ri].state != ROOM_LOBBY { return }
+    if s.rooms[ri].players.len() < 1u64 { return }
+    let n: u32 = s.rooms[ri].players.len().to_u32()
+    let cfg: booty.core.Cfg = s.rooms[ri].cfg.clone()
+    cfg.humans = n
+    fix_cfg(mut cfg)
+    s.rooms[ri].cfg = cfg
+    start_room(mut s, ri, now_ms)
+}
+
+priv fn start_room(mut s: ServerState, ri: u64, now_ms: u64) needs { std.sys.Random, std.sys.Stdio } {
+    let code: str = s.rooms[ri].code.clone()
+    let cfg: booty.core.Cfg = s.rooms[ri].cfg.clone()
+    let scenario: Option<booty.sim.Scenario> = if cfg.chapter.len() > 0u64 {
+        booty.sim.Scenario.from_key(cfg.chapter)
+    } else {
+        Option.None
+    };
+    let seed: u64 = rand_seed() ?? 1u64
+    let art0: u64 = rand_seed() ?? 2u64
+    let art_seed: u64 = if art0 == seed { (art0 + 1u64) % 1073741824u64 } else { art0 }
+    let world: booty.sim.World = booty.sim.World.new(cfg, seed, art_seed, scenario)
+    let pids: Vec<u64> = s.rooms[ri].players.clone()
+    let nplayers: u64 = pids.len()
+    let names: Vec<(u32, str)> = Vec.with_capacity<(u32, str)>(nplayers)
+    for i in 0..nplayers {
+        let pid: u64 = match pids.get_view(i) { Option.Some(x) => x, Option.None => continue };
+        let fac: u32 = match world.human_f.get_view(i) { Option.Some(x) => x, Option.None => 0u32 };
+        let pname: str = conn_name(s, pid)
+        names.push((fac, pname))
+        match s.conns.remove(pid) {
+            Option.Some(c0) => {
+                let c = c0
+                c.slot = Option.Some(i.to_u32())
+                c.faction = Option.Some(fac)
+                c.cs = Option.None
+                c.dropped_at = Option.None
+                s.conns.insert(pid, c)
+            },
+            Option.None => (),
+        }
+    }
+    // seats with no human become computer fleets
+    let nh: u64 = world.human_f.len()
+    let hi: u64 = nplayers
+    while hi < nh {
+        if world.human_f.get_view(hi) is Option.Some(hf) { world.hand_to_ai(hf) }
+        hi += 1u64
+    }
+    let cs_list: Vec<booty.net.ConnState> = Vec.with_capacity<booty.net.ConnState>(nplayers)
+    let welcomes: Vec<str> = Vec.with_capacity<str>(nplayers)
+    let factions: Vec<u32> = Vec.with_capacity<u32>(nplayers)
+    let slots: Vec<u32> = Vec.with_capacity<u32>(nplayers)
+    let tokens: Vec<str> = Vec.with_capacity<str>(nplayers)
+    for i in 0..nplayers {
+        let pid: u64 = match pids.get_view(i) { Option.Some(x) => x, Option.None => 0u64 };
+        let fac: u32 = match s.conns.get_view(pid) { Option.Some(c) => c.faction ?? 0u32, Option.None => 0u32 };
+        let tok: str = match s.conns.get_view(pid) { Option.Some(c) => c.token.clone(), Option.None => "" };
+        let welcome: str = booty.net.build_welcome(world, fac, names, code)
+        cs_list.push(booty.net.ConnState.new(world, fac))
+        welcomes.push(move welcome)
+        factions.push(fac)
+        slots.push(i.to_u32())
+        tokens.push(move tok)
+    }
+    s.rooms[ri].world = Option.Some(world)
+    s.rooms[ri].state = ROOM_PLAY
+    s.rooms[ri].tick_n = 0u64
+    s.rooms[ri].next_tick_ms = now_ms
+    s.rooms[ri].carry = Vec.new()
+    s.rooms[ri].over_at = Option.None
+    s.rooms[ri].empty_since = Option.None
+    s.rooms[ri].ticks = 0u64
+    s.rooms[ri].slow = 0u64
+    s.rooms[ri].max_ms = 0.0
+    s.games_started += 1u64
+    for i in 0..nplayers {
+        let pid: u64 = match pids.get_view(i) { Option.Some(x) => x, Option.None => continue };
+        // attach ConnState
+        match s.conns.remove(pid) {
+            Option.Some(c0) => {
+                let c = c0
+                c.cs = Option.Some(cs_list[i].clone())
+                s.conns.insert(pid, c)
+            },
+            Option.None => (),
+        }
+        if welcomes.get_view(i) is Option.Some(wm) { conn_send(mut s, pid, wm.to_owned()) }
+        conn_send(mut s, pid, joined_msg(tokens[i], code, slots[i], factions[i]))
+    }
+    log_info("room ${code}: game started (seed=${seed})")
+}
+
+priv fn h_leave(mut s: ServerState, cid: u64, now_ms: u64) {
+    let _ = now_ms
+    let has_room: bool = match s.conns.get_view(cid) { Option.Some(c) => c.room_code.len() > 0u64, Option.None => false };
+    if has_room { leave_room(mut s, cid) }
+    conn_send(mut s, cid, left_msg())
+}
+
+// ------------------------------------------------------------------ periodic tick
+
+pub fn game_on_tick(mut s: ServerState, now_ms: u64) needs { std.sys.Net, std.sys.Random, std.sys.Stdio, std.sys.Clock } {
+    // 1. read and answer client frames for every connection
+    let ids: Vec<u64> = s.conns.keys()
+    for i in 0..ids.len() {
+        let cid: u64 = match ids.get_view(i) { Option.Some(x) => x, Option.None => continue };
+        let exists: bool = s.conns.get_view(cid) is Option.Some(_)
+        if exists { ws_service_conn(mut s, cid, now_ms) }
+    }
+    // 2. a connection that gracefully closed in this burst is removed once its close frame was sent
+    //    (handled by flush_conn -> conn_socket_lost inside ws_service_conn).
+    // 3. simulate rooms in play
+    let ri: u64 = 0u64
+    while ri < s.rooms.len() {
+        if s.rooms[ri].state == ROOM_PLAY {
+            let mut_steps: u64 = 0u64
+            let mut_finished: bool = false
+            while mut_steps < 3u64 {
+                if now_ms < s.rooms[ri].next_tick_ms { break }
+                let finished: bool = tick_room(mut s, ri, now_ms)
+                mut_steps += 1u64
+                if finished {
+                    mut_finished = true
+                    break
+                }
+                s.rooms[ri].next_tick_ms += TICK_MS
+                if now_ms > s.rooms[ri].next_tick_ms + 500u64 {
+                    s.rooms[ri].next_tick_ms = now_ms + TICK_MS
+                }
+            }
+            if mut_finished {
+                close_room(mut s, ri)
+                continue
+            }
+        }
+        ri += 1u64
+    }
+    // 4. janitor: idle lobbies
+    if now_ms >= s.last_janitor_ms + JANITOR_EVERY_MS {
+        s.last_janitor_ms = now_ms
+        let mut_ri: u64 = 0u64
+        while mut_ri < s.rooms.len() {
+            let mut_remove: bool = false
+            if s.rooms.get_view(mut_ri) is Option.Some(r) {
+                if r.state == ROOM_LOBBY && now_ms > r.created_ms + IDLE_LOBBY_TTL_MS {
+                    mut_remove = true
+                }
+            }
+            if mut_remove {
+                let pids: Vec<u64> = s.rooms[mut_ri].players.clone()
+                for i in 0..pids.len() {
+                    if pids.get_view(i) is Option.Some(pid) {
+                        conn_send(mut s, pid, err_msg(ERR_LOBBY_TIMEOUT))
+                        conn_send(mut s, pid, left_msg())
+                        match s.conns.remove(pid) {
+                            Option.Some(c0) => {
+                                let c = c0
+                                c.room_code = ""
+                                c.faction = Option.None
+                                c.slot = Option.None
+                                c.cs = Option.None
+                                s.conns.insert(pid, c)
+                            },
+                            Option.None => (),
+                        }
+                    }
+                }
+                let _ = s.rooms.try_remove(mut_ri)
+                log_info("idle lobby removed")
+                continue
+            }
+            mut_ri += 1u64
+        }
+    }
+    // 5. flush all outbound bytes + heartbeats
+    let ids2: Vec<u64> = s.conns.keys()
+    for i in 0..ids2.len() {
+        let cid: u64 = match ids2.get_view(i) { Option.Some(x) => x, Option.None => continue };
+        let exists: bool = s.conns.get_view(cid) is Option.Some(_)
+        if exists { flush_conn(mut s, cid, now_ms) }
+    }
+}
+
+/// One 30 Hz room tick. Returns true when the room should close.
+priv fn tick_room(mut s: ServerState, ri: u64, now_ms: u64) -> bool needs { std.sys.Stdio, std.sys.Clock } {
+    let w_opt: Option<booty.sim.World> = std.mem.replace(mut s.rooms[ri].world, Option.None)
+    let w: booty.sim.World = match w_opt {
+        Option.Some(x) => x,
+        Option.None => return false,
+    };
+    let t0_ns: u64 = std.sys.Clock.now()
+    w.update(DT)
+    s.rooms[ri].tick_n += 1u64
+    s.rooms[ri].ticks += 1u64
+    // seats of players that never came back: hand to AI after RECONNECT_GRACE
+    let pids: Vec<u64> = s.rooms[ri].players.clone()
+    let survivors: Vec<u64> = Vec.with_capacity<u64>(pids.len())
+    for i in 0..pids.len() {
+        let pid: u64 = match pids.get_view(i) { Option.Some(x) => x, Option.None => continue };
+        let expired: bool = false
+        let fac: Option<u32> = Option.None
+        if s.conns.get_view(pid) is Option.Some(pc) {
+            if pc.dropped_at is Option.Some(t) {
+                if now_ms > t + RECONNECT_GRACE_MS {
+                    expired = true
+                    fac = pc.faction
+                }
+            }
+        }
+        if expired {
+            if fac is Option.Some(f) {
+                w.hand_to_ai(f)
+                if s.opts.debug { log_info("seat held for reconnect expired; fleet handed to AI") }
+            }
+            // drop the dead seat connection completely (no leak)
+            let _ = s.conns.remove(pid)
+        } else {
+            survivors.push(pid)
+        }
+    }
+    s.rooms[ri].players = move survivors
+    // collect events
+    let evs: Vec<booty.sim.Event> = w.pop_events()
+    append_events(mut s.rooms[ri].carry, evs)
+    let mut_finished: bool = false
+    if s.rooms[ri].tick_n % SEND_EVERY == 0u64 {
+        let events: Vec<booty.sim.Event> = std.mem.replace(mut s.rooms[ri].carry, Vec.new())
+        let pids2: Vec<u64> = s.rooms[ri].players.clone()
+        for i in 0..pids2.len() {
+            let pid: u64 = match pids2.get_view(i) { Option.Some(x) => x, Option.None => continue };
+            match s.conns.remove(pid) {
+                Option.Some(c0) => {
+                    let c = c0
+                    if c.dropped_at is Option.None && !c.dead && c.fd >= 0 {
+                        let cs_opt: Option<booty.net.ConnState> = std.mem.replace(mut c.cs, Option.None)
+                        match cs_opt {
+                            Option.Some(cs0) => {
+                                let cs = cs0
+                                let msg: str = booty.net.build_state(w, mut cs, events)
+                                c.cs = Option.Some(cs)
+                                conn_queue(mut c, move msg)
+                            },
+                            Option.None => (),
+                        }
+                    }
+                    s.conns.insert(pid, c)
+                },
+                Option.None => (),
+            }
+        }
+        if w.winner is Option.Some(_) {
+            if s.rooms[ri].over_at is Option.None { s.rooms[ri].over_at = Option.Some(now_ms) }
+            let over_since: u64 = s.rooms[ri].over_at ?? now_ms
+            if now_ms > over_since + FINISHED_ROOM_MS { mut_finished = true }
+        }
+    } else {
+        if w.winner is Option.Some(_) && s.rooms[ri].over_at is Option.None { s.rooms[ri].over_at = Option.Some(now_ms) }
+    }
+    // empty room TTL (no connected human in the room)
+    let humans_here: bool = false
+    for i in 0..s.rooms[ri].players.len() {
+        let pid: u64 = match s.rooms[ri].players.get_view(i) { Option.Some(x) => x, Option.None => continue };
+        if s.conns.get_view(pid) is Option.Some(pc) {
+            if pc.dropped_at is Option.None && !pc.dead && pc.fd >= 0 { humans_here = true }
+        }
+    }
+    if !humans_here {
+        if s.rooms[ri].empty_since is Option.None { s.rooms[ri].empty_since = Option.Some(now_ms) }
+        let es: u64 = s.rooms[ri].empty_since ?? now_ms
+        if now_ms > es + EMPTY_ROOM_TTL_MS { mut_finished = true }
+    } else {
+        s.rooms[ri].empty_since = Option.None
+    }
+    // stats
+    let took_ms: f64 = (std.sys.Clock.now() - t0_ns).to_f64() / 1_000_000.0
+    if took_ms > s.rooms[ri].max_ms { s.rooms[ri].max_ms = took_ms }
+    if took_ms > 1000.0 / SIM_HZ.to_f64() { s.rooms[ri].slow += 1u64 }
+    s.rooms[ri].world = Option.Some(w)
+    mut_finished
+}
+
+priv fn append_events(mut dst: Vec<booty.sim.Event>, src: Vec<booty.sim.Event>) {
+    let i: u64 = 0u64
+    while i < src.len() {
+        if src.get_cloned(i) is Option.Some(e) { dst.push(e) }
+        i += 1u64
+    }
+}
+
+priv fn close_room(mut s: ServerState, ri: u64) needs { std.sys.Stdio } {
+    if ri >= s.rooms.len() { return }
+    let code: str = s.rooms[ri].code.clone()
+    let pids: Vec<u64> = s.rooms[ri].players.clone()
+    let ticks: u64 = s.rooms[ri].ticks
+    let slow: u64 = s.rooms[ri].slow
+    let max_ms: f64 = s.rooms[ri].max_ms
+    for i in 0..pids.len() {
+        let pid: u64 = match pids.get_view(i) { Option.Some(x) => x, Option.None => continue };
+        conn_send(mut s, pid, over_msg())
+        let dead: bool = match s.conns.get_view(pid) {
+            Option.Some(c) => c.dead || c.fd < 0,
+            Option.None => true,
+        };
+        match s.conns.remove(pid) {
+            Option.Some(c0) => {
+                let c = c0
+                if !dead {
+                    // live connection stays open after the room ends
+                    c.room_code = ""
+                    c.faction = Option.None
+                    c.slot = Option.None
+                    c.cs = Option.None
+                    c.dropped_at = Option.None
+                    s.conns.insert(pid, c)
+                }
+            },
+            Option.None => (),
+        }
+    }
+    let _ = s.rooms.try_remove(ri)
+    log_info("room ${code} closed (ticks=${ticks} slow=${slow} max=${max_ms}ms)")
+}
+
+pub fn bytes_to_str(b: [u8]) -> Option<str> {
+    match (try std.text.from_utf8_slice(b)) {
+        std.Result.Ok(s) => Option.Some(move s),
+        std.Result.Err(_) => Option.None,
+    }
+}

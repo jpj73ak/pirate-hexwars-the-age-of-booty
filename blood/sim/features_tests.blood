@@ -1,0 +1,601 @@
+namespace booty.sim
+
+priv fn find_merchant_captain() -> booty.core.Captain {
+    let f: u32 = 0
+    while f < 8 {
+        let i: u64 = 0
+        while i < 6 {
+            let c = booty.core.captain(f, i)
+            if c.arch == "merchant" { return c }
+            i += 1
+        }
+        f += 1
+    }
+    booty.core.captain(0, 0)
+}
+
+// ------------------------------------------------------------------ 0.14 Deep Water: classes & ammo
+test "ship_classes_stats_costs_and_build_kinds" {
+    let keys: Vec<str> = []
+    for k in booty.core.CLASS_ORDER { keys.push(booty.core.class_key(k)) }
+    assert keys == ["sloop", "brig", "galleon"]
+    let sc = booty.core.class_info(.Sloop).cost
+    let bc = booty.core.class_info(.Brig).cost
+    let gc = booty.core.class_info(.Galleon).cost
+    assert sc == (60u32, 30u32)
+    assert bc == (90u32, 60u32)
+    assert gc == (160u32, 110u32)
+    let cfg = booty.core.Cfg { humans: 1, ai: 3, diff: 1, shipcls: 1, ..booty.core.Cfg.new() }
+    let w = World.new(cfg, 5, 999, .None)
+    let f = w.human_f[0]
+    let father_i: u64 = 0
+    let baby_i: u64 = 0
+    let ns = w.ships.len()
+    let i: u64 = 0
+    while i < ns {
+        if w.ships[i].captain.name == "Father Time" { father_i = i }
+        if w.ships[i].captain.name == "Baby New Year" { baby_i = i }
+        i += 1
+    }
+    assert w.ships[father_i].kind is .Galleon
+    assert w.ships[baby_i].kind is .Sloop
+    let cap = find_merchant_captain()
+    let hx = first_walkable(w)
+    let built_hp: Vec<i64> = []
+    for kind in booty.core.CLASS_ORDER {
+        w.res.insert(f, Res { gold: 999, wood: 999 })
+        let g0 = w.res_of(f).gold
+        let wd0 = w.res_of(f).wood
+        let n0 = w.ships.len()
+        assert w.commission(f, .None, kind)
+        let si = w.ships.len() - 1
+        let s = w.ships[si]
+        assert s.kind == kind
+        assert s.sails == 0 && s.cannons == 0 && s.hull == 0
+        assert w.ships.len() == n0 + 1
+        let row = class_row(kind)
+        assert g0 - w.res_of(f).gold == row.cost_g
+        assert wd0 - w.res_of(f).wood == row.cost_w
+        built_hp.push(s.max_hp)
+        let refship = w.make_ship(f, 5, .Some(hx), .Some(cap.clone()), .Some("probe"), kind)
+        let cls = class_row(kind)
+        assert refship.max_hp == (120.0 * cls.hull).to_i64()
+        assert (refship.speed - 0.85 * cls.speed).abs() < 0.000001
+        assert refship.ports == std.num.max(1, 2 + cls.ports).to_u32()
+        assert (refship.ball_dmg - 4.0 * cls.dmg).abs() < 0.000001
+        assert (refship.armor - cls.arm).abs() < 0.000001
+        assert refship.vision == 3 + cls.vis
+    }
+    assert built_hp[0] < built_hp[1]
+    assert built_hp[2] > built_hp[1]
+    let cfg0 = booty.core.Cfg { humans: 1, ai: 3, diff: 1, shipcls: 0, ..booty.core.Cfg.new() }
+    let w0 = World.new(cfg0, 5, 999, .None)
+    let f0 = w0.human_f[0]
+    for s in w0.ships { assert s.kind is .Brig }
+    w0.res.insert(f0, Res { gold: 999, wood: 999 })
+    let g0 = w0.res_of(f0).gold
+    let n0 = w0.ships.len()
+    assert w0.commission(f0, .None, .Galleon)
+    assert w0.ships.len() == n0 + 1
+    assert w0.ships[w0.ships.len() - 1].kind is .Brig
+    assert g0 - w0.res_of(f0).gold == 90
+    assert w0.apply(Cmd.Build { f: f0, town: .None, kind: .Sloop }) == CmdOutcome.Bool(true)
+    assert w0.ships[w0.ships.len() - 1].kind is .Brig
+    let probe = w0.make_ship(f0, 6, .Some(hx), .Some(cap.clone()), .Some("p"), .Sloop)
+    assert probe.kind is .Brig
+}
+
+test "ammo_command_validates_and_cfg_disables" {
+    let keys: Vec<str> = []
+    for k in booty.core.AMMO_ORDER { keys.push(booty.core.ammo_key(k)) }
+    assert keys == ["round", "chain", "grape", "mortar"]
+    let cfg = booty.core.Cfg { humans: 1, ai: 1, diff: 1, ..booty.core.Cfg.new() }
+    let w = World.new(cfg, 5, 999, .None)
+    let f = w.human_f[0]
+    let si = first_ship_of(w, f)
+    let fi = first_ship_not(w, f)
+    let sid = w.ships[si].sid
+    let fsid = w.ships[fi].sid
+    assert w.apply(Cmd.Ammo { f: f, sids: [sid], kind: .Mortar }) == CmdOutcome.Count(1)
+    assert w.ships[si].ammo is .Mortar
+    assert w.apply(Cmd.Ammo { f: f, sids: [sid], kind: .Mortar }) == CmdOutcome.Count(0)
+    assert w.ships[si].ammo is .Mortar
+    assert w.apply(Cmd.Ammo { f: f, sids: [fsid], kind: .Chain }) == CmdOutcome.Count(0)
+    assert w.ships[fi].ammo is .Round
+    assert w.apply(Cmd.Ammo { f: f, sids: [sid], kind: .Chain }) == CmdOutcome.Count(1)
+    assert w.ships[si].ammo is .Chain
+    let cfg0 = booty.core.Cfg { humans: 1, ai: 1, diff: 1, ammo: 0, ..booty.core.Cfg.new() }
+    let w0 = World.new(cfg0, 5, 999, .None)
+    let f0 = w0.human_f[0]
+    let s0 = first_ship_of(w0, f0)
+    let sid0 = w0.ships[s0].sid
+    assert w0.apply(Cmd.Ammo { f: f0, sids: [sid0], kind: .Grape }) == CmdOutcome.Count(0)
+    assert w0.ships[s0].ammo is .Round
+    let ti: u64 = 0
+    let town_i: u64 = 0
+    let found = false
+    while ti < w0.towns.len() {
+        if w0.towns[ti].owner != f0 { town_i = ti; found = true; break }
+        ti += 1
+    }
+    assert found
+    w0.salvo(s0.to_u32(), Target.Town(town_i.to_u32()))
+    for p in w0.projectiles { assert p.ammo is .Round }
+    let a = w0.ship_find_target(s0.to_u32(), 3)
+    let b = w0.ship_find_target(s0.to_u32(), 1)
+    assert a == b
+}
+
+test "chain_shot_chills_and_reduces_hull_damage" {
+    let cfg = booty.core.Cfg { humans: 1, ai: 1, diff: 1, ..booty.core.Cfg.new() }
+    let w = World.new(cfg, 5, 999, .None)
+    let f = w.human_f[0]
+    let src = first_ship_of(w, f)
+    let tgt = first_ship_not(w, f)
+    w.ships[src].ammo = .Round
+    w.ships[tgt].ammo = .Round
+    let base_reload = w.reload_time(tgt.to_u32())
+    w.ships[tgt].hp = 100.0
+    let p = w.spawn_projectile(Src.Ship(src.to_u32()), Target.Ship(tgt.to_u32()), w.ships[src].pos, 10.0, f, ShotSpec { delay: 0.0, miss: false, firework: false, ammo: .Chain })
+    w.projectiles[p.to_u64()].t = 1.0
+    w.projectile_update(p, 0.001)
+    let dmg_chain = 100.0 - w.ships[tgt].hp
+    assert (dmg_chain - 10.0 * 0.6 * (1.0 - w.ships[tgt].armor)).abs() < 0.0001
+    assert w.ships[tgt].chill_t == 6.0
+    assert (w.reload_time(tgt.to_u32()) - base_reload * 1.3).abs() < 0.0001
+    w.ships[tgt].hp = 100.0
+    w.ships[tgt].chill_t = 0.0
+    let p2 = w.spawn_projectile(Src.Ship(src.to_u32()), Target.Ship(tgt.to_u32()), w.ships[src].pos, 10.0, f, ShotSpec { delay: 0.0, miss: false, firework: false, ammo: .Round })
+    w.projectiles[p2.to_u64()].t = 1.0
+    w.projectile_update(p2, 0.001)
+    let dmg_round = 100.0 - w.ships[tgt].hp
+    assert (dmg_round - 10.0 * (1.0 - w.ships[tgt].armor)).abs() < 0.0001
+    assert (dmg_chain - dmg_round * 0.6).abs() < 0.0001
+    w.ships[src].ammo = .Chain
+    let base: f64 = if w.ships[src].captain.arch == "stoic" { 1.45 * 0.95 } else { 1.8 * 0.95 }
+    assert (w.reload_time(src.to_u32()) - base).abs() < 0.0001
+    w.ships[src].ammo = .Round
+    let base2: f64 = if w.ships[src].captain.arch == "stoic" { 1.45 } else { 1.8 }
+    assert (w.reload_time(src.to_u32()) - base2).abs() < 0.0001
+}
+
+test "grape_splash_hits_adjacent_enemy_ship" {
+    let cfg = booty.core.Cfg { humans: 1, ai: 1, diff: 1, ..booty.core.Cfg.new() }
+    let w = World.new(cfg, 5, 999, .None)
+    let f = w.human_f[0]
+    let ai_f = w.ais.keys()[0]
+    let src = first_ship_of(w, f)
+    let foes: Vec<u32> = []
+    let ns = w.ships.len()
+    let i: u64 = 0
+    while i < ns {
+        if w.ships[i].faction == ai_f { foes.push(i.to_u32()) }
+        i += 1
+    }
+    assert foes.len() >= 3
+    let keys = w.grid.cells.keys()
+    let spot_h = keys[0]
+    let spot_n = keys[0]
+    let spot_d = keys[0]
+    let found = false
+    for h in keys {
+        if !w.grid.walkable(h) { continue }
+        let nopt: Option<booty.core.Hex> = .None
+        for n in booty.core.nbrs(h) { if w.grid.walkable(n) { nopt = .Some(n); break } }
+        if nopt is .None { continue }
+        let cells = w.grid.radius_cells(h, 2)
+        let dopt: Option<booty.core.Hex> = .None
+        for x in cells {
+            if booty.core.hdist(x, h) == 2 && w.grid.walkable(x) { dopt = .Some(x); break }
+        }
+        if dopt is .None { continue }
+        spot_h = h
+        spot_n = nopt ?? h
+        spot_d = dopt ?? h
+        found = true
+        break
+    }
+    assert found
+    let e1 = foes[0]
+    let e2 = foes[1]
+    let e3 = foes[2]
+    w.ships[e1.to_u64()].hex = spot_h
+    w.ships[e1.to_u64()].pos = booty.core.hex_center(spot_h)
+    w.ships[e1.to_u64()].hp = 100.0
+    w.ships[e1.to_u64()].path = []
+    w.ships[e1.to_u64()].moving = false
+    w.ships[e2.to_u64()].hex = spot_n
+    w.ships[e2.to_u64()].pos = booty.core.hex_center(spot_n)
+    w.ships[e2.to_u64()].hp = 100.0
+    w.ships[e2.to_u64()].path = []
+    w.ships[e2.to_u64()].moving = false
+    w.ships[e3.to_u64()].hex = spot_d
+    w.ships[e3.to_u64()].pos = booty.core.hex_center(spot_d)
+    w.ships[e3.to_u64()].hp = 100.0
+    w.ships[e3.to_u64()].path = []
+    w.ships[e3.to_u64()].moving = false
+    assert booty.core.hdist(w.ships[e1.to_u64()].hex, w.ships[e2.to_u64()].hex) == 1
+    assert booty.core.hdist(w.ships[e1.to_u64()].hex, w.ships[e3.to_u64()].hex) == 2
+    let p = w.spawn_projectile(Src.Ship(src.to_u32()), Target.Ship(e1), w.ships[src].pos, 10.0, f, ShotSpec { delay: 0.0, miss: false, firework: false, ammo: .Grape })
+    w.projectiles[p.to_u64()].off = (0.0, 0.0)
+    w.projectiles[p.to_u64()].t = 1.0
+    w.projectile_update(p, 0.001)
+    assert (100.0 - w.ships[e1.to_u64()].hp - 10.0 * 0.55 * (1.0 - w.ships[e1.to_u64()].armor)).abs() < 0.0001
+    assert (100.0 - w.ships[e2.to_u64()].hp - 10.0 * 0.45 * (1.0 - w.ships[e2.to_u64()].armor)).abs() < 0.0001
+    assert w.ships[e3.to_u64()].hp == 100.0
+}
+
+test "mortar_standoff_stationary_fixed_impact_and_town_damage" {
+    let cfg = booty.core.Cfg { humans: 1, ai: 1, diff: 1, ..booty.core.Cfg.new() }
+    let w = World.new(cfg, 5, 999, .None)
+    let f = w.human_f[0]
+    let s = first_ship_of(w, f)
+    let far = find_hex(w, w.ships[s].hex, 12) ?? w.ships[s].hex
+    let ns = w.ships.len()
+    let j: u64 = 0
+    while j < ns {
+        if j != s {
+            w.ships[j].hex = far
+            w.ships[j].pos = booty.core.hex_center(far)
+            w.ships[j].path = []
+            w.ships[j].moving = false
+        }
+        j += 1
+    }
+    let pick_t: Option<u32> = .None
+    let nt = w.towns.len()
+    let ti: u64 = 0
+    while ti < nt {
+        if w.towns[ti].owner == booty.core.NEUTRAL {
+            let cells = w.grid.radius_cells(w.towns[ti].hex, 3)
+            for h in cells {
+                if booty.core.hdist(h, w.towns[ti].hex) == 3 && w.grid.walkable(h) {
+                    w.ships[s].hex = h
+                    w.ships[s].pos = booty.core.hex_center(h)
+                    w.ships[s].path = []
+                    w.ships[s].moving = false
+                    w.ships[s].mode = .None
+                    if w.ship_find_target(s.to_u32(), 3) == .Some(Target.Town(ti.to_u32())) {
+                        pick_t = .Some(ti.to_u32())
+                        break
+                    }
+                }
+            }
+        }
+        if pick_t is .Some(_) { break }
+        ti += 1
+    }
+    assert pick_t is .Some(_)
+    let town_i = pick_t ?? 0
+    w.ships[s].ammo = .Mortar
+    w.ships[s].cd = 0.0
+    w.projectiles = []
+    let mh = w.ships[s].max_hp.to_f64()
+    w.ships[s].hp = mh
+    w.update(1.0 / 30.0)
+    let shots: Vec<u32> = []
+    let np = w.projectiles.len()
+    let pi: u64 = 0
+    while pi < np {
+        let p = w.projectiles[pi]
+        if p.ammo is .Mortar && p.target == Target.Town(town_i) { shots.push(pi.to_u32()) }
+        pi += 1
+    }
+    assert !shots.is_empty()
+    let expected_reload: f64 = (if w.ships[s].captain.arch == "stoic" { 1.45 } else { 1.8 }) * 2.2
+    assert (w.ships[s].cd - expected_reload).abs() < 0.0001
+    let p0i = shots[0].to_u64()
+    let fixed = w.projectiles[p0i].aim(w)
+    assert w.projectiles[p0i].fixed == .Some(fixed)
+    let old_pos = w.towns[town_i.to_u64()].pos
+    w.towns[town_i.to_u64()].pos = (old_pos.0 + 300.0, old_pos.1 + 300.0)
+    assert w.projectiles[p0i].aim(w) == fixed
+    w.towns[town_i.to_u64()].pos = old_pos
+    w.ships[s].cd = 0.0
+    w.projectiles = []
+    let nxt = w.ships[s].hex
+    for n in booty.core.nbrs(w.ships[s].hex) { if w.grid.walkable(n) { nxt = n; break } }
+    w.ships[s].path = [nxt]
+    w.ships[s].moving = false
+    w.update(1.0 / 30.0)
+    let mortar_moving: u32 = 0
+    for p in w.projectiles { if p.ammo is .Mortar { mortar_moving += 1 } }
+    assert mortar_moving == 0
+    assert (w.ships[s].cd - (-1.0 / 30.0)).abs() < 0.00001
+    w.ships[s].path = []
+    w.ships[s].moving = false
+    w.ships[s].mode = .None
+    let hp0 = w.towns[town_i.to_u64()].hp
+    let pm = w.spawn_projectile(Src.Ship(s.to_u32()), Target.Town(town_i), w.ships[s].pos, 10.0, f, ShotSpec { delay: 0.0, miss: false, firework: false, ammo: .Mortar })
+    w.projectiles[pm.to_u64()].t = 1.0
+    w.projectile_update(pm, 0.001)
+    assert (hp0 - w.towns[town_i.to_u64()].hp - 10.0 * 2.0 * 0.5).abs() < 0.0001
+    let hp1 = w.towns[town_i.to_u64()].hp
+    let pr = w.spawn_projectile(Src.Ship(s.to_u32()), Target.Town(town_i), w.ships[s].pos, 10.0, f, ShotSpec { delay: 0.0, miss: false, firework: false, ammo: .Round })
+    w.projectiles[pr.to_u64()].t = 1.0
+    w.projectile_update(pr, 0.001)
+    assert (hp1 - w.towns[town_i.to_u64()].hp - 10.0 * 0.5).abs() < 0.0001
+}
+
+test "salvo_muzzle_events_carry_ammo" {
+    let cfg = booty.core.Cfg { humans: 1, ai: 1, diff: 1, ..booty.core.Cfg.new() }
+    let w = World.new(cfg, 5, 999, .None)
+    let f = w.human_f[0]
+    let s = first_ship_of(w, f)
+    let town_i: u64 = 0
+    let nt = w.towns.len()
+    let ti: u64 = 0
+    while ti < nt {
+        if w.towns[ti].owner != f { town_i = ti; break }
+        ti += 1
+    }
+    assert w.ships[s].ports >= 2
+    w.ships[s].ammo = .Chain
+    w.projectiles = []
+    let _ = w.pop_events()
+    w.salvo(s.to_u32(), Target.Town(town_i.to_u32()))
+    assert !w.projectiles.is_empty()
+    for p in w.projectiles { assert p.ammo is .Chain }
+    let k: u32 = 0
+    while k < 6 { w.update(1.0 / 30.0); k += 1 }
+    let ev = w.pop_events()
+    let mz: u32 = 0
+    let all_chain = true
+    for e in ev {
+        if e.kind() == "muzzle" {
+            match e { .Muzzle { ammo, .. } => { mz += 1; if !(ammo is .Chain) { all_chain = false } }, _ => {} }
+        }
+    }
+    assert mz > 0
+    assert all_chain
+    w.ships[s].ammo = .Grape
+    w.projectiles = []
+    w.salvo(s.to_u32(), Target.Town(town_i.to_u32()))
+    assert !w.projectiles.is_empty()
+    for p in w.projectiles {
+        assert p.ammo is .Grape
+        assert (p.dur - 0.45).abs() < 0.000000001
+    }
+}
+
+test "ai_commission_picks_class" {
+    // case 1: sloop
+    let cfg = booty.core.Cfg { humans: 1, ai: 1, diff: 1, ..booty.core.Cfg.new() }
+    let w = World.new(cfg, 5, 999, .None)
+    let ai_f = w.ais.keys()[0]
+    w.time = 10.0
+    w.res.insert(ai_f, Res { gold: 130, wood: 70 })
+    let a0 = w.ais.get_cloned(ai_f) ?? EnemyAI.new(ai_f, 0.0)
+    w.ais.insert(ai_f, EnemyAI { f: ai_f, buy_t: 0.0, build_t: a0.build_t, built_fort: 0, built_tower: 0 })
+    let n0 = w.ships.len()
+    w.ai_tick(ai_f, 0.01)
+    assert w.ships.len() == n0 + 1
+    assert w.ships[w.ships.len() - 1].kind is .Sloop
+    assert w.res_of(ai_f).gold == 70 && w.res_of(ai_f).wood == 40
+    // case 2: brig
+    let w2 = World.new(cfg, 5, 999, .None)
+    let aif2 = w2.ais.keys()[0]
+    w2.time = 10.0
+    w2.res.insert(aif2, Res { gold: 200, wood: 100 })
+    w2.ais.insert(aif2, EnemyAI { f: aif2, buy_t: 0.0, build_t: 10.0, built_fort: 0, built_tower: 0 })
+    let n2 = w2.ships.len()
+    w2.ai_tick(aif2, 0.01)
+    assert w2.ships.len() == n2 + 1
+    assert w2.ships[w2.ships.len() - 1].kind is .Brig
+    assert w2.res_of(aif2).gold == 110 && w2.res_of(aif2).wood == 40
+    // case 3: galleon
+    let w3 = World.new(cfg, 5, 999, .None)
+    let aif3 = w3.ais.keys()[0]
+    w3.time = 100.0
+    w3.res.insert(aif3, Res { gold: 230, wood: 150 })
+    w3.ais.insert(aif3, EnemyAI { f: aif3, buy_t: 0.0, build_t: 10.0, built_fort: 0, built_tower: 0 })
+    let n3 = w3.ships.len()
+    w3.ai_tick(aif3, 0.01)
+    assert w3.ships.len() == n3 + 1
+    assert w3.ships[w3.ships.len() - 1].kind is .Galleon
+    assert w3.res_of(aif3).gold == 70 && w3.res_of(aif3).wood == 40
+    let mine: Vec<u32> = []
+    let ns = w3.ships.len()
+    let i: u64 = 0
+    while i < ns {
+        if w3.ships[i].faction == aif3 { mine.push(i.to_u32()) }
+        i += 1
+    }
+    let gals: u32 = 0
+    for mi in mine { if w3.ships[mi.to_u64()].kind is .Galleon { gals += 1 } }
+    assert gals == 2
+    w3.res.insert(aif3, Res { gold: 300, wood: 200 })
+    assert w3.ai_pick_kind(aif3, mine) is .Brig
+    w3.res.insert(aif3, Res { gold: 200, wood: 150 })
+    let one: Vec<u32> = [mine[0]]
+    assert w3.ai_pick_kind(aif3, one) is .Sloop
+    assert w3.ai_pick_kind(aif3, mine) is .Brig
+    // classic cfg
+    let cfg0 = booty.core.Cfg { humans: 1, ai: 1, diff: 1, shipcls: 0, ..booty.core.Cfg.new() }
+    let w4 = World.new(cfg0, 5, 999, .None)
+    let aif4 = w4.ais.keys()[0]
+    w4.time = 100.0
+    w4.res.insert(aif4, Res { gold: 300, wood: 200 })
+    w4.ais.insert(aif4, EnemyAI { f: aif4, buy_t: 0.0, build_t: 10.0, built_fort: 0, built_tower: 0 })
+    let n4 = w4.ships.len()
+    w4.ai_tick(aif4, 0.01)
+    assert w4.ships.len() == n4 + 1
+    assert w4.ships[w4.ships.len() - 1].kind is .Brig
+    assert w4.res_of(aif4).gold == 210 && w4.res_of(aif4).wood == 140
+}
+
+test "ai_pick_ammo_rules" {
+    let cfg = booty.core.Cfg { humans: 1, ai: 1, diff: 1, ..booty.core.Cfg.new() }
+    let w = World.new(cfg, 5, 999, .None)
+    let ai_f = w.ais.keys()[0]
+    let f = w.human_f[0]
+    let s: u64 = 0
+    let sfound = false
+    let ns = w.ships.len()
+    let i: u64 = 0
+    while i < ns {
+        if w.ships[i].faction == ai_f && !w.ships[i].holiday { s = i; sfound = true; break }
+        i += 1
+    }
+    assert sfound
+    let humans: Vec<u64> = []
+    let j: u64 = 0
+    while j < w.ships.len() {
+        if w.ships[j].faction == f { humans.push(j) }
+        j += 1
+    }
+    assert humans.len() >= 3
+    let t0hex = w.towns[0].hex
+    let keys = w.grid.cells.keys()
+    let h0 = keys[0]
+    for h in keys {
+        if w.grid.walkable(h) && booty.core.hdist(h, t0hex) > 4 { h0 = h; break }
+    }
+    w.ships[s].hex = h0
+    w.ships[s].pos = booty.core.hex_center(h0)
+    w.ships[s].path = []
+    w.ships[s].moving = false
+    let cells = w.grid.radius_cells(h0, 2)
+    let ring2: Vec<booty.core.Hex> = []
+    for h in cells {
+        let d = booty.core.hdist(h, h0)
+        if d >= 1 && d <= 2 && w.grid.walkable(h) { ring2.push(h) }
+    }
+    let far = find_hex(w, h0, 9) ?? h0
+    assert ring2.len() >= 2
+    w.ships[humans[0]].hex = ring2[0]
+    w.ships[humans[1]].hex = ring2[1]
+    w.ships[humans[2]].hex = far
+    w.ai_pick_ammo(ai_f, s.to_u32())
+    assert w.ships[s].ammo is .Grape
+    w.ai_update(ai_f, s.to_u32(), 0.0)
+    assert w.ships[s].ammo is .Grape
+    let nb = h0
+    for n in booty.core.nbrs(h0) { if w.grid.walkable(n) { nb = n; break } }
+    w.ships[humans[0]].hex = nb
+    w.ships[humans[0]].kind = .Sloop
+    w.recalc_ship(humans[0].to_u32())
+    let hm0 = w.ships[humans[0]].max_hp.to_f64()
+    w.ships[humans[0]].hp = hm0
+    w.ships[humans[1]].hex = far
+    w.ships[humans[2]].hex = far
+    w.ships[s].kind = .Brig
+    w.recalc_ship(s.to_u32())
+    assert w.ships[humans[0]].speed > w.ships[s].speed
+    assert w.ships[humans[0]].hp > w.ships[s].salvo_dmg * 1.5
+    w.ai_pick_ammo(ai_f, s.to_u32())
+    assert w.ships[s].ammo is .Chain
+    w.ships[s].kind = .Sloop
+    w.recalc_ship(s.to_u32())
+    w.ships[humans[0]].kind = .Brig
+    w.recalc_ship(humans[0].to_u32())
+    assert w.ships[humans[0]].speed < w.ships[s].speed
+    w.ai_pick_ammo(ai_f, s.to_u32())
+    assert w.ships[s].ammo is .Round
+    // mortar stand-off
+    let town_i: u64 = 0
+    let tfound = false
+    let nt = w.towns.len()
+    let ti: u64 = 0
+    while ti < nt {
+        if w.towns[ti].kind is .Home && w.towns[ti].orig_owner == f { town_i = ti; tfound = true; break }
+        ti += 1
+    }
+    assert tfound
+    let t2 = w.grid.radius_cells(w.towns[town_i].hex, 2)
+    let spot = w.towns[town_i].hex
+    for h in t2 {
+        if booty.core.hdist(h, w.towns[town_i].hex) == 2 && w.grid.walkable(h) { spot = h; break }
+    }
+    let keys2 = w.grid.cells.keys()
+    let far2 = keys2[0]
+    let f2found = false
+    for h in keys2 {
+        if w.grid.walkable(h) && booty.core.hdist(h, w.towns[town_i].hex) >= 8 && booty.core.hdist(h, spot) >= 8 {
+            far2 = h; f2found = true; break
+        }
+    }
+    assert f2found
+    let x: u64 = 0
+    while x < w.ships.len() {
+        let is_h = humans.contains(x);
+        let is_ai_other = w.ships[x].faction == ai_f && x != s;
+        if is_h || is_ai_other {
+            w.ships[x].hex = far2
+            w.ships[x].pos = booty.core.hex_center(far2)
+        }
+        x += 1
+    }
+    w.ships[s].hex = spot
+    w.ships[s].pos = booty.core.hex_center(spot)
+    w.ships[s].kind = .Brig
+    w.recalc_ship(s.to_u32())
+    w.ships[s].mode = .Some(.Attack)
+    w.ships[s].atk = .Some(Target.Town(town_i.to_u32()))
+    w.ai_pick_ammo(ai_f, s.to_u32())
+    assert w.ships[s].ammo is .Mortar
+    let def_h: Option<booty.core.Hex> = .None
+    for n in booty.core.nbrs(w.towns[town_i].hex) {
+        if w.grid.walkable(n) && booty.core.hdist(n, spot) >= 2 { def_h = .Some(n); break }
+    }
+    assert def_h is .Some(_)
+    w.ships[humans[0]].hex = def_h ?? far2
+    w.ai_pick_ammo(ai_f, s.to_u32())
+    assert w.ships[s].ammo is .Round
+    w.ships[humans[0]].hex = far2
+    let near_t = w.towns[town_i].hex
+    for n in booty.core.nbrs(w.towns[town_i].hex) { if w.grid.walkable(n) { near_t = n; break } }
+    w.ships[s].hex = near_t
+    w.ai_pick_ammo(ai_f, s.to_u32())
+    assert w.ships[s].ammo is .Round
+    let father_i: u64 = 0
+    let nsf = w.ships.len()
+    let q: u64 = 0
+    while q < nsf {
+        if w.ships[q].faction == ai_f && w.ships[q].holiday { father_i = q; break }
+        q += 1
+    }
+    w.ships[father_i].ammo = .Chain
+    w.ai_pick_ammo(ai_f, father_i.to_u32())
+    assert w.ships[father_i].ammo is .Round
+    // Easy AI keeps it simple
+    let cfg_easy = booty.core.Cfg { humans: 1, ai: 2, diff: 0, ..booty.core.Cfg.new() }
+    let w0 = World.new(cfg_easy, 5, 999, .None)
+    let s0: u64 = 0
+    let s0f = false
+    let nse = w0.ships.len()
+    let e: u64 = 0
+    while e < nse {
+        if w0.ais.contains(w0.ships[e].faction) && !w0.ships[e].holiday { s0 = e; s0f = true; break }
+        e += 1
+    }
+    assert s0f
+    let ai0 = w0.ships[s0].faction
+    let htown: u64 = 0
+    let nth = w0.towns.len()
+    let ht: u64 = 0
+    while ht < nth {
+        if w0.towns[ht].orig_owner == w0.human_f[0] { htown = ht; break }
+        ht += 1
+    }
+    w0.ships[s0].kind = .Brig
+    w0.recalc_ship(s0.to_u32())
+    w0.ships[s0].mode = .Some(.Attack)
+    w0.ships[s0].atk = .Some(Target.Town(htown.to_u32()))
+    w0.ai_pick_ammo(ai0, s0.to_u32())
+    assert !(w0.ships[s0].ammo is .Mortar)
+    // classic cfg: round only
+    let cfg_nom = booty.core.Cfg { humans: 1, ai: 1, diff: 1, ammo: 0, ..booty.core.Cfg.new() }
+    let w1 = World.new(cfg_nom, 5, 999, .None)
+    let ai1 = w1.ais.keys()[0]
+    let s1: u64 = 0
+    let ns1 = w1.ships.len()
+    let y: u64 = 0
+    while y < ns1 {
+        if w1.ships[y].faction != w1.human_f[0] && !w1.ships[y].holiday { s1 = y; break }
+        y += 1
+    }
+    w1.ships[s1].ammo = .Mortar
+    w1.ai_pick_ammo(ai1, s1.to_u32())
+    assert w1.ships[s1].ammo is .Round
+}

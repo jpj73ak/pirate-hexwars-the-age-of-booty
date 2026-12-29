@@ -1,0 +1,409 @@
+namespace booty.core
+
+// Tests for booty.core campaign data (booty/campaign.py + tests/test_campaign.py invariants).
+
+priv fn obj_matches(o: ChapterObjective, id: str, kind: str, need: u32, opt: bool) -> bool {
+    o.id == id && o.kind == kind && o.need == need && o.optional == opt
+}
+
+priv fn is_obj_kind(k: str) -> bool {
+    k == "capture" || k == "hold" || k == "dig" || k == "rescue" || k == "sink" || k == "discover" || k == "defend"
+}
+
+priv fn line_timed_at(ln: ChapterLine, at: f64) -> bool {
+    ln.at is .Some(v) && v == at
+}
+
+priv fn line_on_n(ln: ChapterLine, on: str, n: u32) -> bool {
+    ln.on is .Some(t) && t == on && (ln.n is .Some(c) && c == n)
+}
+
+priv fn line_on_plain(ln: ChapterLine, on: str) -> bool {
+    ln.on is .Some(t) && t == on && ln.n is .None
+}
+
+priv fn line_on_obj(ln: ChapterLine, id: str) -> bool {
+    ln.on is .Some(t) && t == "obj" && (ln.id is .Some(o) && o == id)
+}
+
+priv fn meta_obj_matches(m: MetaObjective, id: str, text: str, optional: u32) -> bool {
+    m.id == id && m.text == text && m.optional == optional
+}
+
+test "chapter order, lookup and unknown keys" {
+    assert CHAPTER_ORDER.len() == 8
+    assert CHAPTER_ORDER[0] == "ch1" && CHAPTER_ORDER[1] == "ch2" && CHAPTER_ORDER[2] == "ch3" && CHAPTER_ORDER[3] == "ch4"
+    assert CHAPTER_ORDER[4] == "ch5" && CHAPTER_ORDER[5] == "ch6" && CHAPTER_ORDER[6] == "ch7" && CHAPTER_ORDER[7] == "ch8"
+    let i: u64 = 0
+    while i < 8 {
+        let k = chapter_key_at(i)
+        assert k == CHAPTER_ORDER[i]
+        assert chapter_exists(k)
+        assert chapter(k) is .Some(_)
+        assert chapter_meta(k) is .Some(_)
+        i += 1
+    }
+    assert chapter_key_at(8) == ""
+    assert chapter_key_at(99) == ""
+    assert chapter("nope") is .None
+    assert chapter("") is .None
+    assert chapter("ch9") is .None
+    assert chapter_meta("nope") is .None
+    assert chapter_meta("") is .None
+    assert !chapter_exists("nope") && !chapter_exists("")
+}
+
+test "every chapter satisfies the campaign schema" {
+    let seeds = Vec.with_capacity<u64>(8)
+    for key in CHAPTER_ORDER {
+        let ch = chapter(key) ?? { assert false; return }
+        assert ch.key == key
+        assert chapter_exists(key)
+        assert ch.seed >= 1
+        seeds.push(ch.seed)
+        assert ch.ai == 1 || ch.ai == 2
+        assert ch.diff <= 2
+        assert ch.weather <= 1 && ch.wind <= 1 && ch.shipcls <= 1 && ch.ammo <= 1
+        assert ch.lose == "no_towns" || ch.lose == "never"
+        assert !ch.title.is_empty() && ch.title.len() <= 40
+        assert ch.sub.len() <= 80 && !ch.sub.is_empty()
+        assert ch.blurb.len() >= 40 && ch.blurb.len() <= 260
+        assert ch.brief.len() >= 120 && ch.brief.len() <= 800
+        assert ch.unlocks.starts_with("Unlocks:")
+
+        // ships: 1..6 valid classes; classic chapters force brigs
+        assert ch.ships.len() >= 1 && ch.ships.len() <= 6
+        for k in ch.ships {
+            let valid = k == .Sloop || k == .Brig || k == .Galleon
+            assert valid
+            if ch.shipcls == 0 {
+                assert k == .Brig
+            }
+        }
+
+        // objectives: 1..3, unique ids, known kinds, at least one required
+        assert ch.objectives.len() >= 1 && ch.objectives.len() <= 3
+        let required: u64 = 0
+        let j: u64 = 0
+        while j < ch.objectives.len() {
+            let o = ch.objectives[j]
+            assert is_obj_kind(o.kind)
+            assert o.need >= 1
+            assert !o.optional
+            assert o.text.len() > 0 && o.text.len() <= 60
+            assert o.id.len() > 0
+            if !o.optional { required += 1 }
+            let m: u64 = j + 1
+            while m < ch.objectives.len() {
+                assert ch.objectives[m].id != o.id
+                m += 1
+            }
+            j += 1
+        }
+        assert required >= 1
+
+        // lines: 4..8, known speakers, one voice at a time, opening and closing lines
+        assert ch.lines.len() >= 4 && ch.lines.len() <= 8
+        let opening = false
+        let closing = false
+        let p: u64 = 0
+        while p < ch.lines.len() {
+            let ln = ch.lines[p]
+            assert ln.who.len() > 0
+            assert captain_by_name(ln.who) is .Some(_)
+            assert ln.text.len() > 0 && ln.text.len() <= 200
+            if ln.at is .Some(at) {
+                assert ln.on is .None && ln.id is .None && ln.n is .None
+                assert at > 0.0 && at <= 60.0
+                if at >= 0.5 && at <= 3.0 { opening = true }
+                // unique opening times (one voice at a time)
+                let q: u64 = 0
+                while q < p {
+                    if ch.lines[q].at is .Some(other) {
+                        assert other != at
+                    }
+                    q += 1
+                }
+            } else if ln.on is .Some(trig) {
+                assert ln.at is .None
+                let ok_trig = trig == "start" || trig == "capture" || trig == "dig" || trig == "rescue" || trig == "sink" || trig == "obj"
+                assert ok_trig
+                if trig == "capture" || trig == "dig" || trig == "rescue" || trig == "sink" {
+                    assert ln.n is .Some(v) && v >= 1
+                    assert ln.id is .None
+                }
+                if trig == "obj" {
+                    assert ln.n is .None
+                    if ln.id is .Some(oid) {
+                        // the objective must exist in this chapter
+                        let found = false
+                        for o in ch.objectives {
+                            if o.id == oid { found = true }
+                        }
+                        assert found
+                        closing = true
+                    } else {
+                        assert false
+                    }
+                }
+            } else {
+                assert false
+            }
+            // no repeated line text
+            let t: u64 = 0
+            while t < p {
+                assert ch.lines[t].text != ln.text
+                t += 1
+            }
+            p += 1
+        }
+        assert opening
+        assert closing
+
+        // chapter_meta: public fields only, all objectives mirrored, humans_max capped at 6
+        let meta = chapter_meta(key) ?? { assert false; return }
+        assert meta.key == key
+        assert meta.title == ch.title && meta.sub == ch.sub && meta.blurb == ch.blurb && meta.brief == ch.brief
+        assert meta.unlocks == ch.unlocks
+        assert meta.ai == ch.ai
+        assert meta.humans_max == 6
+        assert meta.order is .None
+        assert meta.objectives.len() == ch.objectives.len()
+        let mi: u64 = 0
+        while mi < meta.objectives.len() {
+            let mo = meta.objectives[mi]
+            let co = ch.objectives[mi]
+            assert mo.id == co.id && mo.text == co.text
+            assert mo.optional == (if co.optional { 1 } else { 0 })
+            mi += 1
+        }
+    }
+    // every chapter has its own map seed
+    assert seeds.len() == 8
+    let a: u64 = 0
+    while a < 8 {
+        let b: u64 = a + 1
+        while b < 8 {
+            assert seeds[a] != seeds[b]
+            b += 1
+        }
+        a += 1
+    }
+}
+
+test "chapter 1 - The First Watch" {
+    let ch = chapter("ch1") ?? { assert false; return }
+    assert ch.title == "The First Watch"
+    assert ch.sub == "Learn the helm with Old Maggie Flint"
+    assert ch.seed == 1501 && ch.ai == 1 && ch.diff == 0
+    assert ch.weather == 0 && ch.wind == 0 && ch.shipcls == 0 && ch.ammo == 0
+    assert ch.gold == 120 && ch.wood == 80
+    assert ch.ships.len() == 3 && ch.ships[0] == .Brig && ch.ships[1] == .Brig && ch.ships[2] == .Brig
+    assert ch.lose == "no_towns"
+    assert ch.objectives.len() == 1 && obj_matches(ch.objectives[0], "watch", "capture", 2, false)
+    assert ch.objectives[0].text == "Capture 2 towns"
+    assert ch.lines.len() == 6
+    assert line_timed_at(ch.lines[0], 0.5) && ch.lines[0].who == "Old Maggie Flint"
+    assert ch.lines[0].text == "Easy now, captain. Calm sea and a kind dawn. Let's keep a good watch together."
+    assert line_timed_at(ch.lines[1], 1.6) && ch.lines[1].who == "Old Maggie Flint"
+    assert line_timed_at(ch.lines[2], 2.8) && ch.lines[2].who == "Blackheart Dredge"
+    assert line_on_n(ch.lines[3], "capture", 1) && ch.lines[3].who == "Old Maggie Flint"
+    assert line_on_n(ch.lines[4], "capture", 2) && ch.lines[4].who == "Old Maggie Flint"
+    assert line_on_obj(ch.lines[5], "watch") && ch.lines[5].who == "Old Maggie Flint"
+    assert ch.lines[5].text == "That's the watch kept. Rest easy tonight - tomorrow we sail into rougher weather."
+    assert ch.unlocks == "Unlocks: Chapter 2 - Bearing One Another's Burdens"
+    assert ch.blurb.contains("calm dawn") && ch.brief.contains("Psalm 127:1")
+}
+
+test "chapter 2 - Bearing One Another's Burdens" {
+    let ch = chapter("ch2") ?? { assert false; return }
+    assert ch.title == "Bearing One Another's Burdens"
+    assert ch.sub == "Hold the home harbor through the storm"
+    assert ch.seed == 1502 && ch.ai == 1 && ch.diff == 1
+    assert ch.weather == 1 && ch.wind == 0 && ch.shipcls == 1 && ch.ammo == 1
+    assert ch.gold == 110 && ch.wood == 80
+    assert ch.ships.len() == 3 && ch.ships[0] == .Brig && ch.ships[1] == .Brig && ch.ships[2] == .Sloop
+    assert ch.objectives.len() == 2
+    assert obj_matches(ch.objectives[0], "stand", "defend", 75, false)
+    assert ch.objectives[0].text == "Keep every home port for 75 seconds"
+    assert obj_matches(ch.objectives[1], "relief", "capture", 1, false)
+    assert ch.objectives[1].text == "Capture 1 town"
+    assert ch.lines.len() == 6
+    assert line_timed_at(ch.lines[0], 0.6) && ch.lines[0].who == "Old Maggie Flint"
+    assert line_timed_at(ch.lines[1], 1.8) && line_timed_at(ch.lines[2], 2.9) && ch.lines[2].who == "Blackheart Dredge"
+    assert line_on_n(ch.lines[3], "capture", 1)
+    assert line_on_obj(ch.lines[4], "stand") && line_on_obj(ch.lines[5], "relief")
+    assert ch.unlocks == "Unlocks: Chapter 3 - Where Your Treasure Is"
+    assert ch.brief.contains("Galatians 6:2")
+}
+
+test "chapter 3 - Where Your Treasure Is" {
+    let ch = chapter("ch3") ?? { assert false; return }
+    assert ch.title == "Where Your Treasure Is"
+    assert ch.sub == "Race for buried treasure on the turning wind"
+    assert ch.seed == 1503 && ch.ai == 1 && ch.diff == 1
+    assert ch.weather == 0 && ch.wind == 1 && ch.shipcls == 1 && ch.ammo == 1
+    assert ch.gold == 100 && ch.wood == 70
+    assert ch.ships.len() == 3 && ch.ships[2] == .Sloop
+    assert ch.objectives.len() == 2
+    assert obj_matches(ch.objectives[0], "hoards", "dig", 2, false)
+    assert obj_matches(ch.objectives[1], "port", "capture", 1, false)
+    assert ch.lines.len() == 8
+    assert line_timed_at(ch.lines[0], 0.6) && ch.lines[0].who == "Lucky Pim"
+    assert line_timed_at(ch.lines[1], 1.9) && ch.lines[1].who == "Lucky Pim"
+    assert line_timed_at(ch.lines[2], 3.0) && ch.lines[2].who == "One-Eye Gruff"
+    assert line_on_n(ch.lines[3], "dig", 1) && line_on_n(ch.lines[4], "dig", 2)
+    assert line_on_n(ch.lines[5], "capture", 1) && ch.lines[5].who == "Old Maggie Flint"
+    assert line_on_obj(ch.lines[6], "hoards") && line_on_obj(ch.lines[7], "port")
+    assert ch.unlocks == "Unlocks: Chapter 4 - The Least of These"
+    assert ch.brief.contains("Matthew 6:21")
+}
+
+test "chapter 4 - The Least of These" {
+    let ch = chapter("ch4") ?? { assert false; return }
+    assert ch.title == "The Least of These"
+    assert ch.sub == "Rescue storm castaways and shelter them well"
+    assert ch.seed == 1504 && ch.ai == 1 && ch.diff == 1
+    assert ch.weather == 1 && ch.wind == 1 && ch.shipcls == 1 && ch.ammo == 1
+    assert ch.gold == 110 && ch.wood == 80
+    assert ch.ships.len() == 3 && ch.ships[2] == .Sloop
+    assert ch.objectives.len() == 2
+    assert obj_matches(ch.objectives[0], "castaways", "rescue", 3, false)
+    assert obj_matches(ch.objectives[1], "shelter", "hold", 2, false)
+    assert ch.lines.len() == 7
+    assert line_timed_at(ch.lines[0], 0.6) && ch.lines[0].who == "Dr. Ines Vale"
+    assert line_timed_at(ch.lines[1], 1.8) && ch.lines[1].who == "Dr. Ines Vale"
+    assert line_timed_at(ch.lines[2], 3.0) && ch.lines[2].who == "Scarlett Vex"
+    assert line_on_n(ch.lines[3], "rescue", 1) && line_on_n(ch.lines[4], "rescue", 3)
+    assert line_on_obj(ch.lines[5], "shelter") && ch.lines[5].who == "Old Maggie Flint"
+    assert line_on_obj(ch.lines[6], "castaways") && ch.lines[6].who == "Dr. Ines Vale"
+    assert ch.unlocks == "Unlocks: Chapter 5 - A Strong Tower"
+    assert ch.brief.contains("Matthew 25:40")
+}
+
+test "chapter 5 - A Strong Tower" {
+    let ch = chapter("ch5") ?? { assert false; return }
+    assert ch.title == "A Strong Tower"
+    assert ch.sub == "Raise a fort beside the home island"
+    assert ch.seed == 1505 && ch.ai == 1 && ch.diff == 1
+    assert ch.weather == 0 && ch.wind == 1 && ch.shipcls == 1 && ch.ammo == 1
+    assert ch.gold == 160 && ch.wood == 120
+    assert ch.ships.len() == 3 && ch.ships[0] == .Brig && ch.ships[1] == .Galleon && ch.ships[2] == .Sloop
+    assert ch.objectives.len() == 2
+    assert obj_matches(ch.objectives[0], "ports", "capture", 2, false)
+    assert obj_matches(ch.objectives[1], "raiders", "sink", 2, false)
+    assert ch.lines.len() == 8
+    assert line_timed_at(ch.lines[0], 0.6) && ch.lines[0].who == "Barnaby Crook"
+    assert line_timed_at(ch.lines[1], 1.8) && ch.lines[1].who == "Cutter Bramwell"
+    assert line_timed_at(ch.lines[2], 3.0) && ch.lines[2].who == "Blackheart Dredge"
+    assert line_on_n(ch.lines[3], "capture", 1) && line_on_n(ch.lines[4], "sink", 1) && line_on_n(ch.lines[5], "sink", 2)
+    assert line_on_obj(ch.lines[6], "ports") && line_on_obj(ch.lines[7], "raiders")
+    assert ch.unlocks == "Unlocks: Chapter 6 - Blessed Are the Peacemakers"
+    assert ch.brief.contains("Proverbs 18:10")
+}
+
+test "chapter 6 - Blessed Are the Peacemakers" {
+    let ch = chapter("ch6") ?? { assert false; return }
+    assert ch.title == "Blessed Are the Peacemakers"
+    assert ch.sub == "Make peace between two quarrelling fleets"
+    assert ch.seed == 1506 && ch.ai == 2 && ch.diff == 1
+    assert ch.weather == 1 && ch.wind == 0 && ch.shipcls == 1 && ch.ammo == 1
+    assert ch.gold == 120 && ch.wood == 90
+    assert ch.ships.len() == 3 && ch.ships[2] == .Sloop
+    assert ch.objectives.len() == 2
+    assert obj_matches(ch.objectives[0], "anchorage", "hold", 3, false)
+    assert obj_matches(ch.objectives[1], "treaty", "capture", 3, false)
+    assert ch.lines.len() == 7
+    assert line_timed_at(ch.lines[0], 0.6) && ch.lines[0].who == "Old Maggie Flint"
+    assert line_timed_at(ch.lines[1], 1.5) && ch.lines[1].who == "Blackheart Dredge"
+    assert line_timed_at(ch.lines[2], 2.3) && ch.lines[2].who == "Lady Amethyst"
+    assert line_timed_at(ch.lines[3], 3.0) && ch.lines[3].who == "Old Maggie Flint"
+    assert line_on_n(ch.lines[4], "capture", 3)
+    assert line_on_obj(ch.lines[5], "anchorage") && ch.lines[5].who == "Lady Amethyst"
+    assert line_on_obj(ch.lines[6], "treaty") && ch.lines[6].who == "Blackheart Dredge"
+    assert ch.unlocks == "Unlocks: Chapter 7 - The Old Has Gone"
+    assert ch.brief.contains("Matthew 5:9")
+}
+
+test "chapter 7 - The Old Has Gone" {
+    let ch = chapter("ch7") ?? { assert false; return }
+    assert ch.title == "The Old Has Gone"
+    assert ch.sub == "Outlast Father Time and Baby New Year in the winter storm"
+    assert ch.seed == 1507 && ch.ai == 2 && ch.diff == 1
+    assert ch.weather == 1 && ch.wind == 1 && ch.shipcls == 1 && ch.ammo == 1
+    assert ch.gold == 130 && ch.wood == 100
+    assert ch.ships.len() == 3 && ch.ships[0] == .Brig && ch.ships[1] == .Brig && ch.ships[2] == .Galleon
+    assert ch.objectives.len() == 3
+    assert obj_matches(ch.objectives[0], "home", "defend", 60, false)
+    assert obj_matches(ch.objectives[1], "towns", "capture", 2, false)
+    assert obj_matches(ch.objectives[2], "sunk", "sink", 3, false)
+    assert ch.lines.len() == 8
+    assert line_timed_at(ch.lines[0], 0.6) && ch.lines[0].who == "Old Maggie Flint"
+    assert line_timed_at(ch.lines[1], 1.6) && ch.lines[1].who == "Father Time"
+    assert line_timed_at(ch.lines[2], 2.4) && ch.lines[2].who == "Baby New Year"
+    assert line_timed_at(ch.lines[3], 3.0) && ch.lines[3].who == "Old Maggie Flint"
+    assert line_on_n(ch.lines[4], "capture", 2) && line_on_n(ch.lines[5], "sink", 3)
+    assert line_on_obj(ch.lines[6], "home") && ch.lines[6].who == "Baby New Year"
+    assert line_on_obj(ch.lines[7], "sunk") && ch.lines[7].who == "Old Maggie Flint"
+    assert ch.unlocks == "Unlocks: Chapter 8 - Grace Abounds"
+    assert ch.brief.contains("2 Corinthians 5:17")
+}
+
+test "chapter 8 - Grace Abounds" {
+    let ch = chapter("ch8") ?? { assert false; return }
+    assert ch.title == "Grace Abounds"
+    assert ch.sub == "One last free-for-all for the whole bay"
+    assert ch.seed == 1508 && ch.ai == 2 && ch.diff == 2
+    assert ch.weather == 1 && ch.wind == 1 && ch.shipcls == 1 && ch.ammo == 1
+    assert ch.gold == 160 && ch.wood == 120
+    assert ch.ships.len() == 3 && ch.ships[0] == .Galleon && ch.ships[1] == .Brig && ch.ships[2] == .Brig
+    assert ch.objectives.len() == 2
+    assert obj_matches(ch.objectives[0], "crown", "hold", 5, false)
+    assert obj_matches(ch.objectives[1], "keep", "defend", 90, false)
+    assert ch.lines.len() == 8
+    assert line_timed_at(ch.lines[0], 0.6) && ch.lines[0].who == "Old Maggie Flint"
+    assert line_timed_at(ch.lines[1], 1.6) && ch.lines[1].who == "Blackheart Dredge"
+    assert line_timed_at(ch.lines[2], 2.4) && ch.lines[2].who == "Lucky Pim"
+    assert line_timed_at(ch.lines[3], 3.0) && ch.lines[3].who == "Father Time"
+    assert line_on_n(ch.lines[4], "capture", 3)
+    assert line_on_obj(ch.lines[5], "keep") && ch.lines[5].who == "Old Maggie Flint"
+    assert line_on_obj(ch.lines[6], "crown") && ch.lines[6].who == "Blackheart Dredge"
+    assert line_on_obj(ch.lines[7], "crown") && ch.lines[7].who == "Old Maggie Flint"
+    assert ch.unlocks == "Unlocks: The Age of Booty - thank you for playing!"
+    assert ch.brief.contains("1 Timothy 1:15")
+}
+
+test "chapter_meta and catalog" {
+    let cat = catalog()
+    assert cat.len() == 8
+    let i: u64 = 0
+    while i < 8 {
+        let row = cat[i]
+        let key = CHAPTER_ORDER[i]
+        assert row.key == key
+        assert row.order is .Some(v) && v == i.to_u32() + 1
+        let ch = chapter(key) ?? { assert false; return }
+        let meta = chapter_meta(key) ?? { assert false; return }
+        assert row.title == meta.title && row.title == ch.title
+        assert row.sub == ch.sub && row.blurb == ch.blurb && row.brief == ch.brief
+        assert row.unlocks == ch.unlocks && row.ai == ch.ai && row.humans_max == 6
+        assert row.objectives.len() == ch.objectives.len()
+        i += 1
+    }
+    assert [cat[0].order, cat[1].order, cat[7].order].len() == 3
+
+    let m1 = chapter_meta("ch1") ?? { assert false; return }
+    assert m1.key == "ch1" && m1.title == "The First Watch"
+    assert m1.objectives.len() == 1
+    assert meta_obj_matches(m1.objectives[0], "watch", "Capture 2 towns", 0)
+    assert m1.ai == 1 && m1.humans_max == 6 && m1.order is .None
+    assert m1.brief == (chapter("ch1") ?? { assert false; return }).brief
+    assert m1.sub.len() <= 80 && m1.title.len() <= 40
+
+    let m7 = chapter_meta("ch7") ?? { assert false; return }
+    assert m7.key == "ch7" && m7.ai == 2 && m7.humans_max == 6 && m7.order is .None
+    assert m7.objectives.len() == 3
+    assert meta_obj_matches(m7.objectives[0], "home", "Keep every home port for 60 seconds", 0)
+    assert meta_obj_matches(m7.objectives[2], "sunk", "Sink 3 enemy ships", 0)
+    assert m7.unlocks == "Unlocks: Chapter 8 - Grace Abounds"
+}

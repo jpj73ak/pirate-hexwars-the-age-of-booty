@@ -14,6 +14,7 @@ Design (server-authoritative):
 import math, json
 from .core import *
 from .data import CAPTAINS, RESCUED, HOLIDAY
+from .campaign import chapter_meta
 
 PROTO = 1
 MAX_MSG = 16384                 # bytes a client may send in one message
@@ -67,8 +68,16 @@ def sanitize(faction, raw):
             s = _sids(a[0]); return None if s is None else (n, faction, s)
         if n == 'upgrade' and len(a) == 2:
             s = _sids(a[0]); return None if s is None or a[1] not in KINDS else (n, faction, s, a[1])
-        if n == 'build' and len(a) == 1:
-            t = None if a[0] is None else _int(a[0], 0, 64); return None if a[0] is not None and t is None else (n, faction, t)
+        if n == 'build' and len(a) in (1, 2):
+            t = None if a[0] is None else _int(a[0], 0, 64)
+            if a[0] is not None and t is None: return None
+            if len(a) == 2:
+                k = a[1]; return None if k not in CLASSES else (n, faction, t, k)
+            return (n, faction, t)
+        if n == 'ammo' and len(a) == 2:
+            s = _sids(a[0]); return None if s is None or a[1] not in AMMO else (n, faction, s, a[1])
+        if n == 'build_struct' and len(a) == 2:
+            h = _hexc(a[1]); return None if a[0] not in STRUCTS or h is None else (n, faction, a[0], h)
         if n == 'fortify' and len(a) == 1:
             t = _int(a[0], 0, 64); return None if t is None else (n, faction, t)
         if n == 'parley' and len(a) <= 1:
@@ -110,8 +119,9 @@ def build_welcome(world, faction, names, room):
             'cells': ''.join(TERRAIN_CODE[world.grid.cells[h]] for h in ix.order),
             'art_seed': world.art_seed, 'you': faction, 'factions': world.factions, 'human_f': world.human_f,
             'team': world.team, 'diff': world.diff, 'n_towns': len(world.towns), 'names': names,
-            'cfg': {k: world.cfg.get(k, 0) for k in ('humans', 'ai', 'allies', 'aiteam', 'diff')},
-            'wrecks': [ix.idx[c] for c, _ in world.grid.wreck_list]}
+            'cfg': {k: world.cfg.get(k, ('' if k == 'chapter' else 0)) for k in ('humans', 'ai', 'allies', 'aiteam', 'diff', 'chat', 'shipcls', 'ammo', 'weather', 'wind', 'chapter')},
+            'wrecks': [ix.idx[c] for c, _ in world.grid.wreck_list], 'whirls': [ix.idx[h] for h in world.whirls if h in ix.idx],
+            'chap': chapter_meta(world.chap) if world.scenario else None}
 
 
 class ConnState:
@@ -161,11 +171,15 @@ def build_state(world, cs, events):
         if not own and (not s.alive or s.hex not in vis) and not (not s.alive and s.sink_t > 0 and s.hex in vis): continue
         d = {'id': s.sid, 'f': s.faction, 'i': s.idx, 'x': _r1(s.pos[0]), 'y': _r1(s.pos[1]), 'h': round(s.heading, 2), 'hp': round(s.hp, 1), 'mh': s.max_hp,
              'sa': s.sails, 'ca': s.cannons, 'hu': s.hull, 'al': 1 if s.alive else 0, 'st': round(s.sink_t, 2), 'fl': 1 if s.flash > 0 else 0,
-             'mv': 1 if s.moving else 0, 'nm': s.name, 'cp': s.captain.name, 'ch': round(s.chill_t, 1)}
+             'mv': 1 if s.moving else 0, 'nm': s.name, 'cp': s.captain.name, 'ch': round(s.chill_t, 1), 'cl': s.kind}
         if own:
+            d['am'] = s.ammo
             d['rt'] = round(s.respawn_t, 1); d['md'] = s.mode or ''
             d['pa'] = [list(h) for h in s.path[:40]]
             d['sp'] = round(s.speed, 2); d['sv'] = round(s.salvo_dmg, 1); d['ar'] = round(s.armor, 3); d['bd'] = round(s.ball_dmg, 2); d['vn'] = s.vision
+            d['cd'] = round(max(0.0, s.cd), 2)
+            tgt = s.atk if s.mode == 'attack' else (s.guard if s.mode == 'guard' else (s.quest if s.mode == 'quest' else None))
+            if tgt is not None and getattr(tgt, 'pos', None) is not None: d['goal'] = [_r1(tgt.pos[0]), _r1(tgt.pos[1])]
         ships.append(d)
     known = set(fog.known) if fog else set()
     newtowns = []; towns = []
@@ -183,11 +197,25 @@ def build_state(world, cs, events):
         if m.kind == 'treasure' and not k: continue
         if m.kind != 'treasure' and m.hex not in vis: continue
         missions.append([m.id, m.kind, m.hex[0], m.hex[1], m.name, round(m.prog, 1), 1 if m.big else 0, m.need, 1 if k else 0])
+    strows = []
+    if world.structs and fog:
+        for st in world.structs:
+            if st.hex not in fog.expl: continue
+            vok = st.hex in vis
+            strows.append([st.id, st.hex[0], st.hex[1], st.kind, st.owner if vok else fog.seen_st.get(st.id, NEUTRAL), round(st.hp, 1) if vok else 0, 1 if vok else 0])
     res = {str(m): [int(world.res[m]['gold']), int(world.res[m]['wood'])] for m in mates if m in world.res}
     msg = {'t': 's', 'tm': round(world.time, 2), 'ships': ships, 'towns': towns, 'nt': newtowns, 'missions': missions, 'gifts': gifts, 'res': res,
            'team': world.team, 'dom': {str(k): [round(v, 1), world.team_tally(k)] for k, v in world.dom.items()},
            'sunk': world.stats['sunk'], 'rescued': world.rescued, 'ais': list(world.ais),
            'lw': [ix.idx[c] for c in world.grid.looted if fog and c in vis and c in ix.idx]}
+    if strows: msg['st'] = strows
+    if world.cfg.get('weather', 0) or world.cfg.get('wind', 0):
+        wx = {}
+        if world.cfg.get('weather', 0): wx['storm'] = [[round(x), round(y), round(r)] for x, y, r in world.storm_cells()]
+        if world.cfg.get('wind', 0): wx['wind'] = round(world.wind_angle(), 3)
+        msg['wx'] = wx
+    if world.scenario is not None:
+        msg['obj'] = [[o['id'], min(int(o.get('prog', 0)), o.get('need', 1)), o.get('need', 1), 1 if o.get('done') else 0] for o in world.objectives]
     p = world.pending.get(f)
     if p: msg['pend'] = [p['frm'], round(p['t'], 1)]
     if world.out.get(f, 0) > 0: msg['out'] = [world.out_to.get(f), round(world.out[f], 1)]

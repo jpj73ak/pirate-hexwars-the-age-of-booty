@@ -1,0 +1,786 @@
+namespace booty.core
+
+// Pure constants, hex math and helpers ported from booty/core.py.
+// Positions are plain (f64, f64) tuples; hexes are `Hex`; colours are `Rgb`.
+
+// ------------------------------------------------------------------ constants
+
+/// 2 * pi.
+pub const TAU: f64 = 6.283185307179586
+/// Hex radius in pixels.
+pub const HEX: f64 = 40.0
+/// Map columns and rows.
+pub const COLS: i32 = 54
+pub const ROWS: i32 = 32
+/// Map margin in pixels.
+pub const MARGIN: f64 = 70.0
+/// sqrt(3).
+pub const SQ3: f64 = 1.7320508075688772
+/// World size in pixels: `int(2 * MARGIN + 2 * HEX + HEX * 1.5 * (COLS - 1))` and
+/// `int(2 * MARGIN + HEX * SQ3 * (ROWS + 1))`.
+pub const WORLD_W: f64 = 3400.0
+pub const WORLD_H: f64 = 2426.0
+/// Maximum fleets in a match.
+pub const MAX_PLAYERS: u32 = 8
+/// Faction ids: PLAYER (blue) is 0, ENEMY (red) is 1, NEUTRAL is 8.
+pub const PLAYER: u32 = 0
+pub const ENEMY: u32 = 1
+pub const NEUTRAL: u32 = MAX_PLAYERS
+
+/// Slot order for human captains (lobby colours and starting homes).
+pub const HUM_ORDER: [u32; 8] = [0, 2, 1, 3, 4, 5, 6, 7]
+/// Preferred computer fleet colours after the humans.
+pub const AI_ORDER: [u32; 8] = [1, 3, 0, 2, 4, 5, 6, 7]
+
+/// Rule constants.
+pub const WIN_TOWNS: u32 = 7
+pub const RESPAWN: f64 = 10.0
+pub const INCOME_EVERY: f64 = 6.0
+pub const MAX_TIER: u32 = 3
+pub const MAX_SHIPS: u64 = 6
+/// A team must hold round(WIN_SHARE * n_towns) towns (+1 per ally) to start the hold timer.
+pub const WIN_SHARE: f64 = 0.55
+/// Domination hold time in seconds.
+pub const HOLD: f64 = 20.0
+
+/// Gameplay cut scenes are OFF by default.
+pub const ANGELS_AT: f64 = -1.0
+pub const ANGELS_CHAPTERS: [f64; 8] = [0.0, 7.5, 15.0, 23.0, 31.0, 39.0, 46.5, 54.0]
+pub const ANGELS_DUR: f64 = 54.0
+/// Manual/test scheduling only.
+pub const CUTSCENE_AT: f64 = -1.0
+pub const CUTSCENE_SPEED: f64 = 0.8
+pub const CUTSCENE_STORY_CHAPTERS: [f64; 9] = [0.0, 7.0, 16.5, 33.0, 46.0, 55.5, 68.0, 84.5, 95.5]
+/// STORY chapters stretched by 1 / CUTSCENE_SPEED, rounded to 3 decimals like Python.
+pub const CUTSCENE_CHAPTERS: [f64; 9] = [0.0, 8.75, 20.625, 41.25, 57.5, 69.375, 85.0, 105.625, 119.375]
+pub const CUTSCENE_DUR: f64 = 119.375
+
+/// Classic ship cost (gold, wood).
+pub const SHIP_COST: (u32, u32) = (90, 60)
+/// Sailing within this many hexes of another captain allows a parley.
+pub const PARLEY_RANGE: i32 = 7
+/// Events that count as hostile for the "hostile event" alert rule.
+pub const HOSTILE_EV: [str; 6] = ["attack", "kill", "sink", "capture", "hit", "low"]
+/// Water colours.
+pub const SEA_DEEP: Rgb = Rgb { r: 20, g: 84, b: 148 }
+pub const SEA_SHALLOW: Rgb = Rgb { r: 72, g: 196, b: 196 }
+/// Whirlpool hexes slow ships to 55 %.
+pub const WHIRL_SLOW: f64 = 0.55
+/// Drifting storm cells (pixels radius, ~2.6 hexes).
+pub const STORM_N: u32 = 3
+pub const STORM_R: f64 = 210.0
+/// Inside a storm: speed x.8 and reload x1.2.
+pub const STORM_SLOW: f64 = 0.8
+pub const STORM_RELOAD: f64 = 1.2
+/// Trade wind: +-15 % speed, slowly turning (rad/s).
+pub const WIND_BONUS: f64 = 0.15
+pub const WIND_TURN: f64 = 0.02
+/// Sprite supersampling factor.
+pub const K: u32 = 3
+
+// ------------------------------------------------------------------ basic types
+
+/// Axial hex coordinate.
+@derive(Copy, Eq, Hash, Show)
+pub struct Hex {
+    pub q: i32
+    pub r: i32
+}
+
+/// A colour channel triple (0..255).
+@derive(Copy, Eq, Show)
+pub struct Rgb {
+    pub r: u8
+    pub g: u8
+    pub b: u8
+}
+
+/// An optional named point (positions elsewhere are plain `(f64, f64)` tuples).
+@derive(Copy, Show)
+pub struct Pt {
+    pub x: f64
+    pub y: f64
+}
+
+/// The six axial hex neighbour offsets, in Python DIRS order.
+pub const DIRS: [Hex; 6] = [
+    Hex { q: 1, r: 0 },
+    Hex { q: 1, r: -1 },
+    Hex { q: 0, r: -1 },
+    Hex { q: -1, r: 0 },
+    Hex { q: -1, r: 1 },
+    Hex { q: 0, r: 1 },
+]
+
+// ------------------------------------------------------------------ enums
+
+/// Ship classes ('sloop', 'brig', 'galleon').
+@derive(Copy, Eq, Hash, Show)
+pub enum ShipClass {
+    Sloop
+    Brig
+    Galleon
+}
+
+/// Ammunition kinds ('round', 'chain', 'grape', 'mortar').
+@derive(Copy, Eq, Hash, Show)
+pub enum AmmoKind {
+    Round
+    Chain
+    Grape
+    Mortar
+}
+
+/// Island structure kinds ('fort', 'tower', 'dock').
+@derive(Copy, Eq, Hash, Show)
+pub enum StructKind {
+    Fort
+    Tower
+    Dock
+}
+
+/// Ship upgrade tracks ('sails', 'cannons', 'hull').
+@derive(Copy, Eq, Hash, Show)
+pub enum UpgradeKind {
+    Sails
+    Cannons
+    Hull
+}
+
+/// Map cell terrain ('sea', 'island', 'reef', 'wreck', 'town').
+@derive(Copy, Eq, Hash, Show)
+pub enum Terrain {
+    Sea
+    Island
+    Reef
+    Wreck
+    Town
+}
+
+/// Town kinds ('home', 'port', 'lair').
+@derive(Copy, Eq, Hash, Show)
+pub enum TownKind {
+    Home
+    Port
+    Lair
+}
+
+// ------------------------------------------------------------------ class / ammo / struct / upgrade / diff tables
+
+pub const CLASS_ORDER: [ShipClass; 3] = [ShipClass.Sloop, ShipClass.Brig, ShipClass.Galleon]
+pub const AMMO_ORDER: [AmmoKind; 4] = [AmmoKind.Round, AmmoKind.Chain, AmmoKind.Grape, AmmoKind.Mortar]
+pub const STRUCT_ORDER: [StructKind; 3] = [StructKind.Fort, StructKind.Tower, StructKind.Dock]
+pub const UPGRADE_ORDER: [UpgradeKind; 3] = [UpgradeKind.Sails, UpgradeKind.Cannons, UpgradeKind.Hull]
+
+/// CLASSES[kind]: name, hull, speed, ports (extra ports), arm (armor), vis (vision), dmg, cost (gold, wood).
+@derive(Eq, Show)
+pub struct ClassInfo {
+    pub name: str
+    pub hull: f64
+    pub speed: f64
+    pub ports: i32
+    pub arm: f64
+    pub vis: i32
+    pub dmg: f64
+    pub cost: (u32, u32)
+}
+
+pub fn class_info(k: ShipClass) -> ClassInfo {
+    match k {
+        .Sloop => ClassInfo { name: "Sloop", hull: 0.72, speed: 1.28, ports: -1, arm: 0.0, vis: 1, dmg: 0.85, cost: (60, 30) }
+        .Brig => ClassInfo { name: "Brig", hull: 1.0, speed: 1.0, ports: 0, arm: 0.0, vis: 0, dmg: 1.0, cost: (90, 60) }
+        .Galleon => ClassInfo { name: "Galleon", hull: 1.55, speed: 0.74, ports: 1, arm: 0.08, vis: 0, dmg: 1.1, cost: (160, 110) }
+    }
+}
+
+/// The CLASSES / CLASS_ORDER dict key of a ship class.
+pub fn class_key(k: ShipClass) -> str {
+    match k {
+        .Sloop => "sloop"
+        .Brig => "brig"
+        .Galleon => "galleon"
+    }
+}
+
+/// Parse a CLASSES key ('sloop', 'brig', 'galleon'); None for anything else.
+pub fn class_from_key(s: str) -> Option<ShipClass> {
+    match s {
+        "sloop" => .Some(.Sloop)
+        "brig" => .Some(.Brig)
+        "galleon" => .Some(.Galleon)
+        _ => .None
+    }
+}
+
+/// AMMO[kind]: name, reload multiplier, range (hexes), ship/town damage multipliers, slow seconds,
+/// splash multiplier and radius, whether it may fire while moving, flight seconds.
+@derive(Eq, Show)
+pub struct AmmoInfo {
+    pub name: str
+    pub reload: f64
+    pub rng: i32
+    pub ship: f64
+    pub town: f64
+    pub slow: f64
+    pub splash: f64
+    pub splash_r: i32
+    pub moving: bool
+    pub dur: f64
+}
+
+pub fn ammo_info(k: AmmoKind) -> AmmoInfo {
+    match k {
+        .Round => AmmoInfo { name: "Round shot", reload: 1.0, rng: 1, ship: 1.0, town: 1.0, slow: 0.0, splash: 0.0, splash_r: 0, moving: true, dur: 0.55 }
+        .Chain => AmmoInfo { name: "Chain shot", reload: 0.95, rng: 1, ship: 0.6, town: 0.2, slow: 6.0, splash: 0.0, splash_r: 0, moving: true, dur: 0.5 }
+        .Grape => AmmoInfo { name: "Grape shot", reload: 0.9, rng: 1, ship: 0.55, town: 0.3, slow: 0.0, splash: 0.45, splash_r: 1, moving: true, dur: 0.45 }
+        .Mortar => AmmoInfo { name: "Mortar", reload: 2.2, rng: 3, ship: 0.7, town: 2.0, slow: 0.0, splash: 0.5, splash_r: 1, moving: false, dur: 1.25 }
+    }
+}
+
+pub fn ammo_key(k: AmmoKind) -> str {
+    match k {
+        .Round => "round"
+        .Chain => "chain"
+        .Grape => "grape"
+        .Mortar => "mortar"
+    }
+}
+
+pub fn ammo_from_key(s: str) -> Option<AmmoKind> {
+    match s {
+        "round" => .Some(.Round)
+        "chain" => .Some(.Chain)
+        "grape" => .Some(.Grape)
+        "mortar" => .Some(.Mortar)
+        _ => .None
+    }
+}
+
+/// STRUCTS[kind]: name, cost (gold, wood), hp, range, balls per salvo, dmg per ball, reload seconds,
+/// vision radius.
+@derive(Eq, Show)
+pub struct StructInfo {
+    pub name: str
+    pub cost: (u32, u32)
+    pub hp: i32
+    pub range: i32
+    pub balls: i32
+    pub dmg: i32
+    pub reload: f64
+    pub vision: i32
+}
+
+pub fn struct_info(k: StructKind) -> StructInfo {
+    match k {
+        .Fort => StructInfo { name: "Island fort", cost: (120, 80), hp: 260, range: 3, balls: 2, dmg: 6, reload: 2.2, vision: 4 }
+        .Tower => StructInfo { name: "Watchtower", cost: (60, 40), hp: 160, range: 0, balls: 0, dmg: 0, reload: 0.0, vision: 6 }
+        .Dock => StructInfo { name: "Harbour", cost: (90, 70), hp: 200, range: 0, balls: 0, dmg: 0, reload: 0.0, vision: 4 }
+    }
+}
+
+pub fn struct_key(k: StructKind) -> str {
+    match k {
+        .Fort => "fort"
+        .Tower => "tower"
+        .Dock => "dock"
+    }
+}
+
+pub fn struct_from_key(s: str) -> Option<StructKind> {
+    match s {
+        "fort" => .Some(.Fort)
+        "tower" => .Some(.Tower)
+        "dock" => .Some(.Dock)
+        _ => .None
+    }
+}
+
+pub fn terrain_key(t: Terrain) -> str {
+    match t {
+        .Sea => "sea"
+        .Island => "island"
+        .Reef => "reef"
+        .Wreck => "wreck"
+        .Town => "town"
+    }
+}
+
+pub fn terrain_from_key(s: str) -> Option<Terrain> {
+    match s {
+        "sea" => .Some(.Sea)
+        "island" => .Some(.Island)
+        "reef" => .Some(.Reef)
+        "wreck" => .Some(.Wreck)
+        "town" => .Some(.Town)
+        _ => .None
+    }
+}
+
+pub fn town_kind_key(k: TownKind) -> str {
+    match k {
+        .Home => "home"
+        .Port => "port"
+        .Lair => "lair"
+    }
+}
+
+pub fn town_kind_from_key(s: str) -> Option<TownKind> {
+    match s {
+        "home" => .Some(.Home)
+        "port" => .Some(.Port)
+        "lair" => .Some(.Lair)
+        _ => .None
+    }
+}
+
+/// UPGRADES[kind]: key ('sails'), display name ('Sails') and effect text ('Speed').
+@derive(Eq, Show)
+pub struct UpgradeInfo {
+    pub key: str
+    pub name: str
+    pub desc: str
+}
+
+pub fn upgrade_info(k: UpgradeKind) -> UpgradeInfo {
+    match k {
+        .Sails => UpgradeInfo { key: "sails", name: "Sails", desc: "Speed" }
+        .Cannons => UpgradeInfo { key: "cannons", name: "Cannons", desc: "Damage" }
+        .Hull => UpgradeInfo { key: "hull", name: "Hull", desc: "Armor" }
+    }
+}
+
+pub fn upgrade_key(k: UpgradeKind) -> str {
+    match k {
+        .Sails => "sails"
+        .Cannons => "cannons"
+        .Hull => "hull"
+    }
+}
+
+pub fn upgrade_name(k: UpgradeKind) -> str {
+    upgrade_info(k).name
+}
+
+pub fn upgrade_desc(k: UpgradeKind) -> str {
+    upgrade_info(k).desc
+}
+
+pub fn upgrade_from_key(s: str) -> Option<UpgradeKind> {
+    match s {
+        "sails" => .Some(.Sails)
+        "cannons" => .Some(.Cannons)
+        "hull" => .Some(.Hull)
+        _ => .None
+    }
+}
+
+/// DIFFS[diff] (0 Easy, 1 Normal, 2 Hard): AI income/damage/speed/hp multipliers, reaction time,
+/// starting ships, first buy/upgrade delay, ship limit.
+@derive(Eq, Show)
+pub struct Diff {
+    pub name: str
+    pub income: f64
+    pub dmg: f64
+    pub speed: f64
+    pub react: f64
+    pub ships: u32
+    pub buy: f64
+    pub upg: f64
+    pub hp: f64
+    pub maxships: u32
+}
+
+pub const DIFF_COUNT: u32 = 3
+
+/// DIFFS lookup; out-of-range difficulty clamps to Easy/Hard instead of trapping.
+pub fn diff_info(d: u32) -> Diff {
+    if d == 1 {
+        Diff { name: "Normal", income: 0.8, dmg: 0.85, speed: 0.92, react: 1.4, ships: 3, buy: 45.0, upg: 55.0, hp: 1.0, maxships: 5 }
+    } else if d >= 2 {
+        Diff { name: "Hard", income: 1.1, dmg: 1.05, speed: 1.0, react: 1.0, ships: 3, buy: 20.0, upg: 20.0, hp: 1.0, maxships: 6 }
+    } else {
+        Diff { name: "Easy", income: 0.55, dmg: 0.65, speed: 0.8, react: 2.4, ships: 2, buy: 80.0, upg: 120.0, hp: 0.85, maxships: 4 }
+    }
+}
+
+/// The DIFFS table as an array (index 0..2).
+pub fn diff_at(d: u64) -> Diff {
+    diff_info(d.to_u32())
+}
+
+pub fn diff_name(d: u32) -> str {
+    diff_info(d).name
+}
+
+// ------------------------------------------------------------------ factions
+
+/// Faction colours (0..7 fleets, 8 neutral), indexable directly.
+pub const FCOL: [Rgb; 9] = [
+    Rgb { r: 72, g: 140, b: 255 },
+    Rgb { r: 232, g: 66, b: 66 },
+    Rgb { r: 84, g: 200, b: 104 },
+    Rgb { r: 178, g: 112, b: 240 },
+    Rgb { r: 242, g: 182, b: 54 },
+    Rgb { r: 54, g: 204, b: 196 },
+    Rgb { r: 244, g: 128, b: 48 },
+    Rgb { r: 240, g: 110, b: 170 },
+    Rgb { r: 165, g: 165, b: 172 },
+]
+
+pub const FDARK: [Rgb; 9] = [
+    Rgb { r: 30, g: 70, b: 160 },
+    Rgb { r: 150, g: 28, b: 34 },
+    Rgb { r: 34, g: 116, b: 58 },
+    Rgb { r: 102, g: 50, b: 160 },
+    Rgb { r: 150, g: 98, b: 18 },
+    Rgb { r: 20, g: 110, b: 114 },
+    Rgb { r: 150, g: 66, b: 18 },
+    Rgb { r: 142, g: 48, b: 98 },
+    Rgb { r: 95, g: 95, b: 100 },
+]
+
+pub const FNAME: [str; 9] = ["Blue", "Red", "Green", "Violet", "Gold", "Teal", "Orange", "Rose", "Neutral"]
+
+pub const FLEET: [str; 8] = [
+    "Blue Fleet", "Crimson Fleet", "Emerald Fleet", "Violet Fleet", "Gold Fleet", "Teal Fleet", "Orange Fleet", "Rose Fleet",
+]
+
+/// FCOL[f] with the neutral colour for any out-of-range faction id.
+pub fn fcol(f: u32) -> Rgb {
+    if f < 9 { FCOL[f.to_u64()] } else { FCOL[8] }
+}
+
+/// FDARK[f] with the neutral dark colour for any out-of-range faction id.
+pub fn fdark(f: u32) -> Rgb {
+    if f < 9 { FDARK[f.to_u64()] } else { FDARK[8] }
+}
+
+/// FNAME[f] ("Blue", "Red", ... "Neutral") for any faction id.
+pub fn fname(f: u32) -> str {
+    if f < 9 { FNAME[f.to_u64()].clone() } else { FNAME[8].clone() }
+}
+
+/// FLEET[f] ("Blue Fleet", ... "Rose Fleet"); "Neutral Fleet" for faction ids without a fleet name.
+pub fn fleet_name(f: u32) -> str {
+    if f < 8 {
+        FLEET[f.to_u64()].clone()
+    } else if f < 9 {
+        let s = FNAME[f.to_u64()].clone()
+        s.push(" Fleet")
+        s
+    } else {
+        "Neutral Fleet"
+    }
+}
+
+/// True when `ev` is one of HOSTILE_EV (attack, kill, sink, capture, hit, low).
+pub fn is_hostile_ev(ev: str) -> bool {
+    ev == "attack" || ev == "kill" || ev == "sink" || ev == "capture" || ev == "hit" || ev == "low"
+}
+
+// ------------------------------------------------------------------ homes
+
+priv const HOMES2: [(f64, f64); 2] = [(0.04, 0.5), (0.96, 0.5)]
+priv const HOMES3: [(f64, f64); 3] = [(0.05, 0.25), (0.05, 0.75), (0.95, 0.5)]
+priv const HOMES4: [(f64, f64); 4] = [(0.06, 0.14), (0.06, 0.86), (0.94, 0.14), (0.94, 0.86)]
+priv const HOMES5: [(f64, f64); 5] = [(0.06, 0.14), (0.06, 0.86), (0.94, 0.14), (0.94, 0.86), (0.05, 0.50)]
+priv const HOMES6: [(f64, f64); 6] = [(0.06, 0.14), (0.06, 0.86), (0.94, 0.14), (0.94, 0.86), (0.05, 0.50), (0.95, 0.50)]
+priv const HOMES7: [(f64, f64); 7] = [(0.06, 0.14), (0.06, 0.86), (0.94, 0.14), (0.94, 0.86), (0.05, 0.50), (0.95, 0.50), (0.50, 0.08)]
+priv const HOMES8: [(f64, f64); 8] = [(0.06, 0.14), (0.06, 0.86), (0.94, 0.14), (0.94, 0.86), (0.05, 0.50), (0.95, 0.50), (0.50, 0.08), (0.50, 0.92)]
+
+/// HOMES[count] as ordered (fx, fy) fractions of the map; count is clamped to 2..8.
+/// `count` is the number of fleets (len(factions) in the Python server).
+pub fn homes(count: u64) -> Vec<(f64, f64)> {
+    if count <= 2 {
+        push_pairs(HOMES2)
+    } else if count >= 8 {
+        push_pairs(HOMES8)
+    } else {
+        match count {
+            3 => push_pairs(HOMES3),
+            4 => push_pairs(HOMES4),
+            5 => push_pairs(HOMES5),
+            6 => push_pairs(HOMES6),
+            _ => push_pairs(HOMES7),
+        }
+    }
+}
+
+priv fn push_pairs(xs: [(f64, f64)]) -> Vec<(f64, f64)> {
+    let v = Vec.with_capacity<(f64, f64)>(xs.len())
+    for p in xs {
+        v.push(p)
+    }
+    v
+}
+
+/// Number of home spots: HOMES[count] length (count clamped to 2..8).
+pub fn home_count(count: u64) -> u64 {
+    if count < 2 { 2 } else if count > 8 { 8 } else { count }
+}
+
+/// HOMES[count][i] (count clamped to 2..8, i wrapped).
+pub fn home_at(count: u64, i: u64) -> (f64, f64) {
+    if count <= 2 {
+        HOMES2[i % 2]
+    } else if count >= 8 {
+        HOMES8[i % 8]
+    } else {
+        match count {
+            3 => HOMES3[i % 3],
+            4 => HOMES4[i % 4],
+            5 => HOMES5[i % 5],
+            6 => HOMES6[i % 6],
+            _ => HOMES7[i % 7],
+        }
+    }
+}
+
+// ------------------------------------------------------------------ cfg
+
+/// Lobby / match configuration (Python Cfg dict keys the server cares about).
+/// Defaults are DEFAULT_CFG: 1 human, 1 AI, classic rules (shipcls=1, ammo=1), weather/wind off, free play.
+@derive(Eq, Show)
+pub struct Cfg {
+    pub humans: u32 = 1
+    pub ai: u32 = 1
+    pub allies: u32 = 0
+    pub aiteam: u32 = 0
+    pub diff: u32 = 0
+    pub listed: u32 = 0
+    pub chat: u32 = 1
+    pub shipcls: u32 = 1
+    pub ammo: u32 = 1
+    pub weather: u32 = 0
+    pub wind: u32 = 0
+    pub chapter: str = ""
+}
+
+/// A fresh configuration equal to DEFAULT_CFG. Override fields with struct update:
+/// `Cfg { humans: 3, ai: 2, chapter: "ch2", ..Cfg.new() }`.
+pub fn Cfg.new() -> Cfg {
+    Cfg {}
+}
+
+/// DEFAULT_CFG (chapter "" = free play, otherwise "ch1".."ch8").
+pub const DEFAULT_CFG: Cfg = Cfg {
+    humans: 1,
+    ai: 1,
+    allies: 0,
+    aiteam: 0,
+    diff: 0,
+    listed: 0,
+    chat: 1,
+    shipcls: 1,
+    ammo: 1,
+    weather: 0,
+    wind: 0,
+    chapter: "",
+}
+
+// ------------------------------------------------------------------ math helpers
+
+pub fn clamp(v: f64, a: f64, b: f64) -> f64 {
+    if v < a { a } else if v > b { b } else { v }
+}
+
+pub fn lerp(a: f64, b: f64, t: f64) -> f64 {
+    a + (b - a) * t
+}
+
+/// mix(c1, c2, t): per-channel `int(lerp(...))`, like Python.
+pub fn mix(c1: Rgb, c2: Rgb, t: f64) -> Rgb {
+    Rgb {
+        r: lerp(c1.r.to_f64(), c2.r.to_f64(), t).to_u8(),
+        g: lerp(c1.g.to_f64(), c2.g.to_f64(), t).to_u8(),
+        b: lerp(c1.b.to_f64(), c2.b.to_f64(), t).to_u8(),
+    }
+}
+
+/// shade(c, f): per-channel `clamp(int(v * f), 0, 255)`, like Python.
+pub fn shade(c: Rgb, f: f64) -> Rgb {
+    Rgb { r: shade_channel(c.r, f), g: shade_channel(c.g, f), b: shade_channel(c.b, f) }
+}
+
+priv fn shade_channel(v: u8, f: f64) -> u8 {
+    let x = v.to_f64() * f
+    if x <= 0.0 { 0 } else if x >= 255.0 { 255 } else { x.to_u8() }
+}
+
+/// ang_lerp(a, b, t): shortest-arc interpolation of two angles.
+pub fn ang_lerp(a: f64, b: f64, t: f64) -> f64 {
+    let pi = 3.141592653589793
+    let raw = b - a + pi
+    // Python `%` on floats is floored modulo.
+    let m = raw - TAU * (raw / TAU).floor()
+    let d = m - pi
+    a + d * clamp(t, 0.0, 1.0)
+}
+
+// ------------------------------------------------------------------ hex math
+
+/// Hex distance: `(abs(dq) + abs(dr) + abs(dq + dr)) // 2`.
+pub fn hdist(a: Hex, b: Hex) -> i32 {
+    let dq = a.q - b.q
+    let dr = a.r - b.r
+    (dq.abs() + dr.abs() + (dq + dr).abs()) / 2
+}
+
+/// The six neighbours of `h`, in DIRS order.
+pub fn nbrs(h: Hex) -> [Hex; 6] {
+    [
+        Hex { q: h.q + 1, r: h.r },
+        Hex { q: h.q + 1, r: h.r - 1 },
+        Hex { q: h.q, r: h.r - 1 },
+        Hex { q: h.q - 1, r: h.r },
+        Hex { q: h.q - 1, r: h.r + 1 },
+        Hex { q: h.q, r: h.r + 1 },
+    ]
+}
+
+/// Pixel centre of a hex: `(MARGIN + HEX + HEX * 1.5 * q, MARGIN + HEX * SQ3 * (r + q / 2 + 0.5))`.
+pub fn hex_center(h: Hex) -> (f64, f64) {
+    let q = h.q.to_f64()
+    let r = h.r.to_f64()
+    (MARGIN + HEX + HEX * 1.5 * q, MARGIN + HEX * SQ3 * (r + q / 2.0 + 0.5))
+}
+
+/// Python `round(float)` (round half to even) as an integer.
+pub fn py_round(x: f64) -> i32 {
+    let f = x.floor()
+    let diff = x - f
+    let fi = f.to_i32()
+    if diff > 0.5 {
+        fi + 1
+    } else if diff < 0.5 {
+        fi
+    } else if fi % 2 == 0 {
+        fi
+    } else {
+        fi + 1
+    }
+}
+
+/// pixel_to_hex(p): the axial hex under a pixel position (matches Python's cube rounding).
+pub fn pixel_to_hex(p: (f64, f64)) -> Hex {
+    let x = (p.0 - MARGIN - HEX) / HEX
+    let y = (p.1 - MARGIN) / HEX - SQ3 / 2.0
+    let q = 2.0 / 3.0 * x
+    let r = -1.0 / 3.0 * x + SQ3 / 3.0 * y
+    let s = -q - r
+    let rq0 = py_round(q)
+    let rr0 = py_round(r)
+    let rs0 = py_round(s)
+    let dq = (rq0.to_f64() - q).abs()
+    let dr = (rr0.to_f64() - r).abs()
+    let ds = (rs0.to_f64() - s).abs()
+    let rq = rq0
+    let rr = rr0
+    if dq > dr && dq > ds {
+        rq = -rr0 - rs0
+    } else if dr > ds {
+        rr = -rq0 - rs0
+    }
+    Hex { q: rq, r: rr }
+}
+
+priv fn hex_corner(c: (f64, f64), s: f64, i: i32) -> (f64, f64) {
+    let a = (60 * i).to_f64() * (3.141592653589793 / 180.0)
+    (c.0 + s * a.cos(), c.1 + s * a.sin())
+}
+
+/// hex_poly(c, s): the six corners of a hexagon centred at `c` with radius `s` (pass HEX for a cell).
+pub fn hex_poly(c: (f64, f64), s: f64) -> [(f64, f64); 6] {
+    [
+        hex_corner(c, s, 0),
+        hex_corner(c, s, 1),
+        hex_corner(c, s, 2),
+        hex_corner(c, s, 3),
+        hex_corner(c, s, 4),
+        hex_corner(c, s, 5),
+    ]
+}
+
+/// hex_poly at the standard HEX radius.
+pub fn hex_poly_default(c: (f64, f64)) -> [(f64, f64); 6] {
+    hex_poly(c, HEX)
+}
+
+/// hull_w(t, B): half-width of a ship hull profile at t in [0, 1].
+pub fn hull_w(t: f64, b: f64) -> f64 {
+    if t >= 0.5 {
+        let u = (t - 0.5) / 0.5
+        let inner = 1.0 - u.pow(1.8)
+        let m: f64 = if inner > 0.0 { inner } else { 0.0 }
+        b * m.pow(0.7)
+    } else {
+        let u = (0.5 - t) / 0.5
+        b * (0.6 + 0.4 * (1.0 - u * u))
+    }
+}
+
+/// Ship drawing dimensions from the upgrade levels (core.py ShipDims).
+@derive(Copy, Eq, Show)
+pub struct ShipDims {
+    pub L: f64
+    pub B: f64
+    pub ports: i32
+}
+
+/// ShipDims(hull, cannons, sails, kind).
+pub fn ShipDims.new(hull: i32, cannons: i32, sails: i32, kind: ShipClass) -> ShipDims {
+    let cl = class_info(kind)
+    let k0: f64 = match kind {
+        .Sloop => 0.84
+        .Galleon => 1.24
+        _ => 1.0
+    }
+    let k1: f64 = match kind {
+        .Sloop => 0.86
+        .Galleon => 1.24
+        _ => 1.0
+    }
+    let L = (44.0 + 4.0 * hull.to_f64() + 2.0 * sails.to_f64()) * k0
+    let B = (11.0 + 1.4 * hull.to_f64()) * k1
+    let ports = 2 + cannons + cl.ports
+    ShipDims { L: L, B: B, ports: if ports > 1 { ports } else { 1 } }
+}
+
+/// port_x(i): x offset of gun port i along the hull.
+pub fn ShipDims.port_x(d: ShipDims, i: i32) -> f64 {
+    let a = -d.L * 0.26
+    let b = d.L * 0.22
+    let denom: i32 = if d.ports - 1 > 1 { d.ports - 1 } else { 1 }
+    lerp(a, b, i.to_f64() / denom.to_f64())
+}
+
+/// port_local(i, side): (x, y) of gun port i relative to the hull centre; side is +1 or -1.
+pub fn ShipDims.port_local(d: ShipDims, i: i32, side: f64) -> (f64, f64) {
+    let x = d.port_x(i)
+    let t = (x + d.L / 2.0) / d.L
+    (x, side * (hull_w(t, d.B) + 3.0))
+}
+
+/// hull_poly(d, sx, sy, n): the closed outline of a hull (top edge left to right, then the bottom
+/// edge right to left). 2 * (n + 1) points.
+pub fn hull_poly(d: ShipDims, sx: f64, sy: f64, n: u64) -> Vec<(f64, f64)> {
+    let count = if n == 0 { 1 } else { n }
+    let top = Vec.with_capacity<(f64, f64)>(count + 1)
+    let i: u64 = 0
+    while i <= count {
+        let t = i.to_f64() / count.to_f64()
+        top.push(((-d.L / 2.0 + t * d.L) * sx, -hull_w(t, d.B) * sy))
+        i += 1
+    }
+    let out = Vec.with_capacity<(f64, f64)>(2 * (count + 1))
+    for p in top {
+        out.push(p)
+    }
+    let j = count + 1
+    while j > 0 {
+        j -= 1
+        let p = top[j]
+        out.push((p.0, -p.1))
+    }
+    out
+}

@@ -1,6 +1,6 @@
 // Mouse and keyboard control. Every action becomes one of the server's commands (src/protocol.ts); nothing is decided here.
-import { NEUTRAL, WORLD_H, WORLD_W, clamp, hdist, pixelToHex, type Hex } from './core';
-import type { Cmd } from './protocol';
+import { AMMO_ORDER, NEUTRAL, WORLD_H, WORLD_W, ammoInfo, clamp, hdist, pixelToHex, type Ammo, type Hex } from './core';
+import type { Cmd, ShipClass, StructKind } from './protocol';
 import type { Camera } from './camera';
 import type { MiniMap } from './minimap';
 import type { ClientWorld, ShipView } from './world';
@@ -27,7 +27,7 @@ export function parleyCommand(w: ClientWorld): Cmd {
   return hostile.length > 0 || allied.length === 0 ? ['parley', null] : ['break'];
 }
 
-export interface InputHooks { toggleHelp(): void; message(text: string): void; escape(): boolean; menu(): void }
+export interface InputHooks { toggleHelp(): void; message(text: string): void; escape(): boolean; menu(): void; select(): void; ammo(kind: Ammo): void; scoreboard(on: boolean): void }
 export type InputMode = 'mouse' | 'touch' | 'pad';
 interface Touch { x: number; y: number; sx: number; sy: number; t0: number; moved: boolean; ui: boolean; mini: boolean }
 
@@ -35,7 +35,7 @@ interface Touch { x: number; y: number; sx: number; sy: number; t0: number; move
 const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 
 export class Input {
-  selected = new Set<number>(); selTown: number | null = null; patrolArm = false;
+  selected = new Set<number>(); selTown: number | null = null; patrolArm = false; selHex: Hex | null = null;
   drag: { a: [number, number]; b: [number, number] } | null = null; miniDrag = false; panning = false;
   pointer: [number, number] = [0, 0]; pointerInside = false; keys = new Set<string>();
   mode: InputMode = 'mouse'; cursor: [number, number] = [400, 300]; padName = '';
@@ -44,6 +44,9 @@ export class Input {
   private lastPan: [number, number] = [0, 0];
   private touches = new Map<number, Touch>(); private pinch: { d: number; cx: number; cy: number } | null = null;
   private padPrev: boolean[] = []; private padHeld = false; private padStick = 0;
+  private groups: number[][] = [[], [], [], []];
+  private tabHeld = false; private tabT = 0;
+  private lastShipClick: { t: number; x: number; y: number; id: number } | null = null;
 
   constructor(private canvas: HTMLCanvasElement, private cam: Camera, private minimap: () => Rect, public world: ClientWorld, private hooks: InputHooks,
               private uiClick: (x: number, y: number, fire: boolean) => boolean = () => false, private mini: MiniMap | null = null) {
@@ -53,12 +56,13 @@ export class Input {
     c.addEventListener('pointerleave', () => { this.pointerInside = false; }); c.addEventListener('pointerenter', () => { this.pointerInside = true; });
     c.addEventListener('wheel', this.onWheel, { passive: false });
     window.addEventListener('keydown', this.onKeyDown); window.addEventListener('keyup', this.onKeyUp);
-    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('blur', () => { this.keys.clear(); if (this.tabHeld) { this.tabHeld = false; this.hooks.scoreboard(false); } });
     this.cursor = [cam.vw / 2, cam.vh / 2];
     // a phone or tablet (coarse primary pointer) is in touch mode from the very first frame, before anyone has touched it
     try { if (navigator.maxTouchPoints > 0 && window.matchMedia('(pointer: coarse)').matches) this.mode = 'touch'; } catch { /* old browser */ }
   }
   dispose() {
+    if (this.tabHeld) { this.tabHeld = false; this.hooks.scoreboard(false); }
     const c = this.canvas;
     c.removeEventListener('pointerdown', this.onDown); c.removeEventListener('pointermove', this.onMove); c.removeEventListener('pointerup', this.onUp); c.removeEventListener('pointercancel', this.onCancel);
     c.removeEventListener('wheel', this.onWheel); window.removeEventListener('keydown', this.onKeyDown); window.removeEventListener('keyup', this.onKeyUp);
@@ -76,13 +80,35 @@ export class Input {
   prune() {
     for (const id of [...this.selected]) { const s = this.world.ships.get(id); if (!s || !s.alive || s.f !== this.world.me) this.selected.delete(id); }
     if (this.selTown !== null) { const t = this.world.towns.get(this.selTown); if (!t || t.owner !== this.world.me) this.selTown = null; }
+    if (this.selHex && this.world.kind(this.selHex) !== 'island') this.selHex = null;
   }
-  selectAll() { this.selected = new Set(this.world.myShips().filter(s => s.alive).map(s => s.id)); this.selTown = null; }
+  selectAll() { this.selected = new Set(this.world.myShips().filter(s => s.alive).map(s => s.id)); this.selTown = null; this.selHex = null; this.hooks.select(); }
   cycleShip(d: number) {
     const mine = this.world.myShips().filter(s => s.alive); if (!mine.length) return;
     const cur = this.selected.size === 1 ? mine.findIndex(s => this.selected.has(s.id)) : -1;
     const nxt = mine[cur >= 0 ? (cur + d + mine.length) % mine.length : 0]!;
-    this.selected = new Set([nxt.id]); this.selTown = null; this.cam.center([nxt.x, nxt.y]); this.send(['hail', nxt.id]);
+    this.selected = new Set([nxt.id]); this.selTown = null; this.selHex = null; this.cam.center([nxt.x, nxt.y]); this.send(['hail', nxt.id]); this.hooks.select();
+  }
+  /** G: cycle through own ships that have nothing to do (no order, empty route, not moving). */
+  cycleIdle() {
+    const mine = this.world.myShips().filter(s => s.alive && !s.mode && s.path.length === 0 && !s.moving);
+    if (!mine.length) { this.hooks.message('No idle ships'); return; }
+    const cur = this.selected.size === 1 ? mine.findIndex(s => this.selected.has(s.id)) : -1;
+    const nxt = mine[(cur + 1) % mine.length]!;
+    this.selected = new Set([nxt.id]); this.selTown = null; this.selHex = null; this.cam.center([nxt.x, nxt.y]); this.hooks.select();
+  }
+  /** Ctrl+1..4: remember the current selection as a control group. */
+  saveGroup(n: number) {
+    this.groups[n] = [...this.selected];
+    this.hooks.message(this.groups[n].length ? `Group ${n + 1} saved (${this.groups[n].length})` : `Group ${n + 1} cleared`);
+  }
+  /** Shift+1..4: recall a control group (only ships still alive) and centre the view on them. */
+  recallGroup(n: number) {
+    const ships = (this.groups[n] ?? []).map(id => this.world.ships.get(id)).filter((s): s is ShipView => !!s && s.alive && s.f === this.world.me);
+    if (!ships.length) { this.hooks.message(`No ships in group ${n + 1}`); return; }
+    this.selected = new Set(ships.map(s => s.id)); this.selTown = null; this.selHex = null;
+    this.cam.center([ships.reduce((a, s) => a + s.x, 0) / ships.length, ships.reduce((a, s) => a + s.y, 0) / ships.length]);
+    this.hooks.select();
   }
   focusSelection() {
     const ss = [...this.selected].map(i => this.world.ships.get(i)).filter((s): s is ShipView => !!s);
@@ -95,15 +121,25 @@ export class Input {
     this.send(['smart', this.ids(), wp]);
   }
   upgrade(kind: 'sails' | 'cannons' | 'hull') { if (this.selected.size) this.send(['upgrade', this.ids(), kind]); }
-  build() { const t = this.selTown !== null ? this.world.towns.get(this.selTown) : undefined; this.send(['build', t && t.owner === this.world.me ? t.id : null]); }
+  build(kind?: ShipClass) { const t = this.selTown !== null ? this.world.towns.get(this.selTown) : undefined; const id = t && t.owner === this.world.me ? t.id : null; this.send(kind ? ['build', id, kind] : ['build', id]); }
+  /** 1-4: pick the ammo for the selected ships (only when the match has ammo types turned on). */
+  setAmmo(kind: Ammo) {
+    if (!this.world.ammoOn) return;
+    if (!this.selected.size) { this.hooks.message('Select ships first'); return; }
+    this.send(['ammo', this.ids(), kind]);
+    const s = this.world.ships.get([...this.selected][0]!);
+    if (!s || s.ammo !== kind) this.hooks.message(`Ammo: ${ammoInfo(kind).name}`);
+  }
   fortify() { if (this.selTown !== null) this.send(['fortify', this.selTown]); }
+  /** 0.15: raise a fort / watchtower / harbour on an island hex beside one of your ships. */
+  buildStruct(kind: StructKind, hex: Hex) { this.send(['build_struct', kind, hex]); }
   stop() { if (this.selected.size) this.send(['stop', this.ids()]); }
   dock() { if (this.selected.size) this.send(['dock', this.ids()]); }
   armPatrol() { if (!this.selected.size) { this.hooks.message('Select ships first'); return; } this.patrolArm = !this.patrolArm; if (this.patrolArm) this.hooks.message('Patrol: pick the far end of the route'); }
   parley() { this.send(parleyCommand(this.world)); }
   answerParley(accept: boolean) { this.send(['parley_answer', accept]); }
   /** Esc / B / the cancel button: close things in order, then clear the selection. */
-  cancel() { if (this.hooks.escape()) return; if (this.patrolArm) this.patrolArm = false; else { this.selected.clear(); this.selTown = null; } }
+  cancel() { if (this.hooks.escape()) return; if (this.patrolArm) this.patrolArm = false; else { this.selected.clear(); this.selTown = null; this.selHex = null; } }
 
   // ---- the three pointer actions, shared by mouse, touch and gamepad
   private miniOn(): boolean { return this.mini ? this.mini.visible : true; }
@@ -135,18 +171,28 @@ export class Input {
     this.miniDrag = false;
     const d = this.drag; this.drag = null; if (!d) return;
     if (Math.hypot(p[0] - d.a[0], p[1] - d.a[1]) < 8) this.click(p, shift);
-    else { const sel = shipsInBox(this.world, this.cam, d.a, p); if (sel.length) { this.selected = new Set(sel.map(s => s.id)); this.selTown = null; } }
+    else { const sel = shipsInBox(this.world, this.cam, d.a, p); if (sel.length) { this.selected = new Set(sel.map(s => s.id)); this.selTown = null; this.selHex = null; this.hooks.select(); } }
   }
   private click(p: [number, number], shift: boolean) {
     const wp = this.cam.s2w(p); const w = this.world;
     if (this.patrolArm) { this.command(wp); return; }
     const ship = pickOwnShip(w, wp, this.cam.z);
     if (ship) {
+      if (!shift) {
+        const now = performance.now(), lc = this.lastShipClick;
+        this.lastShipClick = { t: now, x: p[0], y: p[1], id: ship.id };
+        if (lc && lc.id === ship.id && now - lc.t < 380 && Math.hypot(p[0] - lc.x, p[1] - lc.y) < 14) {
+          const tot = ship.sails + ship.cannons + ship.hull;
+          this.selected = new Set(w.myShips().filter(s => s.alive && s.sails + s.cannons + s.hull === tot).map(s => s.id));
+          this.selTown = null; this.lastShipClick = null; this.hooks.select(); return;
+        }
+      }
       if (shift) { if (this.selected.has(ship.id)) this.selected.delete(ship.id); else this.selected.add(ship.id); } else this.selected = new Set([ship.id]);
-      this.selTown = null; this.send(['hail', ship.id]); return;
+      this.selTown = null; this.selHex = null; this.send(['hail', ship.id]); this.hooks.select(); return;
     }
-    const t = w.townAt(pixelToHex(wp));
-    if (t && t.owner === w.me && w.isExplored(t.hex)) { this.selTown = t.id; this.selected.clear(); return; }
+    const hex = pixelToHex(wp), t = w.townAt(hex);
+    if (t && t.owner === w.me && w.isExplored(t.hex)) { this.selTown = t.id; this.selected.clear(); this.selHex = null; return; }
+    if (w.kind(hex) === 'island' && w.isExplored(hex)) { this.selHex = hex; this.selTown = null; return; }   // 0.15: island structure panel
     if (this.selected.size) this.command(wp);
   }
 
@@ -228,11 +274,31 @@ export class Input {
   }
 
   // ---- keyboard
-  private onKeyUp = (e: KeyboardEvent) => { this.keys.delete(e.code); };
+  private onKeyUp = (e: KeyboardEvent) => {
+    this.keys.delete(e.code);
+    if (e.code === 'Tab' && this.tabHeld) {
+      this.tabHeld = false; this.hooks.scoreboard(false);
+      if (!e.shiftKey && performance.now() - this.tabT < 300) this.cycleShip(1);       // a quick tap still cycles ships
+    }
+  };
   private onKeyDown = (e: KeyboardEvent) => {
     if (this.world.cutscene || this.blocked) return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
     const target = e.target as HTMLElement | null; if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+    if (e.code === 'Tab') {
+      e.preventDefault();
+      if (e.shiftKey) { this.cycleShip(-1); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!this.tabHeld) { this.tabHeld = true; this.tabT = performance.now(); this.hooks.scoreboard(true); }
+      return;
+    }
+    const dg = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+    if (dg) {
+      const n = Number(dg[1]) - 1;
+      if (e.ctrlKey || e.metaKey) { this.saveGroup(n); e.preventDefault(); return; }
+      if (e.shiftKey && !e.altKey) { this.recallGroup(n); e.preventDefault(); return; }
+      if (!e.altKey && this.world.ammoOn) { this.hooks.ammo(AMMO_ORDER[n]!); e.preventDefault(); return; }
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     this.keys.add(e.code); if (this.mode !== 'mouse' && e.key.length === 1) this.mode = 'mouse';
     const k = e.key.toLowerCase(), w = this.world;
     if (w.pending && (k === 'y' || k === 'n')) { this.answerParley(k === 'y'); e.preventDefault(); return; }
@@ -240,7 +306,6 @@ export class Input {
     switch (k) {
       case 'escape': this.cancel(); break;
       case 'q': this.selectAll(); break;
-      case 'tab': this.cycleShip(e.shiftKey ? -1 : 1); break;
       case ' ': this.focusSelection(); break;
       case 'c': this.stop(); break;
       case 't': this.dock(); break;
@@ -252,6 +317,7 @@ export class Input {
       case '1': this.upgrade('sails'); break;
       case '2': this.upgrade('cannons'); break;
       case '3': this.upgrade('hull'); break;
+      case 'g': this.cycleIdle(); break;
       case 'h': this.hooks.toggleHelp(); break;
       case 'n': this.mini?.toggle(); break;
       default: handled = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k);
@@ -322,4 +388,4 @@ export class Input {
     this.prune();
   }
 }
-void NEUTRAL; void hdist; void ({} as Hex);
+void NEUTRAL; void hdist;

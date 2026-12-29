@@ -1,0 +1,7 @@
+Package {
+    name: "booty.sim"
+    caps: []
+    deps: [
+        Dep { name: "booty.core", source: .Path { path: "../core" } }
+    ]
+}

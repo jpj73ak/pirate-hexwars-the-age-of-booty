@@ -1,0 +1,8 @@
+Package {
+    name: "booty.net"
+    caps: []
+    deps: [
+        Dep { name: "booty.core", source: .Path { path: "../core" } }
+        Dep { name: "booty.sim", source: .Path { path: "../sim" } }
+    ]
+}

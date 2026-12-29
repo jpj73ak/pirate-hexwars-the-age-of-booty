@@ -1,11 +1,11 @@
 # Pirate Hexwars: The Age of Booty web client (TypeScript + Vite + Canvas 2D)
 
-The browser version of the game. It never runs game rules: it connects to the Python server (`server.py`), sends commands and draws what the server tells it.
+The browser version of the game. It never runs game rules: it connects to the game server (the Blood server `blood/` built to `./booty-server` by default; the Python `server.py` is the reference), sends commands and draws what the server tells it.
 
     cd web/client
     npm ci                  # once
     npm run dev             # live-reload at http://localhost:5173 (use ?server=127.0.0.1:8770 to point at a game server)
-    npm run build           # type-check + build into ../dist   (server.py --web-dir web/dist serves it)
+    npm run build           # type-check + build into ../dist   (booty-server --web-dir web/dist serves it)
     npm test                # unit tests (vitest)
 
 Source map: `src/protocol.ts` message types - `world.ts` mirror of the match - `render.ts` map drawing - `cutscene.ts` the Christmas cut scene (`?cutscene=1` opens it alone) - `cutsceneAngels.ts` The Angels' Song (`?cutscene=angels` opens it alone) - `cutsceneEmmanuel.ts` **Emmanuel: The Captain Steps Down** (`?cutscene=emmanuel` opens it alone; interactive Beat III prompt) - `art/` ships, towns, portraits, terrain, `festive.ts` (snow, New Year gifts, midnight clocks, fireworks) -

@@ -1,8 +1,20 @@
 // The minimap's position and visibility. The player can drag it by its top bar, hide it (N or the x), and bring it back; the choice is remembered.
-import { WORLD_H, WORLD_W, clamp } from './core';
+import { WORLD_H, WORLD_W, clamp, rgb, type RGB } from './core';
+import type { Ctx } from './draw';
 
 export interface Box { x: number; y: number; w: number; h: number }
 const KEY = 'booty.minimap';
+
+/** Ship-class marker: sloop = triangle, brig = square, galleon = diamond. Readable without colour (dark outline + white rim). */
+export function classGlyph(ctx: Ctx, kind: string, x: number, y: number, r: number, col: RGB, outline = true) {
+  const pts: Array<[number, number]> = kind === 'sloop' ? [[x + r * 1.2, y], [x - r * .85, y + r], [x - r * .85, y - r]]
+    : kind === 'galleon' ? [[x, y - r * 1.2], [x + r * 1.05, y], [x, y + r * 1.2], [x - r * 1.05, y]]
+    : [[x - r * .9, y - r * .9], [x + r * .9, y - r * .9], [x + r * .9, y + r * .9], [x - r * .9, y + r * .9]];
+  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
+  if (outline) { ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(3,8,16,0.95)'; ctx.lineWidth = Math.max(2, r * .7); ctx.stroke(); }
+  ctx.fillStyle = rgb(col); ctx.fill();
+  if (outline) { ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = Math.max(1, r * .2); ctx.stroke(); }
+}
 
 export class MiniMap {
   visible = true; fx = 0; fy = 1;            // fx, fy: 0..1 position across the free space (0,1 = bottom-left corner)

@@ -51,7 +51,7 @@ class TestServer(unittest.TestCase):
 
     def lobby_game(self, n=2, ai=1):
         a = Bot(self.port, 'Ann'); a.pump(.3)
-        a.send({'t': 'create', 'cfg': {'humans': n, 'ai': ai, 'diff': 0}}); m = a.pump(2, lambda m: m['t'] == 'lobby'); code = a.last('lobby')['room']
+        a.send({'t': 'create', 'cfg': {'humans': n, 'ai': ai, 'diff': 0}}); a.pump(2, lambda m: m['t'] == 'lobby'); code = a.last('lobby')['room']
         bots = [a]
         for i in range(n - 1):
             b = Bot(self.port, 'Bob%d' % i); b.pump(.3); b.send({'t': 'join', 'room': code}); b.pump(1, lambda m: m['t'] == 'lobby'); bots.append(b)
@@ -70,7 +70,6 @@ class TestServer(unittest.TestCase):
         sa = a.last('s'); self.assertTrue(sa and sa['ships'])
         mine = [s['id'] for s in sa['ships'] if s['f'] == a.faction]
         self.assertTrue(mine)
-        raw_before = len(a.msgs)
         # A orders its ship; also try to order B's ship (must be ignored) and to smuggle a faction
         foe = [s['id'] for s in b.last('s')['ships'] if s['f'] == b.faction][0]
         far = [400.0, 400.0]

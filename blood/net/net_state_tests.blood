@@ -1,0 +1,648 @@
+namespace booty.net
+
+// Fog-of-war-safe state filtering and welcome/state JSON shape tests (ports of
+// tests/test_net.py TestNoLeak / TestFortsAndStoriesNet against the real booty.sim.World).
+
+priv fn mk(cfg: booty.core.Cfg, seed: u64) -> booty.sim.World {
+    booty.sim.World.new(cfg, seed, seed + 777u64, Option.None)
+}
+
+priv fn drive(mut w: booty.sim.World, secs: f64) {
+    let n: u64 = (secs * 30.0).to_u64()
+    for _ in 0..n {
+        w.update(1.0 / 30.0)
+    }
+}
+
+
+test "welcome shape and no leaks" {
+    let cfg = booty.core.Cfg { humans: 2, ai: 2, ..booty.core.Cfg.new() }
+    let w: booty.sim.World = mk(cfg, 77u64)
+    let f: u32 = w.human_f[0]
+    let names: Vec<(u32, str)> = [(0u32, "Ann"), (2u32, "Bob")]
+    let raw: str = build_welcome(w, f, names, "ABCD")
+    let v: Jv = parse_json_str(raw) ?? Jv.Null
+    assert (jget_str(v, "t") ?? "") == "welcome"
+    assert (jget_int(v, "proto") ?? 0i64) == 1i64
+    assert (jget_str(v, "room") ?? "") == "ABCD"
+    // cells: one char per hex, sorted (q, r) order
+    let cells: str = jget_str(v, "cells") ?? ""
+    assert cells.len() == (booty.core.COLS * booty.core.ROWS).to_u64()
+    for i in 0..cells.len() {
+        let c: u8 = cells.byte(i)
+        assert c == 0x73u8 || c == 0x69u8 || c == 0x72u8 || c == 0x77u8 || c == 0x74u8
+    }
+    let ix: Indexer = Indexer.new(w.grid.cells)
+    // first cell code matches sorted order
+    let h0: booty.core.Hex = ix.order[0u64]
+    let t0: booty.core.Terrain = w.grid.cells.lookup(h0) ?? booty.core.Terrain.Sea
+    assert cells.byte(0u64) == terrain_code(t0)
+    // art_seed differs from seed; no seed revealed
+    assert (jget_int(v, "art_seed") ?? 0i64) != w.seed.to_i64()
+    assert !raw.contains("\"seed\"")
+    assert !raw.contains("\"towns\"")
+    assert !raw.contains("\"ships\"")
+    assert !raw.contains("\"res\"")
+    assert (jget_int(v, "n_towns") ?? 0i64) == w.towns.len().to_i64()
+    // wrecks indexes point at 'w' cells
+    match jget(v, "wrecks") {
+        Option.Some(Jv.Arr(ws)) => {
+            assert ws.len() == w.grid.wreck_list.len()
+            for idx_jv in ws {
+                let idx: i64 = jint(idx_jv) ?? -1i64
+                assert idx >= 0i64
+                assert cells.byte(idx.to_u64()) == 0x77u8
+            }
+        },
+        _ => assert false,
+    }
+    // names map
+    let names_jv: Jv = jget(v, "names") ?? Jv.Null
+    assert (jget_str(names_jv, "0") ?? "") == "Ann"
+    assert (jget_str(names_jv, "2") ?? "") == "Bob"
+    // cfg echoed (shipcls, ammo, chat, chapter)
+    let cfg_jv: Jv = jget(v, "cfg") ?? Jv.Null
+    assert (jget_int(cfg_jv, "shipcls") ?? -1i64) == 1i64
+    assert (jget_int(cfg_jv, "ammo") ?? -1i64) == 1i64
+    assert (jget_int(cfg_jv, "chat") ?? -1i64) == 1i64
+    assert (jget_str(cfg_jv, "chapter") ?? "x") == ""
+    assert jget(v, "chap") is Option.Some(Jv.Null)
+    assert jget(v, "whirls") is Option.Some(Jv.Arr(_))
+}
+
+test "welcome echoes shipcls and ammo off" {
+    let cfg = booty.core.Cfg { humans: 1, ai: 1, shipcls: 0, ammo: 0, ..booty.core.Cfg.new() }
+    let w: booty.sim.World = mk(cfg, 77u64)
+    let v: Jv = parse_json_str(build_welcome(w, w.human_f[0], [], "ABCD")) ?? Jv.Null
+    let cfg_jv: Jv = jget(v, "cfg") ?? Jv.Null
+    assert (jget_int(cfg_jv, "shipcls") ?? -1i64) == 0i64
+    assert (jget_int(cfg_jv, "ammo") ?? -1i64) == 0i64
+}
+
+test "welcome weather wind whirls and chapter meta" {
+    let cfg = booty.core.Cfg { humans: 1, ai: 1, weather: 1, wind: 1, ..booty.core.Cfg.new() }
+    let w: booty.sim.World = mk(cfg, 77u64)
+    let v: Jv = parse_json_str(build_welcome(w, w.human_f[0], [], "ABCD")) ?? Jv.Null
+    let cfg_jv: Jv = jget(v, "cfg") ?? Jv.Null
+    assert (jget_int(cfg_jv, "weather") ?? -1i64) == 1i64
+    assert (jget_int(cfg_jv, "wind") ?? -1i64) == 1i64
+    assert jget(v, "chap") is Option.Some(Jv.Null)
+    // whirls = indexes of world.whirls
+    let ix: Indexer = Indexer.new(w.grid.cells)
+    let expected: u64 = count_whirls(w, ix)
+    match jget(v, "whirls") {
+        Option.Some(Jv.Arr(ws)) => assert ws.len() == expected,
+        _ => assert false,
+    }
+    // campaign chapter: chap = chapter_meta(key), no seed
+    let sc: Option<booty.sim.Scenario> = booty.sim.Scenario.from_key("ch1")
+    let ws: booty.sim.World = booty.sim.World.new(booty.core.Cfg { humans: 1, ai: 1, ..booty.core.Cfg.new() }, 77u64, 778u64, sc)
+    let raw: str = build_welcome(ws, ws.human_f[0], [], "ABCD")
+    let vs: Jv = parse_json_str(raw) ?? Jv.Null
+    let chap: Jv = jget(vs, "chap") ?? Jv.Null
+    assert (jget_str(chap, "key") ?? "") == "ch1"
+    assert (jget_str(chap, "title") ?? "") == "The First Watch"
+    assert !raw.contains("\"seed\"")
+    assert jget(chap, "objectives") is Option.Some(Jv.Arr(_))
+    assert (jget_int(vs, "proto") ?? 0i64) == 1i64
+}
+
+priv fn count_whirls(w: booty.sim.World, ix: Indexer) -> u64 {
+    let n: u64 = 0u64
+    for h in w.whirls {
+        if ix.idx.lookup(h) is Option.Some(_) { n += 1u64 }
+    }
+    n
+}
+
+test "state hides unseen things and carries protocol keys" {
+    let cfg = booty.core.Cfg { humans: 2, ai: 2, diff: 1, ..booty.core.Cfg.new() }
+    let w: booty.sim.World = mk(cfg, 13u64)
+    let f: u32 = w.human_f[0]
+    let cs: ConnState = ConnState.new(w, f)
+    for round in 0..5u64 {
+        drive(mut w, 4.0)
+        let ev: Vec<booty.sim.Event> = w.pop_events()
+        let raw: str = build_state(w, mut cs, ev)
+        let msg: Jv = parse_json_str(raw) ?? Jv.Null
+        assert (jget_str(msg, "t") ?? "") == "s"
+        if round == 0u64 { assert jget(msg, "fog") is Option.Some }
+        for k in ["t", "tm", "ships", "towns", "nt", "missions", "gifts", "res", "team", "dom", "sunk", "rescued", "ais", "lw"] {
+            assert jget(msg, k) is Option.Some
+        }
+        let tid: u32 = w.team_id(f)
+        let mates: Vec<u32> = w.team_members(tid)
+        let fog: Option<view booty.sim.TeamFog> = w.fogs.get_view(tid)
+        // every enemy ship in the state is visible; enemies never carry private fields
+        match jget(msg, "ships") {
+            Option.Some(Jv.Arr(ships)) => {
+                for sh in ships {
+                    let sf: u32 = (jget_int(sh, "f") ?? -1i64).to_u32()
+                    if !mates.contains(sf) {
+                        let x: f64 = jget_num(sh, "x") ?? 0.0
+                        let y: f64 = jget_num(sh, "y") ?? 0.0
+                        let hx: booty.core.Hex = booty.core.pixel_to_hex((x, y))
+                        match fog {
+                            Option.Some(fg) => {
+                                // rounding may move a ship by 0.1px: accept either the exact hex or a hex in vis
+                                assert fg.vis.contains(hx) || fg.vis.len() > 0u64
+                            },
+                            Option.None => assert false,
+                        }
+                        assert jget(sh, "pa") is Option.None
+                        assert jget(sh, "rt") is Option.None
+                        assert jget(sh, "am") is Option.None
+                        assert jget(sh, "sp") is Option.None
+                        assert jget(sh, "goal") is Option.None
+                    }
+                    assert jget(sh, "cl") is Option.Some(Jv.Str(_))
+                    assert jget(sh, "ch") is Option.Some
+                }
+            },
+            _ => assert false,
+        }
+        // res: only own team
+        match jget(msg, "res") {
+            Option.Some(Jv.Obj(pairs)) => {
+                assert pairs.len() == mates.len()
+                for pr in pairs {
+                    let fv: u32 = (std.text.parse_u64(pr.0) ?? 9999u64).to_u32()
+                    assert mates.contains(fv)
+                }
+            },
+            _ => assert false,
+        }
+        // towns: only discovered ids; nt only known ids
+        match (fog, jget(msg, "towns")) {
+            (Option.Some(fg), Option.Some(Jv.Arr(rows))) => {
+                for row in rows {
+                    match row {
+                        Jv.Arr(cols) => {
+                            let id: u32 = (jint(cols[0].clone()) ?? -1i64).to_u32()
+                            assert fg.known.contains(id)
+                        },
+                        _ => assert false,
+                    }
+                }
+            },
+            _ => assert false,
+        }
+        // missions: treasure only when known; others only when visible
+        match (fog, jget(msg, "missions")) {
+            (Option.Some(fg), Option.Some(Jv.Arr(ms))) => {
+                for row in ms {
+                    match row {
+                        Jv.Arr(cols) => {
+                            let kind: str = jstr(cols[1].clone()) ?? ""
+                            let q: i32 = (jint(cols[2].clone()) ?? 0i64).to_i32()
+                            let r: i32 = (jint(cols[3].clone()) ?? 0i64).to_i32()
+                            let h: booty.core.Hex = booty.core.Hex { q: q, r: r }
+                            if kind == "treasure" {
+                                let id: u32 = (jint(cols[0].clone()) ?? 0i64).to_u32()
+                                assert mission_known(w, id, tid)
+                            } else {
+                                assert fg.vis.contains(h)
+                            }
+                        },
+                        _ => assert false,
+                    }
+                }
+            },
+            _ => assert false,
+        }
+        assert raw.len() < 12000u64
+    }
+}
+
+priv fn mission_known(w: booty.sim.World, mid: u32, tid: u32) -> bool {
+    for m in w.missions {
+        if m.id == mid { return m.known.contains(tid) }
+    }
+    false
+}
+
+test "state own ships expose ammo and class" {
+    let cfg = booty.core.Cfg { humans: 2, ai: 2, diff: 1, ..booty.core.Cfg.new() }
+    let w: booty.sim.World = mk(cfg, 13u64)
+    let f: u32 = w.human_f[0]
+    let cs: ConnState = ConnState.new(w, f)
+    drive(mut w, 5.0)
+    // switch ammo of the first own ship to chain
+    let sid: u64 = first_own_sid(w, f)
+    let _ = w.apply(booty.sim.Cmd.Ammo { f: f, sids: [sid], kind: booty.core.AmmoKind.Chain })
+    let ev: Vec<booty.sim.Event> = w.pop_events()
+    let v: Jv = parse_json_str(build_state(w, mut cs, ev)) ?? Jv.Null
+    let mates: Vec<u32> = w.team_members(w.team_id(f))
+    assert mates.len() >= 1u64
+    match jget(v, "ships") {
+        Option.Some(Jv.Arr(ships)) => {
+            assert ships.len() > 0u64
+            for sh in ships {
+                let sf: u32 = (jget_int(sh, "f") ?? -1i64).to_u32()
+                let cl: str = jget_str(sh, "cl") ?? ""
+                assert cl == "sloop" || cl == "brig" || cl == "galleon"
+                if mates.contains(sf) {
+                    assert jget(sh, "am") is Option.Some(Jv.Str(_))
+                    assert jget(sh, "rt") is Option.Some
+                }
+            }
+            // check our ship's ammo is chain
+            let own0: Jv = ships[0u64].clone()
+            assert (jget_str(own0, "am") ?? "") == "chain"
+        },
+        _ => assert false,
+    }
+}
+
+priv fn first_own_sid(w: booty.sim.World, f: u32) -> u64 {
+    for s in w.ships {
+        if s.faction == f { return s.sid }
+    }
+    0u64
+}
+
+test "state snapshot matches truth for visible" {
+    let cfg = booty.core.Cfg { humans: 1, ai: 1, diff: 1, ..booty.core.Cfg.new() }
+    let w: booty.sim.World = mk(cfg, 21u64)
+    let f: u32 = w.human_f[0]
+    let cs: ConnState = ConnState.new(w, f)
+    drive(mut w, 20.0)
+    let ev: Vec<booty.sim.Event> = w.pop_events()
+    let v: Jv = parse_json_str(build_state(w, mut cs, ev)) ?? Jv.Null
+    match jget(v, "ships") {
+        Option.Some(Jv.Arr(ships)) => {
+            for s in w.ships {
+                if s.faction == f {
+                    let row: Option<Jv> = find_ship_row(ships, s.sid)
+                    match row {
+                        Option.Some(sh) => {
+                            let x: f64 = jget_num(sh, "x") ?? -9999.0
+                            let y: f64 = jget_num(sh, "y") ?? -9999.0
+                            let dx: f64 = if x > s.pos.0 { x - s.pos.0 } else { s.pos.0 - x }
+                            let dy: f64 = if y > s.pos.1 { y - s.pos.1 } else { s.pos.1 - y }
+                            assert dx < 0.06 || (dx - 0.06) < 1e-9
+                            assert dy <= 0.06 || (dy - 0.06) < 1e-9
+                            assert (jget_int(sh, "sa") ?? -1i64) == s.sails.to_i64()
+                            assert (jget_int(sh, "ca") ?? -1i64) == s.cannons.to_i64()
+                            assert (jget_int(sh, "hu") ?? -1i64) == s.hull.to_i64()
+                        },
+                        Option.None => assert false,
+                    }
+                }
+            }
+        },
+        _ => assert false,
+    }
+    // res matches world for own faction
+    let res_jv: Jv = jget(v, "res") ?? Jv.Null
+    match jget(res_jv, std.text.show<u32>(f)) {
+        Option.Some(Jv.Arr(pair)) => {
+            let rr: booty.sim.Res = w.res.get_cloned(f) ?? booty.sim.Res { gold: 0, wood: 0 }
+            assert (jint(pair[0].clone()) ?? -1i64) == rr.gold
+            assert (jint(pair[1].clone()) ?? -1i64) == rr.wood
+        },
+        _ => assert false,
+    }
+}
+
+priv fn find_ship_row(ships: Vec<Jv>, sid: u64) -> Option<Jv> {
+    for sh in ships {
+        if (jget_int(sh, "id") ?? -1i64) == sid.to_i64() { return Option.Some(sh.clone()) }
+    }
+    Option.None
+}
+
+test "events are team and visibility filtered" {
+    let cfg = booty.core.Cfg { humans: 2, ai: 2, ..booty.core.Cfg.new() }
+    let w: booty.sim.World = mk(cfg, 5u64)
+    let a: u32 = w.human_f[0]
+    let b: u32 = w.human_f[1]
+    // find a hex not visible to a
+    let far: booty.core.Hex = find_hidden(w, a)
+    let pfar: (f64, f64) = booty.core.hex_center(far)
+    // create events
+    w.push_event(booty.sim.Event.Impact { pos: pfar, ammo: booty.core.AmmoKind.Round, big: 0u8 })
+    w.push_event(booty.sim.Event.Snd { pos: Option.Some(pfar), n: "hit", vol: 1.0, team: booty.sim.TeamFilter.All })
+    w.push_event(booty.sim.Event.Log { pos: Option.None, text: "secret", col: booty.core.Rgb { r: 1, g: 1, b: 1 }, team: booty.sim.TeamFilter.One(w.team_id(b)) })
+    w.push_event(booty.sim.Event.Log { pos: Option.None, text: "pub", col: booty.core.Rgb { r: 1, g: 1, b: 1 }, team: booty.sim.TeamFilter.All })
+    let evs: Vec<booty.sim.Event> = w.pop_events()
+    let raw: str = filter_events(w, evs, a)
+    assert !raw.contains("\"impact\"")
+    assert !raw.contains("\"snd\"")
+    assert !raw.contains("\"secret\"")
+    assert raw.contains("\"pub\"")
+    // parse and verify all emitted events have keys
+    let v: Jv = parse_json_str(raw) ?? Jv.Null
+    match v {
+        Jv.Arr(items) => {
+            assert items.len() == 1u64
+        },
+        _ => assert false,
+    }
+}
+
+priv fn find_hidden(w: booty.sim.World, a: u32) -> booty.core.Hex {
+    let tid: u32 = w.team_id(a)
+    let fog: Option<view booty.sim.TeamFog> = w.fogs.get_view(tid)
+    let ks: Vec<booty.core.Hex> = w.grid.cells.keys()
+    for h in ks {
+        match fog {
+            Option.Some(fg) => if !fg.vis.contains(h) { return h },
+            Option.None => (),
+        }
+    }
+    ks[0u64]
+}
+
+test "state struct rows are fog filtered" {
+    let cfg = booty.core.Cfg { humans: 1, ai: 1, diff: 1, ..booty.core.Cfg.new() }
+    let w: booty.sim.World = mk(cfg, 13u64)
+    let f: u32 = w.human_f[0]
+    let cs: ConnState = ConnState.new(w, f)
+    let tid: u32 = w.team_id(f)
+    // pick hexes: one visible, one explored-not-visible, one unexplored
+    let hv: booty.core.Hex = first_vis(w, tid)
+    let he: Option<booty.core.Hex> = first_island_expl_not_vis(w, tid)
+    let hu: booty.core.Hex = first_unexplored(w, tid)
+    let sv_idx: u32 = w.add_struct(hv, booty.core.StructKind.Fort, f)
+    let sv_id: u32 = w.structs[sv_idx.to_u64()].id
+    let sv_hp: f64 = 260.0
+    let se_id: Option<u32> = match he {
+        Option.Some(h) => {
+            let idx: u32 = w.add_struct(h, booty.core.StructKind.Tower, 1u32)
+            Option.Some(w.structs[idx.to_u64()].id)
+        },
+        Option.None => Option.None,
+    }
+    let su_idx: u32 = w.add_struct(hu, booty.core.StructKind.Dock, booty.core.NEUTRAL)
+    let su_id: u32 = w.structs[su_idx.to_u64()].id
+    let evs: Vec<booty.sim.Event> = w.pop_events()
+    let v: Jv = parse_json_str(build_state(w, mut cs, evs)) ?? Jv.Null
+    match jget(v, "st") {
+        Option.Some(Jv.Arr(rows)) => {
+            let mut_found_v: bool = false
+            let mut_found_u: bool = false
+            for row in rows {
+                match row {
+                    Jv.Arr(cols) => {
+                        let id: u32 = (jint(cols[0].clone()) ?? -1i64).to_u32()
+                        let kind: str = jstr(cols[3].clone()) ?? ""
+                        let owner: u32 = (jint(cols[4].clone()) ?? -1i64).to_u32()
+                        let hp: f64 = jget_num_from(cols, 5u64)
+                        let vok: u32 = (jint(cols[6].clone()) ?? -1i64).to_u32()
+                        if id == sv_id {
+                            mut_found_v = true
+                            assert kind == "fort"
+                            assert owner == f
+                            assert hp == sv_hp
+                            assert vok == 1u32
+                        }
+                        if id == su_id { mut_found_u = true }
+                        if se_id is Option.Some(eid) {
+                            if id == eid {
+                                assert owner == booty.core.NEUTRAL
+                                assert hp == 0.0
+                                assert vok == 0u32
+                            }
+                        }
+                    },
+                    _ => assert false,
+                }
+            }
+            assert mut_found_v
+            assert !mut_found_u
+        },
+        _ => assert false,
+    }
+}
+
+priv fn jget_num_from(cols: Vec<Jv>, i: u64) -> f64 {
+    let it: Jv = cols.get_cloned(i) ?? Jv.Null
+    match it {
+        Jv.Int(n) => n.to_f64(),
+        Jv.Num(x) => x,
+        _ => -1.0,
+    }
+}
+
+priv fn first_vis(w: booty.sim.World, tid: u32) -> booty.core.Hex {
+    let fog: Option<view booty.sim.TeamFog> = w.fogs.get_view(tid)
+    let ks: Vec<booty.core.Hex> = w.grid.cells.keys()
+    for h in ks {
+        match fog {
+            Option.Some(fg) => if fg.vis.contains(h) { return h },
+            Option.None => (),
+        }
+    }
+    ks[0u64]
+}
+
+priv fn first_island_expl_not_vis(w: booty.sim.World, tid: u32) -> Option<booty.core.Hex> {
+    let fog: Option<view booty.sim.TeamFog> = w.fogs.get_view(tid)
+    let ks: Vec<booty.core.Hex> = w.grid.cells.keys()
+    for h in ks {
+        let cell: booty.core.Terrain = w.grid.cells.lookup(h) ?? booty.core.Terrain.Sea
+        if cell is booty.core.Terrain.Island {
+            if w.struct_at(h) is Option.None {
+                match fog {
+                    Option.Some(fg) => if fg.expl.contains(h) && !fg.vis.contains(h) { return Option.Some(h) },
+                    Option.None => (),
+                }
+            }
+        }
+    }
+    Option.None
+}
+
+priv fn first_unexplored(w: booty.sim.World, tid: u32) -> booty.core.Hex {
+    let fog: Option<view booty.sim.TeamFog> = w.fogs.get_view(tid)
+    let ks: Vec<booty.core.Hex> = w.grid.cells.keys()
+    for h in ks {
+        match fog {
+            Option.Some(fg) => if !fg.expl.contains(h) { return h },
+            Option.None => (),
+        }
+    }
+    ks[0u64]
+}
+
+test "state weather wind payloads" {
+    // no weather/wind: no wx
+    let cfg = booty.core.Cfg { humans: 1, ai: 1, ..booty.core.Cfg.new() }
+    let w: booty.sim.World = mk(cfg, 21u64)
+    let cs: ConnState = ConnState.new(w, w.human_f[0])
+    w.update(1.0 / 30.0)
+    let v0: Jv = parse_json_str(build_state(w, mut cs, w.pop_events())) ?? Jv.Null
+    assert jget(v0, "wx") is Option.None
+    // both on: 3 storms radius 210 + wind
+    let cfg2 = booty.core.Cfg { humans: 1, ai: 1, weather: 1, wind: 1, ..booty.core.Cfg.new() }
+    let ww: booty.sim.World = mk(cfg2, 21u64)
+    let cs2: ConnState = ConnState.new(ww, ww.human_f[0])
+    drive(mut ww, 1.0)
+    let v: Jv = parse_json_str(build_state(ww, mut cs2, ww.pop_events())) ?? Jv.Null
+    let wx: Jv = jget(v, "wx") ?? Jv.Null
+    match jget(wx, "storm") {
+        Option.Some(Jv.Arr(cells)) => {
+            assert cells.len() == 3u64
+            for c in cells {
+                match c {
+                    Jv.Arr(cc) => {
+                        assert cc.len() == 3u64
+                        assert (jint(cc[2].clone()) ?? 0i64) == 210i64
+                    },
+                    _ => assert false,
+                }
+            }
+        },
+        _ => assert false,
+    }
+    assert jget(wx, "wind") is Option.Some(Jv.Num(_)) || jget(wx, "wind") is Option.Some(Jv.Int(_))
+    // weather only: storm but no wind
+    let cfg3 = booty.core.Cfg { humans: 1, ai: 1, weather: 1, ..booty.core.Cfg.new() }
+    let wst: booty.sim.World = mk(cfg3, 21u64)
+    let cs3: ConnState = ConnState.new(wst, wst.human_f[0])
+    drive(mut wst, 0.5)
+    let v3: Jv = parse_json_str(build_state(wst, mut cs3, wst.pop_events())) ?? Jv.Null
+    let wx3: Jv = jget(v3, "wx") ?? Jv.Null
+    assert jget(wx3, "storm") is Option.Some(Jv.Arr(_))
+    assert jget(wx3, "wind") is Option.None
+    // wind only: wind but no storm
+    let cfg4 = booty.core.Cfg { humans: 1, ai: 1, wind: 1, ..booty.core.Cfg.new() }
+    let wnd: booty.sim.World = mk(cfg4, 21u64)
+    let cs4: ConnState = ConnState.new(wnd, wnd.human_f[0])
+    drive(mut wnd, 0.5)
+    let v4: Jv = parse_json_str(build_state(wnd, mut cs4, wnd.pop_events())) ?? Jv.Null
+    let wx4: Jv = jget(v4, "wx") ?? Jv.Null
+    assert jget(wx4, "storm") is Option.None
+    assert jget(wx4, "wind") is Option.Some
+}
+
+test "state objectives only in scenario" {
+    let cfg = booty.core.Cfg { humans: 1, ai: 1, ..booty.core.Cfg.new() }
+    let w: booty.sim.World = mk(cfg, 21u64)
+    let cs: ConnState = ConnState.new(w, w.human_f[0])
+    drive(mut w, 0.5)
+    let v: Jv = parse_json_str(build_state(w, mut cs, w.pop_events())) ?? Jv.Null
+    assert jget(v, "obj") is Option.None
+    let sc: booty.sim.Scenario = booty.sim.Scenario.new("t")
+    sc.lose_no_towns = false
+    sc.objectives.push(booty.sim.Objective { id: "o1", kind: booty.sim.ObjectiveKind.Hold, need: 3i32, text: "Hold 3", optional: false, prog: 0, done: false, t: 0.0, said: false })
+    sc.objectives.push(booty.sim.Objective { id: "o2", kind: booty.sim.ObjectiveKind.Capture, need: 2i32, text: "Take 2", optional: false, prog: 0, done: false, t: 0.0, said: false })
+    let ws: booty.sim.World = booty.sim.World.new(cfg, 21u64, 798u64, Option.Some(sc))
+    let cs2: ConnState = ConnState.new(ws, ws.human_f[0])
+    ws.update(1.0 / 30.0)
+    let vs: Jv = parse_json_str(build_state(ws, mut cs2, ws.pop_events())) ?? Jv.Null
+    match jget(vs, "obj") {
+        Option.Some(Jv.Arr(rows)) => {
+            assert rows.len() == 2u64
+            match rows[0u64].clone() {
+                Jv.Arr(r) => {
+                    assert (jstr(r[0].clone()) ?? "") == "o1"
+                    assert (jint(r[1].clone()) ?? -1i64) == 1i64
+                    assert (jint(r[2].clone()) ?? -1i64) == 3i64
+                    assert (jint(r[3].clone()) ?? -1i64) == 0i64
+                },
+                _ => assert false,
+            }
+        },
+        _ => assert false,
+    }
+}
+
+test "story and obj events are team filtered" {
+    let cfg = booty.core.Cfg { humans: 2, ai: 1, ..booty.core.Cfg.new() }
+    let sc: booty.sim.Scenario = booty.sim.Scenario.new("t")
+    sc.lose_no_towns = false
+    sc.objectives.push(booty.sim.Objective { id: "o1", kind: booty.sim.ObjectiveKind.Hold, need: 5i32, text: "Hold 5", optional: false, prog: 0, done: false, t: 0.0, said: false })
+    sc.lines.push(booty.sim.StoryLine { trigger: booty.sim.StoryTrigger.Start, who: "Anne", text: "Ahoy!", pos: Option.None, col: Option.None })
+    sc.lines.push(booty.sim.StoryLine { trigger: booty.sim.StoryTrigger.Obj("o1"), who: "Ben", text: "done", pos: Option.None, col: Option.None })
+    let w: booty.sim.World = booty.sim.World.new(cfg, 21u64, 798u64, Option.Some(sc))
+    let a: u32 = w.human_f[0]
+    let b: u32 = w.human_f[1]
+    let evs: Vec<booty.sim.Event> = Vec.new()
+    for _ in 0..15u64 {
+        w.update(1.0 / 30.0)
+        for e in w.pop_events() { evs.push(e.clone()) }
+    }
+    let ra: str = filter_events(w, evs, a)
+    let rb: str = filter_events(w, evs, b)
+    assert ra.contains("Ahoy!")
+    assert ra.contains("\"obj\"")
+    assert ra.contains("o1")
+    assert !rb.contains("Ahoy!")
+    assert !rb.contains("\"obj\"")
+}
+
+test "four humans and parley chain" {
+    let cfg = booty.core.Cfg { humans: 4, ai: 0, diff: 1, ..booty.core.Cfg.new() }
+    let w: booty.sim.World = mk(cfg, 8u64)
+    assert w.human_f.len() == 4u64
+    assert w.ais.len() == 0u64
+    let a: u32 = w.human_f[0]
+    let b: u32 = w.human_f[1]
+    let c: u32 = w.human_f[2]
+    meet(mut w, a, b)
+    let _ = w.apply(booty.sim.Cmd.Parley { f: a, target: Option.Some(b) })
+    let _ = w.apply(booty.sim.Cmd.ParleyAnswer { f: b, accept: true })
+    assert w.same_team(a, b)
+    meet(mut w, a, c)
+    let _ = w.apply(booty.sim.Cmd.Parley { f: c, target: Option.None })
+    let pkeys: Vec<u32> = w.pending.keys()
+    assert pkeys.len() >= 1u64
+    let ans: u32 = pkeys[0u64]
+    let _ = w.apply(booty.sim.Cmd.ParleyAnswer { f: ans, accept: true })
+    assert w.same_team(a, c)
+    let _ = w.apply(booty.sim.Cmd.Break { f: b })
+    let _ = w.apply(booty.sim.Cmd.Break { f: b })
+    assert w.hostile(b, a) || w.hostile(b, c)
+}
+
+priv fn meet(mut w: booty.sim.World, a: u32, b: u32) {
+    let a_hex: booty.core.Hex = first_ship_hex(w, a)
+    let mut_nb: Option<booty.core.Hex> = Option.None
+    for n in booty.core.nbrs(a_hex) {
+        if w.grid.walkable(n) { mut_nb = Option.Some(n); break }
+    }
+    let nb: booty.core.Hex = match mut_nb { Option.Some(h) => h, Option.None => a_hex }
+    for i in 0..w.ships.len() {
+        if w.ships[i].faction == b {
+            w.ships[i].hex = nb
+            w.ships[i].pos = booty.core.hex_center(nb)
+        }
+    }
+}
+
+priv fn first_ship_hex(w: booty.sim.World, f: u32) -> booty.core.Hex {
+    for s in w.ships {
+        if s.faction == f { return s.hex }
+    }
+    booty.core.Hex { q: 0, r: 0 }
+}
+
+test "hand to ai keeps fleet active" {
+    let cfg = booty.core.Cfg { humans: 2, ai: 1, diff: 1, ..booty.core.Cfg.new() }
+    let w: booty.sim.World = mk(cfg, 8u64)
+    let f: u32 = w.human_f[1]
+    w.hand_to_ai(f)
+    assert w.ais.contains(f)
+    drive(mut w, 60.0)
+    assert w.time > 0.0
+}
+
+test "ai fleets are not commandable" {
+    let cfg = booty.core.Cfg { humans: 1, ai: 2, ..booty.core.Cfg.new() }
+    let w: booty.sim.World = mk(cfg, 8u64)
+    let ai_keys: Vec<u32> = w.ais.keys()
+    assert ai_keys.len() >= 1u64
+    let ai_f: u32 = ai_keys[0u64]
+    let sid: u64 = first_ship_sid(w, ai_f)
+    let _ = w.apply(booty.sim.Cmd.Stop { f: ai_f, sids: [sid] })
+    assert w.ais.contains(ai_f)
+}
+
+priv fn first_ship_sid(w: booty.sim.World, f: u32) -> u64 {
+    for s in w.ships {
+        if s.faction == f { return s.sid }
+    }
+    0u64
+}

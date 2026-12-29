@@ -1,0 +1,336 @@
+namespace booty.core
+
+// Tests for booty.core data tables (booty/data.py): ship names, captains (including the derived
+// fleet looks), rescued/holiday captains and bark lines. Expected values come from Python.
+
+priv fn is_rgb(o: Option<Rgb>, r: u8, g: u8, b: u8) -> bool {
+    o is .Some(v) && v.r == r && v.g == g && v.b == b
+}
+
+priv fn no_rgb(o: Option<Rgb>) -> bool {
+    o is .None
+}
+
+test "ship names per fleet" {
+    assert ship_name(0, 0) == "Salty Mary"
+    assert ship_name(0, 5) == "Driftwood Jack"
+    assert ship_name(1, 0) == "Crimson Tide"
+    assert ship_name(1, 5) == "Iron Maiden"
+    assert ship_name(2, 0) == "Emerald Gale"
+    assert ship_name(2, 5) == "Clover's Curse"
+    assert ship_name(3, 0) == "Violet Dusk"
+    assert ship_name(3, 5) == "Lilac Doom"
+    assert ship_name(4, 0) == "Golden Hind"
+    assert ship_name(4, 5) == "Midas Wake"
+    assert ship_name(5, 0) == "Tide Serpent"
+    assert ship_name(5, 5) == "Tidal Whisper"
+    assert ship_name(6, 0) == "Ember Star"
+    assert ship_name(6, 5) == "Rusty Cutlass"
+    assert ship_name(7, 0) == "Rose Tattoo"
+    assert ship_name(7, 5) == "Sugar Fury"
+    // wraps mod 6, unknown fleet falls back to the player list
+    assert ship_name(0, 6) == "Salty Mary"
+    assert ship_name(2, 7) == "Jade Serpent"
+    assert ship_name(99, 1) == "Sea Wolf"
+    let all = ship_names(3)
+    assert all.len() == 6
+    assert all[0] == "Violet Dusk" && all[4] == "Plum Phantom"
+    assert ship_names(42)[0] == "Salty Mary"
+    assert rescued_ship_name(0) == "Wandering Star"
+    assert rescued_ship_name(1) == "Lost Fortune"
+    assert rescued_ship_name(2) == "Pearl of the Deep"
+    assert rescued_ship_name(3) == "Drifter's Luck"
+    assert rescued_ship_name(4) == "Stormchaser"
+    assert rescued_ship_name(5) == "Forgotten Promise"
+    assert rescued_ship_name(7) == "Lost Fortune"
+    assert RESCUED_SHIPS.len() == 6 && RESCUED_SHIPS[0] == "Wandering Star"
+}
+
+test "class_name tiers" {
+    assert class_name((0, 0, 0)) == "Sloop"
+    assert class_name((1, 0, 0)) == "Brigantine"
+    assert class_name((2, 0, 0)) == "Brigantine"
+    assert class_name((2, 1, 0)) == "Frigate"
+    assert class_name((4, 0, 0)) == "Frigate"
+    assert class_name((5, 0, 0)) == "Galleon"
+    assert class_name((3, 1, 1)) == "Galleon"
+    assert class_name((3, 2, 2)) == "Man-o'-War"
+    assert class_name((7, 0, 0)) == "Man-o'-War"
+    assert class_name((9, 0, 0)) == "Dreadnought"
+    assert class_name((20, 20, 20)) == "Dreadnought"
+    assert class_name((-1, 0, 0)) == "Sloop"
+}
+
+test "archetypes" {
+    assert ARCH_KEYS.len() == 6
+    assert ARCH_KEYS[0] == "bold" && ARCH_KEYS[5] == "stoic"
+    assert arch_title("bold") == "Swashbuckler" && arch_desc("bold") == "+10% cannon damage"
+    assert arch_title("salt") == "Old Salt" && arch_desc("salt") == "-12% damage taken"
+    assert arch_title("scholar") == "Navigator" && arch_desc("scholar") == "+1 sight range"
+    assert arch_title("merchant") == "Quartermaster" && arch_desc("merchant") == "loot+, cheaper upgrades"
+    assert arch_title("charmer") == "Rogue" && arch_desc("charmer") == "+12% speed"
+    assert arch_title("stoic") == "Gunner" && arch_desc("stoic") == "faster reload"
+    assert arch_title("nope") == "" && arch_desc("nope") == ""
+}
+
+test "player and enemy captains (base looks)" {
+    let mabel = captain(0, 0)
+    assert mabel.name == "Mabel Quill" && mabel.arch == "scholar" && mabel.voice == 7
+    assert mabel.look.skin == Rgb { r: 236, g: 190, b: 150 }
+    assert is_rgb(mabel.look.hair, 228, 228, 234)
+    assert mabel.look.hairstyle == "bun"
+    assert mabel.look.beard == "" && no_rgb(mabel.look.beardc)
+    assert mabel.look.hat == "cap"
+    assert is_rgb(mabel.look.hatc, 60, 92, 176)
+    assert is_rgb(mabel.look.coat, 52, 86, 170)
+    assert mabel.look.specs && mabel.look.smile && !mabel.look.ear && !mabel.look.scar && !mabel.look.patch
+    assert mabel.look.special == ""
+
+    let jack = captain(0, 1)
+    assert jack.name == "Jack Holt" && jack.arch == "bold" && jack.voice == 2
+    assert is_rgb(jack.look.hair, 60, 36, 24)
+    assert jack.look.beard == "goatee" && jack.look.hairstyle == ""
+    assert jack.look.hat == "tricorn"
+    assert is_rgb(jack.look.hatc, 28, 44, 104)
+    assert no_rgb(jack.look.coat)
+    assert jack.look.ear && jack.look.scar && jack.look.smile
+
+    let tobias = captain(0, 4)
+    assert tobias.name == "Tobias Stone" && tobias.arch == "stoic" && tobias.voice == 1
+    assert no_rgb(tobias.look.hair)
+    assert tobias.look.beard == "mustache" && is_rgb(tobias.look.beardc, 30, 24, 24)
+    assert tobias.look.hat == "none" && tobias.look.patch && !tobias.look.smile
+
+    let penny = captain(0, 5)
+    assert penny.name == "Penny Doubloon" && penny.arch == "merchant" && penny.voice == 10
+    assert penny.look.hairstyle == "long" && penny.look.smile && no_rgb(penny.look.coat)
+
+    let bh = captain(1, 0)
+    assert bh.name == "Blackheart Dredge" && bh.arch == "bold" && bh.voice == 3
+    assert bh.look.skin == Rgb { r: 170, g: 120, b: 84 }
+    assert is_rgb(bh.look.hair, 22, 18, 18)
+    assert bh.look.beard == "full" && bh.look.hat == "captain"
+    assert is_rgb(bh.look.hatc, 30, 20, 24)
+    assert is_rgb(bh.look.coat, 120, 30, 34)
+    assert bh.look.scar && bh.look.smile
+
+    let skarn = captain(1, 3)
+    assert skarn.name == "Professor Skarn" && skarn.arch == "scholar" && skarn.voice == 6
+    assert no_rgb(skarn.look.hair) && skarn.look.beard == "goatee"
+    assert is_rgb(skarn.look.beardc, 150, 150, 156)
+    assert skarn.look.hat == "none" && no_rgb(skarn.look.hatc)
+    assert is_rgb(skarn.look.coat, 100, 36, 70) && skarn.look.specs
+
+    let sly = captain(1, 5)
+    assert sly.name == "Sly Nico Fang" && sly.arch == "merchant" && sly.voice == 11
+    assert is_rgb(sly.look.hatc, 232, 190, 60) && sly.look.ear && sly.look.smile
+    // index wraps mod 6
+    assert captain(0, 6).name == "Mabel Quill"
+    assert captains(1).len() == 6 && captains(1)[2].name == "One-Eye Gruff"
+}
+
+test "derived fleet captains (rotated voices, recoloured coat and hatc)" {
+    // f2: rot 2 -> ENEMY[2], ENEMY[3], ... mixed with FCOL[2]
+    let f2a = captain(2, 0)
+    assert f2a.name == "Fern Halloran" && f2a.arch == "salt" && f2a.voice == 1
+    assert f2a.look.hat == "bandana" && f2a.look.beard == "stubble"
+    assert f2a.look.hairstyle == "" && f2a.look.patch && !f2a.look.scar && !f2a.look.smile
+    assert is_rgb(f2a.look.hair, 120, 80, 50) && no_rgb(f2a.look.beardc)
+    assert is_rgb(f2a.look.coat, 93, 144, 81)
+    assert is_rgb(f2a.look.hatc, 74, 149, 89)
+
+    let f2b = captain(2, 1)
+    // Professor Skarn's look has no hatc, so only coat is recoloured
+    assert f2b.name == "Captain Moss" && f2b.arch == "scholar" && f2b.voice == 6
+    assert f2b.look.hat == "none" && no_rgb(f2b.look.hatc) && f2b.look.specs
+    assert is_rgb(f2b.look.coat, 89, 142, 92)
+
+    let f2f = captain(2, 5)
+    assert f2f.name == "Sage Thorn" && f2f.arch == "charmer" && f2f.voice == 8
+    assert is_rgb(f2f.look.coat, 100, 140, 85) && is_rgb(f2f.look.hatc, 87, 137, 78)
+
+    // f3: rot 4 -> ENEMY[4] (Grim Morrow) first, mixed with FCOL[3]
+    let f3a = captain(3, 0)
+    assert f3a.name == "Lady Amethyst" && f3a.arch == "stoic" && f3a.voice == 0
+    assert f3a.look.hat == "cap" && f3a.look.beard == "mustache"
+    assert is_rgb(f3a.look.coat, 150, 83, 166) && is_rgb(f3a.look.hatc, 131, 88, 174)
+    assert is_rgb(f3a.look.beardc, 20, 20, 20)
+
+    // f4: rot 1 -> ENEMY[1] (Scarlett Vex), mixed with FCOL[4]
+    let f4a = captain(4, 0)
+    assert f4a.name == "Aurelia Vance" && f4a.arch == "charmer" && f4a.voice == 8
+    assert f4a.look.hat == "tricorn" && f4a.look.hairstyle == "long"
+    assert is_rgb(f4a.look.hair, 150, 30, 42) && f4a.look.ear && f4a.look.smile
+    assert is_rgb(f4a.look.coat, 202, 128, 52) && is_rgb(f4a.look.hatc, 190, 126, 46)
+
+    // f5: rot 3 -> ENEMY[3] (Professor Skarn), mixed with FCOL[5]; no hatc
+    let f5a = captain(5, 0)
+    assert f5a.name == "Marina Cove" && f5a.arch == "scholar" && f5a.voice == 6
+    assert f5a.look.hat == "none" && f5a.look.beard == "goatee" && f5a.look.specs
+    assert no_rgb(f5a.look.hair) && no_rgb(f5a.look.hatc)
+    assert is_rgb(f5a.look.beardc, 150, 150, 156)
+    assert is_rgb(f5a.look.coat, 70, 145, 151)
+
+    // f6: rot 5 -> ENEMY[5] (Sly Nico Fang), mixed with FCOL[6]
+    let f6a = captain(6, 0)
+    assert f6a.name == "Emberly Hart" && f6a.arch == "merchant" && f6a.voice == 11
+    assert f6a.look.hat == "bandana" && f6a.look.beard == "goatee"
+    assert f6a.look.ear && f6a.look.smile
+    assert is_rgb(f6a.look.coat, 207, 100, 41) && is_rgb(f6a.look.hatc, 239, 149, 52)
+
+    // f7: rot 2 -> ENEMY[2] (One-Eye Gruff), mixed with FCOL[7]
+    let f7a = captain(7, 0)
+    assert f7a.name == "Rosalind Bloom" && f7a.arch == "salt" && f7a.voice == 1
+    assert f7a.look.hat == "bandana" && f7a.look.beard == "stubble" && f7a.look.patch
+    assert is_rgb(f7a.look.coat, 194, 85, 124) && is_rgb(f7a.look.hatc, 175, 91, 132)
+
+    // names in order
+    assert captain(2, 2).name == "Juniper Vane" && captain(2, 3).name == "Basil Crake" && captain(2, 4).name == "Olive Redfern"
+    assert captain(3, 2).name == "Violet Nightingale" && captain(3, 5).name == "Mauve McGee"
+    assert captain(4, 5).name == "Honey West" && captain(5, 4).name == "Aqua Sinclair"
+    assert captain(6, 3).name == "Copper Reyes" && captain(7, 5).name == "Poppy Rourke"
+    assert captains(7)[1].name == "Pinkerton" && captains(7)[1].arch == "scholar" && captains(7)[1].voice == 6
+}
+
+test "rescued and holiday captains" {
+    let finn = rescued(0)
+    assert finn.name == "Finn Tidewell" && finn.arch == "charmer" && finn.voice == 4
+    assert finn.look.hat == "bandana" && is_rgb(finn.look.hatc, 60, 170, 150)
+    assert finn.look.hairstyle == "long" && finn.look.smile && finn.look.ear
+    assert is_rgb(finn.look.hair, 214, 150, 70) && no_rgb(finn.look.coat)
+
+    let maggie = rescued(1)
+    assert maggie.name == "Old Maggie Flint" && maggie.arch == "salt" && maggie.voice == 5
+    assert maggie.look.hat == "none" && maggie.look.hairstyle == "bun"
+    assert is_rgb(maggie.look.hair, 210, 210, 216) && maggie.look.smile && maggie.look.specs
+    assert no_rgb(maggie.look.coat) && no_rgb(maggie.look.hatc)
+
+    let zeke = rescued(2)
+    assert zeke.name == "Zeke Marlowe" && zeke.arch == "bold" && zeke.voice == 6
+    assert zeke.look.hat == "tricorn" && zeke.look.beard == "goatee" && zeke.look.scar && zeke.look.smile
+
+    let ines = rescued(3)
+    assert ines.name == "Dr. Ines Vale" && ines.arch == "scholar" && ines.voice == 10
+    assert ines.look.hat == "cap" && is_rgb(ines.look.hatc, 40, 110, 110) && ines.look.specs
+    assert is_rgb(ines.look.hair, 40, 30, 40)
+
+    let cutter = rescued(4)
+    assert cutter.name == "Cutter Bramwell" && cutter.arch == "stoic" && cutter.voice == 2
+    assert cutter.look.hat == "none" && cutter.look.beard == "full" && cutter.look.patch
+    assert no_rgb(cutter.look.hair) && is_rgb(cutter.look.beardc, 120, 80, 50)
+
+    let pim = rescued(5)
+    assert pim.name == "Lucky Pim" && pim.arch == "merchant" && pim.voice == 11
+    assert pim.look.hat == "captain" && is_rgb(pim.look.hatc, 120, 30, 30) && pim.look.smile
+    assert is_rgb(pim.look.beardc, 120, 80, 50) && no_rgb(pim.look.coat)
+
+    assert rescued(0).name == rescued(6).name && rescued_all().len() == 6
+
+    let ft = holiday(0)
+    assert ft.name == "Father Time" && ft.arch == "salt" && ft.voice == 8
+    assert ft.look.special == "fathertime"
+    assert ft.look.skin == Rgb { r: 240, g: 214, b: 186 }
+    assert is_rgb(ft.look.hair, 245, 246, 250)
+    assert ft.look.beard == "full" && is_rgb(ft.look.beardc, 244, 245, 250)
+    assert ft.look.hat == "none" && is_rgb(ft.look.coat, 72, 64, 128)
+    assert no_rgb(ft.look.hatc)
+
+    let bny = holiday(1)
+    assert bny.name == "Baby New Year" && bny.arch == "charmer" && bny.voice == 11
+    assert bny.look.special == "babynewyear" && bny.look.hairstyle == "short"
+    assert is_rgb(bny.look.hair, 232, 196, 120) && is_rgb(bny.look.coat, 248, 244, 230)
+    assert bny.look.hat == "none" && holiday_count() == 2 && holiday(2).name == "Father Time"
+
+    assert is_holiday_name("Father Time") && is_holiday_name("Baby New Year")
+    assert !is_holiday_name("Old Maggie Flint") && !is_holiday_name("")
+    assert holiday_ship("Father Time") is .Some(v) && v == "Father Time's Hourglass"
+    assert holiday_ship("Baby New Year") is .Some(v) && v == "Baby New Year's Firework"
+    assert holiday_ship("Mabel Quill") is .None
+}
+
+test "captain_by_name spans CAPTAINS, RESCUED and HOLIDAY" {
+    assert captain_by_name("Mabel Quill") is .Some(v) && v.arch == "scholar" && v.voice == 7
+    assert captain_by_name("Blackheart Dredge") is .Some(v) && v.arch == "bold"
+    assert captain_by_name("Fern Halloran") is .Some(v) && v.arch == "salt" && v.voice == 1
+    assert captain_by_name("Poppy Rourke") is .Some(v) && v.arch == "charmer" && v.voice == 8
+    assert captain_by_name("Old Maggie Flint") is .Some(v) && v.arch == "salt" && v.voice == 5
+    assert captain_by_name("Lucky Pim") is .Some(v) && v.arch == "merchant"
+    assert captain_by_name("Father Time") is .Some(v) && v.voice == 8
+    assert captain_by_name("Baby New Year") is .Some(v) && v.voice == 11
+    assert captain_by_name("Nobody At All") is .None
+    assert captain_by_name("") is .None
+}
+
+test "bark lines: LINES, _EXTRA events and HOLIDAY_LINES" {
+    assert arch_line_count("bold", "move") == 3
+    assert arch_line_at("bold", "move", 0) == "Wind's up, lads! Let's ride!"
+    assert arch_line_at("bold", "move", 1) == "Full sail, straight at trouble!"
+    assert arch_line_at("bold", "move", 2) == "Try and keep up, ye barnacles!"
+    assert arch_line_at("bold", "move", 3) == ""
+    let bm = arch_lines("bold", "move")
+    assert bm.len() == 3 && bm[2] == "Try and keep up, ye barnacles!"
+
+    assert arch_line_count("bold", "hit") == 3
+    assert arch_line_count("stoic", "attack") == 3
+    assert arch_line_count("stoic", "sink") == 2
+    assert arch_line_at("stoic", "sink", 0) == "..."
+    assert arch_line_at("stoic", "sink", 1) == "Mission failed."
+    assert arch_line_count("salt", "attack") == 2
+    assert arch_line_count("charmer", "move") == 3
+
+    // _EXTRA events (map, treasure, rescue) merged into LINES
+    assert arch_line_count("bold", "map") == 2 && arch_line_count("stoic", "rescue") == 2
+    assert arch_line_at("charmer", "map", 0) == "Ooh, a treasure map!"
+    assert arch_line_at("charmer", "map", 1) == "Mysterious and gorgeous."
+    assert arch_line_at("salt", "treasure", 0) == "Well I'll be. Real gold."
+    assert arch_line_at("salt", "treasure", 1) == "Forty years and finally!"
+    assert arch_line_at("bold", "rescue", 0) == "Welcome aboard, ye lucky souls!"
+    assert arch_line_at("bold", "rescue", 1) == "Saved! Now ye fight for me!"
+
+    // unknown arch / event
+    assert arch_line_count("nope", "move") == 0
+    assert arch_line_count("bold", "nope") == 0
+    assert arch_line_at("nope", "move", 0) == ""
+    assert arch_line_at("bold", "nope", 0) == ""
+    assert arch_lines("nope", "move").len() == 0
+    assert arch_lines("bold", "nope").len() == 0
+    for arch in ARCH_KEYS {
+        for ev in ["move", "attack", "hold", "hit", "low", "upgrade", "loot", "discover", "sink", "kill", "idle", "capture", "map", "treasure", "rescue"] {
+            assert arch_line_count(arch, ev) >= 2
+            let ls = arch_lines(arch, ev)
+            assert ls.len() == arch_line_count(arch, ev)
+            assert ls[0] == arch_line_at(arch, ev, 0)
+        }
+    }
+
+    // holiday lines
+    assert holiday_line_count("Father Time", "idle") == 2
+    assert holiday_line_at("Father Time", "idle", 0) == "Happy New Year, sailors!"
+    assert holiday_line_at("Father Time", "idle", 1) == "A toast to the year ahead!"
+    assert holiday_line_at("Father Time", "idle", 5) == ""
+    assert holiday_line_at("Baby New Year", "attack", 0) == "Party poppers away!"
+    assert holiday_line_at("Baby New Year", "attack", 1) == "Let's start the year with a bang!"
+    assert holiday_line_count("Baby New Year", "sink") == 2
+    assert holiday_line_at("Baby New Year", "sink", 0) == "Waah! I need a nap..."
+    assert holiday_line_count("Father Time", "map") == 0
+    assert holiday_line_count("Mabel Quill", "move") == 0
+    assert holiday_lines("Father Time", "move").len() == 2
+    assert holiday_lines("Father Time", "map").len() == 0
+
+    // bark_*: holiday overrides the arch list when the holiday captain has that event
+    assert bark_line_count("Father Time", "salt", "idle") == 2
+    assert bark_line_at("Father Time", "salt", "idle", 0) == "Happy New Year, sailors!"
+    assert bark_line_at("Father Time", "salt", "idle", 1) == "A toast to the year ahead!"
+    // ... and falls back to the arch list for events the holiday table lacks
+    assert bark_line_count("Father Time", "salt", "map") == 2
+    assert bark_line_at("Father Time", "salt", "map", 0) == "Hmph. A map. Could be real."
+    assert bark_line_count("Baby New Year", "charmer", "map") == 2
+    assert bark_line_at("Baby New Year", "charmer", "map", 1) == "Mysterious and gorgeous."
+    // normal captains use their arch list
+    assert bark_line_count("Mabel Quill", "scholar", "capture") == 2
+    assert bark_line_at("Mabel Quill", "scholar", "capture", 1) == "Conquest, meticulously executed."
+    assert bark_lines("Mabel Quill", "scholar", "capture").len() == 2
+    assert bark_line_count("Nobody", "nope", "move") == 0
+    assert bark_line_at("Nobody", "nope", "move", 0) == ""
+    assert bark_lines("Nobody", "nope", "move").len() == 0
+}

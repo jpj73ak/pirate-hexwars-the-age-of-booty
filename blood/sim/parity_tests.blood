@@ -1,0 +1,127 @@
+namespace booty.sim
+
+// Golden values recorded from the Python implementation (booty/sim.py) with the same seed and config.
+// They pin the exact RNG call order and formulas of map generation, AI, combat, gifts, structures and weather.
+
+priv fn fmt_res(v: Vec<(u32, i64, i64)>) -> str {
+    let b = std.bytes.Bytes.new()
+    for x in v { b.push_str("(${x.0}:${x.1},${x.2})") }
+    b.into_str_lossy()
+}
+
+priv fn fmt_ships(v: Vec<SnapShip>) -> str {
+    let b = std.bytes.Bytes.new()
+    for s in v { b.push_str("(${s.sid}:${s.faction}:${s.hex.q},${s.hex.r}:${s.hp_c}:${s.sails}${s.cannons}${s.hull}:${s.alive})") }
+    b.into_str_lossy()
+}
+
+priv fn fmt_towns(v: Vec<SnapTown>) -> str {
+    let b = std.bytes.Bytes.new()
+    for t in v { b.push_str("(${t.id}:${t.owner}:${t.hp_c}:${t.tier})") }
+    b.into_str_lossy()
+}
+
+priv fn fmt_gifts(v: Vec<SnapGift>) -> str {
+    let b = std.bytes.Bytes.new()
+    for g in v { b.push_str("(${g.id}:${g.hex.q},${g.hex.r}:${g.kind.as_str()}:${g.taken})") }
+    b.into_str_lossy()
+}
+
+priv fn fmt_structs(v: Vec<SnapStruct>) -> str {
+    let b = std.bytes.Bytes.new()
+    for s in v { b.push_str("(${s.id}:${booty.core.struct_key(s.kind)}:${s.owner}:${s.hex.q},${s.hex.r}:${s.hp_c})") }
+    b.into_str_lossy()
+}
+
+test "python parity free play seed 7" {
+    let cfg = booty.core.Cfg { humans: 1, ai: 1, diff: 1, ..booty.core.Cfg.new() }
+    let w = run_cfg(cfg, 7, 60.0)
+    let sn = w.snapshot()
+    assert fmt_res(sn.res) == "(0:220,130)(1:111,49)"
+    assert fmt_ships(sn.ships) == "(1:0:1,15:12000:000:true)(2:0:2,14:12000:000:true)(3:0:3,15:12000:000:true)(4:1:14,8:22120:000:true)(5:1:46,-8:8600:000:true)(6:1:46,-14:12000:000:true)(7:1:47,-16:12000:000:true)"
+    assert fmt_towns(sn.towns) == "(0:0:70000:0)(1:1:87500:1)(2:8:45000:0)(3:8:45000:0)(4:8:45000:0)(5:8:45000:0)(6:8:45000:0)(7:8:45000:0)(8:8:56000:0)(9:8:56000:0)(10:8:56000:0)"
+    assert fmt_gifts(sn.gifts) == "(0:15,24:gold:false)(1:47,1:wood:false)(2:50,-18:upgrade:false)(3:35,-9:festive:true)(4:24,16:gold:false)(5:22,-9:wood:false)(6:6,28:upgrade:false)(7:1,27:festive:false)(8:40,-12:gold:false)"
+    assert fmt_structs(sn.structs) == "(1:fort:8:16,18:26000)(2:fort:8:5,4:26000)(3:tower:8:30,-4:16000)(4:tower:8:46,-15:10560)(5:dock:8:31,9:20000)"
+    assert w.winner is .None
+    assert sn.time_c == 6000
+}
+
+test "python parity weather wind seed 3" {
+    let cfg = booty.core.Cfg { humans: 2, ai: 2, diff: 1, weather: 1, wind: 1, ..booty.core.Cfg.new() }
+    let w = run_cfg(cfg, 3, 60.0)
+    let sn = w.snapshot()
+    assert fmt_res(sn.res) == "(0:220,130)(1:133,47)(2:200,130)(3:106,27)"
+    assert fmt_ships(sn.ships) == "(1:0:3,2:12000:000:true)(2:0:2,4:12000:000:true)(3:0:2,3:12000:000:true)(4:2:3,27:12000:000:true)(5:2:4,25:16000:001:true)(6:2:2,26:12000:000:true)(7:1:15,-7:23200:000:true)(8:1:44,-15:8600:000:true)(9:1:41,-9:7968:000:true)(10:3:41,-4:12000:000:true)(11:3:41,5:6933:000:true)(12:3:41,-3:12000:000:true)(13:1:42,-15:9000:000:true)(14:3:41,-1:12000:000:true)"
+    assert fmt_towns(sn.towns) == "(0:0:70000:0)(1:2:70000:0)(2:1:87500:1)(3:3:87500:1)(4:8:45000:0)(5:8:45000:0)(6:8:44640:0)(7:8:44830:0)(8:8:45000:0)(9:8:45000:0)(10:8:56000:0)(11:8:56000:0)(12:8:56000:0)"
+    assert fmt_gifts(sn.gifts) == "(0:49,-8:gold:false)(1:24,0:wood:false)(2:11,23:upgrade:false)(3:8,-3:festive:true)(4:8,1:gold:false)(5:10,16:wood:false)(6:7,20:upgrade:false)(7:6,7:festive:false)(8:15,4:gold:false)(9:17,19:wood:false)(10:4,25:upgrade:true)"
+    assert fmt_structs(sn.structs) == "(1:fort:8:40,-8:26000)(2:fort:8:27,8:26000)(3:tower:8:30,11:16000)(4:tower:8:29,-8:16000)(5:dock:8:40,-3:6750)"
+}
+
+test "python parity scripted commands seed 5" {
+    let cfg = booty.core.Cfg { humans: 2, ai: 2, diff: 1, chat: 2, ..booty.core.Cfg.new() }
+    let w = World.new(cfg, 5, 987654, .None)
+    let a = w.human_f[0]
+    let b = w.human_f[1]
+    w.res.insert(a, Res { gold: 500, wood: 500 })
+    w.res.insert(b, Res { gold: 500, wood: 500 })
+    let sids: Vec<u64> = []
+    for s in w.ships { if s.faction == a { sids.push(s.sid) } }
+    let dest_hexes = w.grid.cells.keys()
+    let dest = booty.core.Hex { q: 0, r: 0 }
+    let dest2 = booty.core.Hex { q: 0, r: 0 }
+    let isl = booty.core.Hex { q: 0, r: 0 }
+    for h in dest_hexes {
+        if w.grid.walkable(h) && h.q >= 10 && dest.q == 0 && dest.r == 0 { dest = h }
+        if w.grid.walkable(h) && h.q >= 20 && dest2.q == 0 && dest2.r == 0 { dest2 = h }
+        let c = w.grid.cells.lookup(h) ?? booty.core.Terrain.Sea
+        if (c is .Island) && isl.q == 0 && isl.r == 0 { isl = h }
+    }
+    let evlog = std.bytes.Bytes.new()
+    let tick: u64 = 0
+    while tick < 1200 {
+        if tick == 5 { let _ = w.apply(Cmd.Move { f: a, sids: sids.clone(), h: dest }) }
+        if tick == 100 { let _ = w.apply(Cmd.Smart { f: a, sids: sids.clone(), x: 1200.0, y: 800.0 }) }
+        if tick == 200 { let _ = w.apply(Cmd.Ammo { f: a, sids: sids.clone(), kind: .Chain }) }
+        if tick == 210 { let _ = w.apply(Cmd.Build { f: a, town: .None, kind: .Sloop }) }
+        if tick == 300 { let _ = w.apply(Cmd.Upgrade { f: a, sids: sids.clone(), kind: .Cannons }) }
+        if tick == 400 { let _ = w.apply(Cmd.Fortify { f: a, town: 0 }) }
+        if tick == 500 { let _ = w.apply(Cmd.BuildStruct { f: a, kind: .Fort, h: isl }) }
+        if tick == 600 { let _ = w.apply(Cmd.Dock { f: a, sids: sids.clone() }) }
+        if tick == 650 { let _ = w.apply(Cmd.Patrol { f: a, sids: sids.clone(), x: 1500.0, y: 1000.0 }) }
+        if tick == 700 { let _ = w.apply(Cmd.Stop { f: a, sids: sids.clone() }) }
+        if tick == 800 { let _ = w.apply(Cmd.Parley { f: a, target: .Some(b) }) }
+        if tick == 820 { let _ = w.apply(Cmd.ParleyAnswer { f: b, accept: true }) }
+        if tick == 900 { let _ = w.apply(Cmd.Break { f: a }) }
+        if tick == 920 { let _ = w.apply(Cmd.Break { f: a }) }
+        if tick == 1000 { let _ = w.apply(Cmd.Move { f: a, sids: sids.clone(), h: dest2 }) }
+        if tick == 1050 { let _ = w.apply(Cmd.Hail { f: a, sid: sids[0] }) }
+        w.update(1.0 / 30.0)
+        let ev = w.pop_events()
+        for e in ev { evlog.push_str(e.kind()); evlog.push_str(",") }
+        tick += 1
+    }
+    let sn = w.snapshot()
+    assert fmt_res(sn.res) == "(0:513,491)(1:203,96)(2:572,548)(3:174,168)"
+    assert fmt_ships(sn.ships) == "(1:0:19,-2:8622:000:true)(2:0:20,-5:10500:000:true)(3:0:18,1:0:000:false)(4:2:3,27:12000:000:true)(5:2:4,25:12000:000:true)(6:2:3,25:12000:000:true)(7:1:26,-8:23200:000:true)(8:1:19,-1:888:000:true)(9:1:43,-15:1440:000:true)(10:3:41,5:3000:000:true)(11:3:31,5:8100:000:true)(12:3:31,4:12000:000:true)(13:0:2,4:8600:000:true)"
+    assert fmt_towns(sn.towns) == "(0:0:87500:1)(1:2:70000:0)(2:1:70000:0)(3:3:70000:0)(4:8:45000:0)(5:8:45000:0)(6:8:43517:0)(7:8:39677:0)(8:8:45000:0)(9:8:45000:0)(10:8:56000:0)(11:8:56000:0)(12:8:56000:0)"
+    assert fmt_structs(sn.structs) == "(1:fort:8:30,9:26000)(2:fort:8:8,12:26000)(3:tower:8:29,-14:16000)(4:tower:8:22,3:16000)(5:dock:8:30,5:16804)"
+    let es = evlog.into_str_lossy()
+    assert count_ev(es, "bark") == 7
+    assert count_ev(es, "order") == 4
+    assert count_ev(es, "log") == 10
+    assert count_ev(es, "muzzle") == 268
+    assert count_ev(es, "impact") == 201
+    assert count_ev(es, "splash") == 64
+    assert count_ev(es, "ally") == 0
+    assert count_ev(es, "break") == 0
+    assert count_ev(es, "capture") == 0
+    assert count_ev(es, "snd") == 550
+    assert count_ev(es, "floaty") == 131
+}
+
+priv fn count_ev(s: str, what: str) -> u64 {
+    let parts = s.split(",")
+    let n: u64 = 0
+    for p in parts { if p == what { n += 1 } }
+    n
+}

@@ -1,0 +1,233 @@
+namespace booty.sim
+
+@derive(Copy, Eq, Hash, Show) pub enum OrderMode { Attack, Quest, Guard, Patrol }
+@derive(Copy, Eq, Hash, Show) pub enum AiState { Seek, Retreat, Engage, Upgrade }
+@derive(Copy, Eq, Show) pub enum Target { Ship(u32), Town(u32), Struct(u32) }
+@derive(Copy, Eq, Show) pub enum Src { Ship(u32), Town(u32), Struct(u32) }
+@derive(Copy, Eq, Show) pub enum MissionKind { Treasure, Castaway, Bottle }
+@derive(Copy, Eq, Show) pub enum GiftKind { Gold, Wood, Upgrade, Festive }
+@derive(Copy, Eq, Show) pub enum ObjectiveKind { Capture, Hold, Dig, Rescue, Sink, Discover, Defend }
+@derive(Show) pub enum StoryTrigger { At(f64), Start, Capture(u32), Dig(u32), Rescue(u32), Sink(u32), Obj(str) }
+@derive(Eq, Show) pub enum TeamFilter { All, One(u32), Many(Vec<u32>) }
+@derive(Copy, Eq, Show) pub enum CmdOutcome { None, Bool(bool), Count(u32) }
+
+pub fn AiState.as_str(s: AiState) -> view str {
+    match s { .Seek => "seek", .Retreat => "retreat", .Engage => "engage", .Upgrade => "upgrade" }
+}
+
+pub fn OrderMode.as_str(m: OrderMode) -> view str {
+    match m {
+        .Attack => "attack",
+        .Quest => "quest",
+        .Guard => "guard",
+        .Patrol => "patrol"
+    }
+}
+
+pub fn MissionKind.as_str(k: MissionKind) -> view str {
+    match k { .Treasure => "treasure", .Castaway => "castaway", .Bottle => "bottle" }
+}
+
+pub fn GiftKind.as_str(k: GiftKind) -> view str {
+    match k { .Gold => "gold", .Wood => "wood", .Upgrade => "upgrade", .Festive => "festive" }
+}
+
+pub fn team_filter_ok(f: TeamFilter, tid: u32) -> bool {
+    match f {
+        .All => true,
+        .One(t) => t == tid,
+        .Many(ts) => ts.contains(tid)
+    }
+}
+
+// ------------------------------------------------------------------ commands
+pub enum Cmd {
+    Smart { f: u32, sids: Vec<u64>, x: f64, y: f64 }
+    Move { f: u32, sids: Vec<u64>, h: booty.core.Hex }
+    Patrol { f: u32, sids: Vec<u64>, x: f64, y: f64 }
+    Stop { f: u32, sids: Vec<u64> }
+    Dock { f: u32, sids: Vec<u64> }
+    Upgrade { f: u32, sids: Vec<u64>, kind: booty.core.UpgradeKind }
+    Build { f: u32, town: Option<u32>, kind: booty.core.ShipClass }
+    Ammo { f: u32, sids: Vec<u64>, kind: booty.core.AmmoKind }
+    BuildStruct { f: u32, kind: booty.core.StructKind, h: booty.core.Hex }
+    Fortify { f: u32, town: u32 }
+    Parley { f: u32, target: Option<u32> }
+    ParleyAnswer { f: u32, accept: bool }
+    Break { f: u32 }
+    Hail { f: u32, sid: u64 }
+    CutsceneNext { f: u32 }
+}
+
+pub fn Cmd.faction(c: Cmd) -> u32 {
+    match c {
+        .Smart { f, .. } => f,
+        .Move { f, .. } => f,
+        .Patrol { f, .. } => f,
+        .Stop { f, .. } => f,
+        .Dock { f, .. } => f,
+        .Upgrade { f, .. } => f,
+        .Build { f, .. } => f,
+        .Ammo { f, .. } => f,
+        .BuildStruct { f, .. } => f,
+        .Fortify { f, .. } => f,
+        .Parley { f, .. } => f,
+        .ParleyAnswer { f, .. } => f,
+        .Break { f } => f,
+        .Hail { f, .. } => f,
+        .CutsceneNext { f } => f
+    }
+}
+
+// ------------------------------------------------------------------ events
+pub enum Event {
+    Muzzle { pos: (f64, f64), toward: (f64, f64), to: (f64, f64), dur: f64, firework: u8, ammo: booty.core.AmmoKind }
+    Splash { pos: (f64, f64), big: bool, ammo: Option<booty.core.AmmoKind> }
+    Impact { pos: (f64, f64), ammo: booty.core.AmmoKind, big: u8 }
+    Shake { pos: (f64, f64), amt: i32 }
+    Sunk { pos: (f64, f64), sid: u64, n: u32 }
+    Spark { pos: (f64, f64), n: u32, col: booty.core.Rgb }
+    Snd { pos: Option<(f64, f64)>, n: str, vol: f64, team: TeamFilter }
+    Capture { pos: (f64, f64), faction: u32 }
+    Alert { pos: (f64, f64), a: str, text: str, col: booty.core.Rgb, team: u32 }
+    Log { pos: Option<(f64, f64)>, text: str, col: booty.core.Rgb, team: TeamFilter }
+    Floaty { pos: (f64, f64), text: str, col: booty.core.Rgb, small: bool }
+    Discover { pos: (f64, f64), team: u32 }
+    Bark { pos: (f64, f64), sid: u64, text: str, teams: Vec<u32> }
+    MissionDone { pos: (f64, f64) }
+    Gift { pos: (f64, f64), faction: u32 }
+    Fireworks { pos: (f64, f64), n: u32 }
+    Lightning { pos: (f64, f64) }
+    Order { pos: (f64, f64), col: booty.core.Rgb, team: u32 }
+    Obj { id: str, prog: i32, need: i32, done: u8, team: u32 }
+    Story { pos: Option<(f64, f64)>, who: str, text: str, col: booty.core.Rgb, team: u32 }
+    Ally { new: u32, old: u32 }
+    Break { old: u32, teams: Vec<u32> }
+    Won { team: u32 }
+    CutStart { dur: f64, ckind: str }
+    CutEnd
+}
+
+/// Python event key `k`.
+pub fn Event.kind(ev: Event) -> view str {
+    match ev {
+        .Muzzle { .. } => "muzzle",
+        .Splash { .. } => "splash",
+        .Impact { .. } => "impact",
+        .Shake { .. } => "shake",
+        .Sunk { .. } => "sunk",
+        .Spark { .. } => "spark",
+        .Snd { .. } => "snd",
+        .Capture { .. } => "capture",
+        .Alert { .. } => "alert",
+        .Log { .. } => "log",
+        .Floaty { .. } => "floaty",
+        .Discover { .. } => "discover",
+        .Bark { .. } => "bark",
+        .MissionDone { .. } => "mission_done",
+        .Gift { .. } => "gift",
+        .Fireworks { .. } => "fireworks",
+        .Lightning { .. } => "lightning",
+        .Order { .. } => "order",
+        .Obj { .. } => "obj",
+        .Story { .. } => "story",
+        .Ally { .. } => "ally",
+        .Break { .. } => "break",
+        .Won { .. } => "won",
+        .CutStart { .. } => "cut_start",
+        .CutEnd => "cut_end"
+    }
+}
+
+pub fn Event.pos_opt(ev: Event) -> Option<(f64, f64)> {
+    match ev {
+        .Muzzle { pos, .. } => .Some(pos),
+        .Splash { pos, .. } => .Some(pos),
+        .Impact { pos, .. } => .Some(pos),
+        .Shake { pos, .. } => .Some(pos),
+        .Sunk { pos, .. } => .Some(pos),
+        .Spark { pos, .. } => .Some(pos),
+        .Snd { pos, .. } => pos,
+        .Capture { pos, .. } => .Some(pos),
+        .Alert { pos, .. } => .Some(pos),
+        .Log { pos, .. } => pos,
+        .Floaty { pos, .. } => .Some(pos),
+        .Discover { pos, .. } => .Some(pos),
+        .Bark { pos, .. } => .Some(pos),
+        .MissionDone { pos } => .Some(pos),
+        .Gift { pos, .. } => .Some(pos),
+        .Fireworks { pos, .. } => .Some(pos),
+        .Lightning { pos } => .Some(pos),
+        .Order { pos, .. } => .Some(pos),
+        .Obj { .. } => .None,
+        .Story { pos, .. } => pos,
+        .Ally { .. } => .None,
+        .Break { .. } => .None,
+        .Won { .. } => .None,
+        .CutStart { .. } => .None,
+        .CutEnd => .None
+    }
+}
+
+/// Team scope check for fog/team event filtering (Python `_team_ok` plus per-kind team keys).
+pub fn Event.team_ok(ev: Event, tid: u32) -> bool {
+    match ev {
+        .Snd { team, .. } => team_filter_ok(team, tid),
+        .Log { team, .. } => team_filter_ok(team, tid),
+        .Alert { team, .. } => team == tid,
+        .Discover { team, .. } => team == tid,
+        .Order { team, .. } => team == tid,
+        .Obj { team, .. } => team == tid,
+        .Story { team, .. } => team == tid,
+        .Bark { teams, .. } => teams.contains(tid),
+        _ => true
+    }
+}
+
+// ------------------------------------------------------------------ scenario data (runtime)
+@derive(Show) pub struct StoryLine {
+    pub trigger: StoryTrigger
+    pub who: str
+    pub text: str
+    pub pos: Option<(f64, f64)>
+    pub col: Option<booty.core.Rgb>
+}
+
+@derive(Show) pub struct Objective {
+    pub id: str
+    pub kind: ObjectiveKind
+    pub need: i32
+    pub text: str
+    pub optional: bool
+    pub prog: i32 = 0
+    pub done: bool = false
+    pub t: f64 = 0.0
+    pub said: bool = false
+}
+
+@derive(Show) pub struct Scenario {
+    pub key: str
+    pub seed: Option<u64> = .None
+    pub ai: Option<u32> = .None
+    pub diff: Option<u32> = .None
+    pub weather: Option<u32> = .None
+    pub wind: Option<u32> = .None
+    pub shipcls: Option<u32> = .None
+    pub ammo: Option<u32> = .None
+    pub chat: Option<u32> = .None
+    pub gold: Option<i64> = .None
+    pub wood: Option<i64> = .None
+    pub ships: Vec<booty.core.ShipClass> = []
+    pub objectives: Vec<Objective> = []
+    pub lose_no_towns: bool = true
+    pub lines: Vec<StoryLine> = []
+}
+
+pub fn Scenario.new(key: str) -> Scenario {
+    Scenario { key: key.clone() }
+}
+
+// ------------------------------------------------------------------ small value structs
+@derive(Copy, Eq, Show) pub struct Res { pub gold: i64, pub wood: i64 }
+@derive(Copy, Eq, Show) pub struct Pending { pub frm: u32, pub t: f64 }
+@derive(Show) pub struct Stats { pub sunk: Map<u32, u32> }

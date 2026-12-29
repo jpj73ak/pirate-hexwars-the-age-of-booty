@@ -1,0 +1,380 @@
+namespace booty.server
+
+// Pirate Hexwars: The Age of Booty game server (Blood).
+//
+//   booty-server                                  # listens on 127.0.0.1:8770
+//   booty-server --host 0.0.0.0 --port 8770
+//   booty-server --debug                          # verbose log
+//   booty-server --web-dir web/dist --allow-origin https://play.example.com
+//   booty-server --max-per-ip 40 --trust-proxy
+//
+// Health check: GET /health -> {"ok": true, "rooms": N, "players": M, ...}
+
+pub struct ParsedArgs {
+    pub host: Option<str> = Option.None,
+    pub port: Option<u16> = Option.None,
+    pub web_dir: Option<str> = Option.None,
+    pub origins: Vec<str> = [],
+    pub max_per_ip: Option<u32> = Option.None,
+    pub trust_proxy: bool = false,
+    pub debug: bool = false,
+}
+
+/// Normalizes an origin: ASCII lowercase, no trailing '/'.
+pub fn norm_origin(o: str) -> str {
+    let lo: str = ascii_lower(o)
+    let hi: u64 = lo.len()
+    let h: u64 = strip_trailing_slash(lo, 0u64, hi)
+    lo[0u64..h].clone()
+}
+
+/// Parses the command line (arguments after the program name). Returns None on a bad option.
+pub fn parse_args(args: Vec<str>) -> Option<ParsedArgs> {
+    let p: ParsedArgs = ParsedArgs {}
+    let i: u64 = 0u64
+    while i < args.len() {
+        let a: str = args.get_cloned(i) ?? ""
+        if a == "--debug" {
+            p.debug = true
+            i += 1u64
+            continue
+        }
+        if a == "--trust-proxy" {
+            p.trust_proxy = true
+            i += 1u64
+            continue
+        }
+        if a == "--help" || a == "-h" {
+            return Option.None
+        }
+        // options with values: --key value or --key=value
+        let opt_key: str = a.clone()
+        let opt_val: Option<str> = Option.None
+        let eq: Option<u64> = try { Option.Some(a.find("=")?) } catch { std.NotFound { .. } => Option.None }
+        if eq is Option.Some(e) {
+            opt_key = a[0u64..e].clone()
+            opt_val = Option.Some(a[e + 1u64..a.len()].clone())
+        }
+        let val: str = match opt_val {
+            Option.Some(v) => v,
+            Option.None => {
+                if i + 1u64 >= args.len() { return Option.None }
+                args.get_cloned(i + 1u64) ?? return Option.None
+            },
+        };
+        if opt_key == "--host" {
+            p.host = Option.Some(val.clone())
+        } else if opt_key == "--port" {
+            let pt: u64 = try { std.text.parse_u64(val)? } catch { std.Malformed { .. } => return Option.None, std.Overflow { .. } => return Option.None }
+            if pt > 65535u64 { return Option.None }
+            p.port = Option.Some(pt.to_u16())
+        } else if opt_key == "--web-dir" {
+            p.web_dir = Option.Some(val.clone())
+        } else if opt_key == "--allow-origin" {
+            p.origins.push(norm_origin(val))
+        } else if opt_key == "--max-per-ip" {
+            let n: u64 = try { std.text.parse_u64(val)? } catch { std.Malformed { .. } => return Option.None, std.Overflow { .. } => return Option.None }
+            p.max_per_ip = Option.Some(std.num.clamp<u64>(n, 1u64, 1000u64).to_u32())
+        } else {
+            return Option.None
+        }
+        if opt_val is Option.Some(_) {
+            i += 1u64
+        } else {
+            i += 2u64
+        }
+    }
+    Option.Some(p)
+}
+
+/// Resolves CLI options with environment defaults and validation.
+pub fn resolve_opts(
+    p: ParsedArgs,
+    env_host: Option<str>,
+    env_port: Option<str>,
+    env_web: Option<str>,
+    env_origins: Option<str>,
+    env_max: Option<str>,
+    env_trust: Option<str>,
+) -> ServerOpts {
+    let final_host: str = (p.host ?? env_host ?? "127.0.0.1").clone()
+    let final_port: u16 = match p.port {
+        Option.Some(v) => v,
+        Option.None => match env_port {
+            Option.Some(ps) => {
+                let pr: u64 = try { std.text.parse_u64(ps)? } catch { std.Malformed { .. } => 8770u64, std.Overflow { .. } => 8770u64 }
+                if pr <= 65535u64 { pr.to_u16() } else { 8770u16 }
+            },
+            Option.None => 8770u16,
+        },
+    }
+    let final_web: str = match p.web_dir {
+        Option.Some(w) => w.clone(),
+        Option.None => match env_web {
+            Option.Some(w) => w.clone(),
+            Option.None => "",
+        },
+    }
+    let final_origins: Vec<str> = p.origins.clone()
+    if final_origins.len() == 0u64 {
+        if env_origins is Option.Some(o) {
+            let cur: u64 = 0u64
+            for i in 0..o.len() + 1u64 {
+                if i == o.len() || o.byte(i) == 0x2cu8 {
+                    let seg: str = o[cur..i]
+                    let lo: u64 = skip_ows(seg, 0u64)
+                    let hi: u64 = trim_ows_end(seg, lo)
+                    if hi > lo { final_origins.push(norm_origin(seg[lo..hi])) }
+                    cur = i + 1u64
+                }
+            }
+        }
+    }
+    let final_max: u32 = match p.max_per_ip {
+        Option.Some(v) => v,
+        Option.None => match env_max {
+            Option.Some(ms) => {
+                let mr: u64 = try { std.text.parse_u64(ms)? } catch { std.Malformed { .. } => 8u64, std.Overflow { .. } => 8u64 }
+                std.num.clamp<u64>(mr, 1u64, 1000u64).to_u32()
+            },
+            Option.None => 8u32,
+        },
+    }
+    let final_trust: bool = match p.trust_proxy {
+        true => true,
+        false => match env_trust {
+            Option.Some(ts) => ts == "1",
+            Option.None => false,
+        },
+    }
+    ServerOpts {
+        host: final_host,
+        port: final_port,
+        web_root: final_web,
+        origins: final_origins,
+        max_per_ip: final_max,
+        trust_proxy: final_trust,
+        debug: p.debug,
+    }
+}
+
+pub fn parse_host(h: str) -> Option<u32> {
+    match (try std.sys.Ipv4Addr.parse(h)) {
+        std.Result.Ok(ip) => Option.Some(ip.bits()),
+        std.Result.Err(_) => Option.None,
+    }
+}
+
+// ------------------------------------------------------------------ StreamApp layer
+
+pub layer GameApp(state: std.sync.Shared<std.sync.Mutex<ServerState>>): http.StreamApp needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.sys.Net, std.sys.Random, std.os.Libc } {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(http.Method.Get, "/*path", 1u32)?
+        b.add(http.Method.Head, "/*path", 2u32)?
+        b.add(http.Method.Post, "/*path", 3u32)?
+        b.add(http.Method.Put, "/*path", 4u32)?
+        b.add(http.Method.Delete, "/*path", 5u32)?
+        b.add(http.Method.Patch, "/*path", 6u32)?
+        b.add(http.Method.Options, "/*path", 7u32)?
+        b.add(http.Method.Trace, "/*path", 8u32)?
+        b.add(http.Method.Query, "/*path", 9u32)?
+    }
+
+    fn check_head(req: http.Request) -> http.HeadVerdict {
+        game_check_head(req)
+    }
+
+    fn handle(id: http.ConnId, mut req: http.Request, date: [u8], close: bool, mut tx: std.bytes.Bytes) -> http.StreamAction {
+        let id_raw: u64 = http.ConnId.raw(id)
+        std.sync.Shared.with_mutex(state, |mut s: ServerState| -> http.StreamAction {
+            game_http(mut s, id_raw, req, date, close, mut tx)
+        })
+    }
+
+    fn on_stream_close(_id: http.ConnId, _reason: http.StreamCloseReason) {
+    }
+
+    fn on_upgrade_detach(move detached: http.DetachedConn) {
+        let id_raw: u64 = http.ConnId.raw(http.DetachedConn.id(detached))
+        let (fd_lin, buffered): (std.os.Fd, std.bytes.Bytes) = http.DetachedConn.into_fd(move detached)
+        let peer: u32 = match (try std.os.peer_addr(fd_lin)) {
+            std.Result.Ok(v) => v,
+            std.Result.Err(_) => 0u32,
+        };
+        let fd_raw: i32 = fd_lin.borrow().raw_fd()
+        let _raw: i32 = std.os.into_raw(move fd_lin)
+        let now_ms: u64 = std.sys.Clock.now() / 1_000_000u64
+        std.sync.Shared.with_mutex(state, |mut s: ServerState| {
+            game_on_detach(mut s, id_raw, fd_raw, buffered, peer, now_ms)
+        })
+    }
+}
+
+// ------------------------------------------------------------------ entry point
+
+priv fn serve_loop(
+    opts: ServerOpts,
+    state: std.sync.Shared<std.sync.Mutex<ServerState>>,
+    mut cycle: http.SignalCycle,
+    mut reactor: http.Reactor,
+    mut transport: http.SocketTransport,
+    signals: std.sys.SignalWatcher,
+) -> u8 needs { http.StreamApp, std.sys.Stdio, std.sys.Net, std.sys.Signals, std.sys.Clock, std.sys.Random, std.sys.Poll } {
+    let router: http.Router = match (try http.compile_stream_app()) {
+        std.Result.Ok(r) => r,
+        std.Result.Err(_) => {
+            std.sys.Stdio.eprintln("route table conflict")
+            return 1u8
+        },
+    };
+    let web_note: str = if opts.web_root.len() > 0u64 { "  web client: ${opts.web_root}" } else { "" }
+    log_info("Pirate Hexwars: The Age of Booty server ${VERSION} listening on ws://${opts.host}:${opts.port}  (health: http://${opts.host}:${opts.port}/health)${web_note}")
+    while !http.Reactor.is_drained(reactor) {
+        let now: http.Now = match (try http.SignalCycle.begin(mut cycle, mut reactor, mut transport, signals)) {
+            std.Result.Ok(n) => n,
+            std.Result.Err(_) => break,
+        };
+        match (try http.Reactor.dispatch_stream_service_sockets(mut reactor, transport, router, now)) {
+            std.Result.Ok(_) => (),
+            std.Result.Err(_) => break,
+        };
+        std.sync.Shared.with_mutex(state, |mut s: ServerState| {
+            game_on_tick(mut s, now.ms)
+        });
+        http.SignalCycle.end(mut cycle, mut reactor, mut transport, now, http.TickAction.Continue);
+        if http.Reactor.is_draining(reactor) && http.Reactor.is_drained(reactor) { break }
+    }
+    log_info("shutting down")
+    close_all(state);
+    http.SignalCycle.close(cycle, mut reactor);
+    http.Reactor.close_sockets(mut reactor, transport);
+    0u8
+}
+
+priv fn close_all(state: std.sync.Shared<std.sync.Mutex<ServerState>>) needs { std.sys.Net } {
+    std.sync.Shared.with_mutex(state, |mut s: ServerState| {
+        let ids: Vec<u64> = s.conns.keys()
+        for i in 0..ids.len() {
+            if ids.get_view(i) is Option.Some(cid) {
+                if s.conns.remove(cid) is Option.Some(c0) {
+                    let c = c0
+                    if c.fd >= 0 { std.sys.Net.close_quiet(std.os.from_raw(c.fd)) }
+                }
+            }
+        }
+    });
+}
+
+priv fn run_server(opts_in: ServerOpts, state: std.sync.Shared<std.sync.Mutex<ServerState>>) -> u8 needs { http.StreamApp, std.sys.Stdio, std.sys.Net, std.sys.Signals, std.sys.Clock, std.sys.Random, std.sys.Poll, std.os.Libc } {
+    let opts: ServerOpts = opts_in
+    let addr: u32 = match parse_host(opts.host) {
+        Option.Some(a) => a,
+        Option.None => {
+            std.sys.Stdio.eprintln("invalid host address: ${opts.host}")
+            return 2u8
+        },
+    };
+    let listener: std.os.Fd = match (try http.listen_on(addr, opts.port)) {
+        std.Result.Ok(fd) => fd,
+        std.Result.Err(_) => {
+            std.sys.Stdio.eprintln("cannot listen on ${opts.host}:${opts.port}")
+            return 1u8
+        },
+    };
+    defer std.sys.Net.close_quiet(move listener)
+    let signals: std.sys.SignalWatcher = match (try std.sys.Signals.open([.Int, .Term])) {
+        std.Result.Ok(w) => w,
+        std.Result.Err(_) => {
+            std.sys.Stdio.eprintln("cannot watch signals")
+            return 1u8
+        },
+    };
+    let rc: u8 = match (try serve_with_signals(opts, state, listener, signals)) {
+        std.Result.Ok(v) => v,
+        std.Result.Err(_) => {
+            std.sys.Stdio.eprintln("server stopped with an I/O error")
+            1u8
+        },
+    };
+    std.sys.SignalWatcher.close(move signals) ?? ()
+    rc
+}
+
+/// Resolves `--web-dir` to an absolute directory holding an index.html, or "" (static serving off).
+pub fn resolve_web_root(raw: str) -> str needs { std.sys.Fs, std.sys.Stdio } {
+    if raw.len() == 0u64 { return "" }
+    match (try std.sys.Fs.resolve(raw)) {
+        std.Result.Ok(root) => {
+            let idx_path: str = "${root}/index.html"
+            match (try std.sys.Fs.stat(idx_path)) {
+                std.Result.Ok(s) => {
+                    if s.kind is std.sys.FileKind.File {
+                        return root
+                    }
+                    log_warn("--web-dir ${root} has no index.html (did you build the web client?) - serving the game protocol only")
+                    return ""
+                },
+                std.Result.Err(_) => {
+                    log_warn("--web-dir ${root} has no index.html (did you build the web client?) - serving the game protocol only")
+                    return ""
+                },
+            }
+        },
+        std.Result.Err(_) => {
+            log_warn("--web-dir ${raw} is not usable - serving the game protocol only")
+            return ""
+        },
+    }
+}
+
+priv fn serve_with_signals(
+    opts: ServerOpts,
+    state: std.sync.Shared<std.sync.Mutex<ServerState>>,
+    listener: std.os.Fd,
+    signals: std.sys.SignalWatcher,
+) -> u8 needs { http.StreamApp, std.sys.Stdio, std.sys.Net, std.sys.Signals, std.sys.Clock, std.sys.Random, std.sys.Poll } fails { std.sys.IoError } {
+    let options: http.ServeOptions = http.ServeOptions {
+        tick_ms: Option.Some(LOOP_TICK_MS),
+        drain_ms: 200u64,
+        config: http.Config {
+            max_head: 8192u64,
+            max_headers: 32u64,
+            max_body: 1024u64,
+            idle_ms: 60000u64,
+            write_ms: 30000u64,
+            linger_ms: 2000u64,
+        },
+    };
+    let (cycle, reactor, transport) = http.SignalCycle.open(listener, signals, options)?
+    let c = cycle
+    let r = reactor
+    let t = transport
+    serve_loop(opts, state, mut c, mut r, mut t, signals)
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.os.Libc } {
+        let args: Vec<str> = std.os.args()
+        let parsed: ParsedArgs = match parse_args(args) {
+            Option.Some(p) => p,
+            Option.None => {
+                std.sys.Stdio.eprintln("usage: booty-server [--host ADDR] [--port N] [--web-dir DIR] [--allow-origin URL]... [--max-per-ip N] [--trust-proxy] [--debug]")
+                return 2u8
+            },
+        };
+        let env_host: Option<str> = std.sys.Env.var("BOOTY_HOST")
+        let env_port: Option<str> = std.sys.Env.var("BOOTY_PORT")
+        let env_web: Option<str> = std.sys.Env.var("BOOTY_WEB_DIR")
+        let env_origins: Option<str> = std.sys.Env.var("BOOTY_ALLOW_ORIGIN")
+        let env_max: Option<str> = std.sys.Env.var("BOOTY_MAX_PER_IP")
+        let env_trust: Option<str> = std.sys.Env.var("BOOTY_TRUST_PROXY")
+        let opts: ServerOpts = resolve_opts(parsed, env_host, env_port, env_web, env_origins, env_max, env_trust)
+        opts.web_root = resolve_web_root(opts.web_root)
+        let now0: u64 = std.sys.Clock.now() / 1_000_000u64
+        let state: std.sync.Shared<std.sync.Mutex<ServerState>> = std.sync.Shared.new_mutex<ServerState>(ServerState.new(opts, now0))
+        defer std.sync.Shared.release_mutex(move state)
+        provide { GameApp(state) } {
+            run_server(opts, state)
+        }
+    }
+}

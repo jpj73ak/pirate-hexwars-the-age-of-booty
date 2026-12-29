@@ -15,15 +15,17 @@ export class FogPainter {
   /** vis: hexes visible right now. expl: every hex ever explored. Both as lists of hexes. */
   refresh(vis: Hex[], expl: Hex[], addedExplored: Hex[]) {
     const FS = FOG_FS;
-    // remember newly explored hexes at 55% strength so old ground stays dimly visible
+    // remember newly explored hexes at 55% strength so old ground stays dimly visible (soft halo, so the edge is feathered)
     if (addedExplored.length) {
-      this.ectx.fillStyle = 'rgba(0,0,0,0.55)';
-      for (const h of addedExplored) { const c = hexCenter(h); this.ectx.beginPath(); this.ectx.arc(c[0] / FS, c[1] / FS, HEX * 1.05 / FS, 0, Math.PI * 2); this.ectx.fill(); }
+      const e = this.ectx; e.save(); e.fillStyle = 'rgba(0,0,0,0.55)'; e.shadowColor = 'rgba(0,0,0,0.55)'; e.shadowBlur = 4;
+      for (const h of addedExplored) { const c = hexCenter(h); e.beginPath(); e.arc(c[0] / FS, c[1] / FS, HEX * 1.05 / FS, 0, Math.PI * 2); e.fill(); }
+      e.restore();
     }
-    // current sight: soft edge made of 3 growing discs around every visible hex
+    // current sight: soft edge from a stack of growing discs around every visible hex (centres computed once)
     const l = this.lctx; l.clearRect(0, 0, this.w, this.h);
-    for (const [dx, a] of [[1.0, 60], [.55, 150], [0, 255]] as Array<[number, number]>)
-      for (const h of vis) { const c = hexCenter(h); circle(l, [0, 0, 0, a], [c[0] / FS, c[1] / FS], (HEX * 1.0 + dx * HEX * .55) / FS); }
+    const cs: Array<[number, number]> = vis.map(hexCenter);
+    const rings: Array<[number, number]> = [[1.9, 20], [1.45, 38], [1.0, 66], [.55, 140], [0, 255]];
+    for (const [dx, a] of rings) for (const c of cs) circle(l, [0, 0, 0, a], [c[0] / FS, c[1] / FS], (HEX * 1.0 + dx * HEX * .55) / FS);
     const f = this.fctx;
     f.globalCompositeOperation = 'source-over'; f.fillStyle = 'rgb(5,14,30)'; f.fillRect(0, 0, this.w, this.h);
     f.globalCompositeOperation = 'destination-out';

@@ -1,0 +1,421 @@
+namespace booty.sim
+
+priv fn fcfg(diff: u32) -> booty.core.Cfg {
+    booty.core.Cfg { humans: 1, ai: 1, diff: diff, ..booty.core.Cfg.new() }
+}
+
+priv fn ship_index_of(w: World, sid: u64) -> u32 { w.by_sid.lookup(sid) ?? 0 }
+
+// ------------------------------------------------------------------ 0.15 Forts & Stories: structures
+test "build_struct_validation_cost_and_command" {
+    let w = World.new(fcfg(1), 5, 999, .None)
+    let f = w.human_f[0]
+    let (hxo, no) = pick_island(w, 0)
+    assert hxo is .Some(_)
+    let hx = hxo ?? first_walkable(w)
+    let n = no ?? first_walkable(w)
+    let sea = first_walkable(w)
+    let si: u64 = 0
+    let ns = w.ships.len()
+    let k: u64 = 0
+    while k < ns {
+        if w.ships[k].faction == f { si = k; break }
+        k += 1
+    }
+    w.ships[si].hex = n
+    w.ships[si].pos = booty.core.hex_center(n)
+    w.ships[si].path = []
+    w.ships[si].moving = false
+    w.res.insert(f, Res { gold: 400, wood: 300 })
+    assert !w.build_struct(f, .Fort, sea)              // islands only
+    // no unknown kind can exist in the typed enum
+    assert !w.build_struct(f, .Fort, booty.core.Hex { q: 999, r: 999 })   // off the map
+    let far = far_hex(w, hx, 3)
+    w.ships[si].hex = far
+    w.ships[si].pos = booty.core.hex_center(far)
+    // park other human ships far so no adjacent friendly ship exists
+    park_ships(mut w, hx, [], 3)
+    w.ships[si].hex = far
+    w.ships[si].pos = booty.core.hex_center(far)
+    assert !w.build_struct(f, .Fort, hx)               // needs an adjacent friendly ship
+    w.ships[si].hex = n
+    w.ships[si].pos = booty.core.hex_center(n)
+    let row = struct_row(.Fort)
+    w.res.insert(f, Res { gold: row.cost_g - 1, wood: 500 })
+    assert !w.build_struct(f, .Fort, hx)
+    assert w.res_of(f).gold == row.cost_g - 1
+    assert w.res_of(f).wood == 500
+    w.res.insert(f, Res { gold: 400, wood: row.cost_w - 1 })
+    assert !w.build_struct(f, .Fort, hx)
+    assert w.struct_at(hx) is .None
+    w.res.insert(f, Res { gold: 400, wood: 300 })
+    let n0 = w.structs.len()
+    assert w.apply(Cmd.BuildStruct { f: f, kind: .Fort, h: hx }) == CmdOutcome.Bool(true)
+    let st_o = w.struct_at(hx)
+    assert st_o is .Some(_)
+    let sti = st_o ?? 0
+    let st = w.structs[sti.to_u64()]
+    assert st.kind is .Fort
+    assert st.owner == f
+    assert st.hp == 260.0
+    assert st.max_hp == 260.0
+    assert w.structs.len() == n0 + 1
+    assert w.res_of(f).gold == 400 - row.cost_g
+    assert w.res_of(f).wood == 300 - row.cost_w
+    assert w.apply(Cmd.BuildStruct { f: f, kind: .Tower, h: hx }) == CmdOutcome.Bool(false)
+    assert w.structs.len() == n0 + 1
+    assert w.structs[w.struct_at(hx) ?? 0].kind is .Fort
+    assert w.res_of(f).gold == 400 - row.cost_g
+    assert w.res_of(f).wood == 300 - row.cost_w
+    let (hx2o, n2o) = pick_island(w, 0)
+    assert hx2o is .Some(_)
+    let hx2 = hx2o ?? hx
+    let n2 = n2o ?? n
+    w.ships[si].hex = n2
+    w.ships[si].pos = booty.core.hex_center(n2)
+    w.res.insert(f, Res { gold: 400, wood: 300 })
+    assert w.apply(Cmd.BuildStruct { f: f, kind: .Tower, h: hx2 }) == CmdOutcome.Bool(true)
+    assert w.structs[w.struct_at(hx2) ?? 0].kind is .Tower
+    assert w.apply(Cmd.BuildStruct { f: f, kind: .Tower, h: hx2 }) == CmdOutcome.Bool(false)
+}
+
+test "fort_fires_within_three_hexes_not_four" {
+    let w = World.new(cfg_humans2(), 5, 999, .None)
+    let a = w.human_f[0]
+    let b = w.human_f[1]
+    reset_structs(mut w)
+    let keys = w.grid.cells.keys()
+    let spot_h = keys[0]
+    let c3h = keys[0]
+    let c4h = keys[0]
+    let found = false
+    for h in keys {
+        let ch = w.grid.cells.lookup(h) ?? booty.core.Terrain.Sea
+        if !(ch is .Island) { continue }
+        let cells3 = w.grid.radius_cells(h, 3)
+        let o3: Option<booty.core.Hex> = .None
+        for x in cells3 {
+            if booty.core.hdist(x, h) == 3 && w.grid.walkable(x) { o3 = .Some(x); break }
+        }
+        if o3 is .None { continue }
+        let cells4 = w.grid.radius_cells(h, 4)
+        let o4: Option<booty.core.Hex> = .None
+        for x in cells4 {
+            if booty.core.hdist(x, h) == 4 && w.grid.walkable(x) { o4 = .Some(x); break }
+        }
+        if o4 is .None { continue }
+        spot_h = h
+        c3h = o3 ?? h
+        c4h = o4 ?? h
+        found = true
+        break
+    }
+    assert found
+    let sti = w.add_struct(spot_h, .Fort, a)
+    let st = w.structs[sti.to_u64()]
+    let st_id = st.id
+    let foe_si: u64 = 0
+    let ns = w.ships.len()
+    let j: u64 = 0
+    while j < ns {
+        if w.ships[j].faction == b { foe_si = j; break }
+        j += 1
+    }
+    let foe_sid = w.ships[foe_si].sid
+    park_ships(mut w, spot_h, [foe_sid], 8)
+    w.ships[foe_si].hex = c3h
+    w.ships[foe_si].pos = booty.core.hex_center(c3h)
+    w.ships[foe_si].path = []
+    w.ships[foe_si].moving = false
+    w.structs[sti.to_u64()].cd = 0.0
+    w.projectiles = []
+    w.update(1.0 / 30.0)
+    let fired3 = false
+    for p in w.projectiles {
+        match p.src {
+            .Struct(x) => {
+                if w.structs[x.to_u64()].id == st_id {
+                    if p.target == Target.Ship(foe_si.to_u32()) { fired3 = true }
+                }
+            }
+            _ => {}
+        }
+    }
+    assert fired3
+    w.ships[foe_si].hex = c4h
+    w.ships[foe_si].pos = booty.core.hex_center(c4h)
+    w.ships[foe_si].path = []
+    w.ships[foe_si].moving = false
+    w.structs[sti.to_u64()].cd = 0.0
+    w.projectiles = []
+    w.update(1.0 / 30.0)
+    let fired4 = false
+    for p in w.projectiles {
+        match p.src {
+            .Struct(x) => { if w.structs[x.to_u64()].id == st_id { fired4 = true } }
+            _ => {}
+        }
+    }
+    assert !fired4
+}
+
+test "fort_captured_by_bombardment_at_half_hp" {
+    let w = World.new(cfg_humans2(), 5, 999, .None)
+    let a = w.human_f[0]
+    reset_structs(mut w)
+    let (hxo, _) = pick_island(w, 0)
+    let hx = hxo ?? first_walkable(w)
+    let sti = w.add_struct(hx, .Fort, booty.core.NEUTRAL)
+    let si: u64 = 0
+    let ns = w.ships.len()
+    let j: u64 = 0
+    while j < ns {
+        if w.ships[j].faction == a { si = j; break }
+        j += 1
+    }
+    let hp0 = w.structs[sti.to_u64()].hp
+    let pi = w.spawn_projectile(Src.Ship(si.to_u32()), Target.Struct(sti), w.ships[si].pos, (hp0 + 10.0) * 2.0, a, ShotSpec { delay: 0.0, miss: false, firework: false, ammo: .Round })
+    w.projectiles[pi.to_u64()].t = 1.0
+    w.projectile_update(pi, 0.001)
+    assert w.structs[sti.to_u64()].owner == a
+    assert w.structs[sti.to_u64()].hp == w.structs[sti.to_u64()].max_hp * 0.5
+    assert w.structs[sti.to_u64()].hp == 130.0
+}
+
+test "tower_gives_vision_to_its_owner" {
+    let w = World.new(fcfg(1), 5, 999, .None)
+    let f = w.human_f[0]
+    let tid = w.team_id(f)
+    reset_structs(mut w)
+    w.update_fog(true)
+    let fog_vis_len: u64 = match w.fogs.get_view(tid) { .Some(fg) => fg.vis.len(), .None => 0 }
+    let keys = w.grid.cells.keys()
+    let hxo: Option<booty.core.Hex> = .None
+    for h in keys {
+        let c = w.grid.cells.lookup(h) ?? booty.core.Terrain.Sea
+        if !(c is .Island) { continue }
+        let in_vis = false
+        match w.fogs.get_view(tid) {
+            .Some(fg) => { if fg.vis.contains(h) { in_vis = true } }
+            .None => {}
+        }
+        if !in_vis { hxo = .Some(h); break }
+    }
+    assert hxo is .Some(_)
+    let hx = hxo ?? first_walkable(w)
+    let already_viewer = false
+    for v in w.viewers(tid) { if v.1 == hx { already_viewer = true } }
+    assert !already_viewer
+    let sti = w.add_struct(hx, .Tower, f)
+    let tw_hex = w.structs[sti.to_u64()].hex
+    let anyone = false
+    for v in w.viewers(tid) {
+        if v.1 == tw_hex && v.2 == struct_row(.Tower).vision { anyone = true }
+    }
+    assert anyone
+    w.update_fog(false)
+    let cells = w.grid.radius_cells(hx, struct_row(.Tower).vision)
+    let all_vis = true
+    let expl_has = false
+    match w.fogs.get_view(tid) {
+        .Some(fg) => {
+            for x in cells { if !fg.vis.contains(x) { all_vis = false } }
+            expl_has = fg.expl.contains(hx)
+        }
+        .None => {}
+    }
+    assert all_vis
+    assert expl_has
+    assert fog_vis_len > 0
+}
+
+test "dock_repairs_adjacent_friendly_ship_only" {
+    let w = World.new(cfg_humans2(), 5, 999, .None)
+    let a = w.human_f[0]
+    let b = w.human_f[1]
+    reset_structs(mut w)
+    let (hxo, no) = pick_island(w, 3)
+    assert hxo is .Some(_)
+    let hx = hxo ?? first_walkable(w)
+    let n = no ?? first_walkable(w)
+    let _ = w.add_struct(hx, .Dock, a)
+    let own_i: u64 = 0
+    let foe_i: u64 = 0
+    let ns = w.ships.len()
+    let j: u64 = 0
+    while j < ns {
+        if w.ships[j].faction == a && own_i == 0 && j == 0 { own_i = j }
+        j += 1
+    }
+    // find first own ship and first foe ship explicitly
+    let own_found = false
+    let foe_found = false
+    j = 0
+    while j < ns {
+        if !own_found && w.ships[j].faction == a { own_i = j; own_found = true }
+        if !foe_found && w.ships[j].faction == b { foe_i = j; foe_found = true }
+        j += 1
+    }
+    assert own_found && foe_found
+    let own_sid = w.ships[own_i].sid
+    let foe_sid = w.ships[foe_i].sid
+    park_ships(mut w, hx, [own_sid, foe_sid], 8)
+    w.ships[own_i].hex = n
+    w.ships[own_i].pos = booty.core.hex_center(n)
+    w.ships[own_i].path = []
+    w.ships[own_i].moving = false
+    w.ships[own_i].hp = 50.0
+    let ffar = far_hex(w, hx, 8)
+    w.ships[foe_i].hex = ffar
+    w.ships[foe_i].pos = booty.core.hex_center(ffar)
+    w.ships[foe_i].path = []
+    w.ships[foe_i].moving = false
+    let t: u32 = 0
+    while t < 30 { w.update(1.0 / 30.0); t += 1 }
+    assert (w.ships[own_i].hp - 58.0).abs() < 0.6
+    park_ships(mut w, hx, [foe_sid], 8)
+    w.ships[foe_i].hex = n
+    w.ships[foe_i].pos = booty.core.hex_center(n)
+    w.ships[foe_i].path = []
+    w.ships[foe_i].moving = false
+    w.ships[foe_i].hp = 50.0
+    let t2: u32 = 0
+    while t2 < 30 { w.update(1.0 / 30.0); t2 += 1 }
+    assert w.ships[foe_i].hp == 50.0
+}
+
+// ------------------------------------------------------------------ 0.15 whirlpools, weather, wind
+test "whirlpool_storm_and_wind_movement" {
+    let w = World.new(fcfg(1), 5, 999, .None)
+    let f = w.human_f[0]
+    let si: u64 = 0
+    let ns = w.ships.len()
+    let k: u64 = 0
+    while k < ns {
+        if w.ships[k].faction == f { si = k; break }
+        k += 1
+    }
+    assert w.whirls.len() > 0
+    let wh = w.whirls[0]
+    let keys = w.grid.cells.keys()
+    let open_h = keys[0]
+    for h in keys { if w.grid.walkable(h) && !w.whirl_set.contains(h) { open_h = h; break } }
+    w.ships[si].hex = wh
+    w.ships[si].pos = booty.core.hex_center(wh)
+    assert std.f64.abs(w.env_speed(si.to_u32()) - booty.core.WHIRL_SLOW) < 0.000001
+    assert std.f64.abs(w.env_speed(si.to_u32()) - 0.55) < 0.000001
+    w.ships[si].hex = open_h
+    w.ships[si].pos = booty.core.hex_center(open_h)
+    assert w.env_speed(si.to_u32()) == 1.0
+    // storm world
+    let cfg_s = booty.core.Cfg { humans: 1, ai: 1, weather: 1, ..booty.core.Cfg.new() }
+    let ww = World.new(cfg_s, 5, 999, .None)
+    let nsw = ww.ships.len()
+    let q: u64 = 0
+    while q < nsw {
+        if ww.ships[q].faction == ww.human_f[0] { break }
+        q += 1
+    }
+    let swi = q
+    let cells = ww.storm_cells()
+    assert cells.len() == 3
+    for c in cells { assert c.2 == 210.0 }
+    let cx: f64 = 0.0
+    let cy: f64 = 0.0
+    let found_c = false
+    for c in ww.storm_cells() {
+        if !ww.whirl_set.contains(booty.core.pixel_to_hex((c.0, c.1))) { cx = c.0; cy = c.1; found_c = true; break }
+    }
+    assert found_c
+    ww.ships[swi].pos = (cx, cy)
+    ww.ships[swi].hex = booty.core.pixel_to_hex((cx, cy))
+    assert ww.in_storm(ww.ships[swi].pos)
+    assert std.f64.abs(ww.env_speed(swi.to_u32()) - booty.core.STORM_SLOW) < 0.000001
+    assert std.f64.abs(ww.env_speed(swi.to_u32()) - 0.8) < 0.000001
+    let keys2 = ww.grid.cells.keys()
+    let out_h = keys2[0]
+    for h in keys2 {
+        if ww.grid.walkable(h) && !ww.whirl_set.contains(h) && !ww.in_storm(booty.core.hex_center(h)) { out_h = h; break }
+    }
+    ww.ships[swi].hex = out_h
+    ww.ships[swi].pos = booty.core.hex_center(out_h)
+    let base = ww.reload_time(swi.to_u32())
+    assert !ww.in_storm(ww.ships[swi].pos)
+    ww.ships[swi].hex = booty.core.pixel_to_hex((cx, cy))
+    ww.ships[swi].pos = (cx, cy)
+    assert std.f64.abs(ww.reload_time(swi.to_u32()) - base * booty.core.STORM_RELOAD) < 0.00001
+    // weather off
+    let w0 = World.new(fcfg(1), 5, 999, .None)
+    let si0: u64 = 0
+    let ns0 = w0.ships.len()
+    let z: u64 = 0
+    while z < ns0 {
+        if w0.ships[z].faction == w0.human_f[0] { si0 = z; break }
+        z += 1
+    }
+    assert !w0.whirl_set.contains(booty.core.pixel_to_hex((cx, cy)))
+    w0.ships[si0].pos = (cx, cy)
+    w0.ships[si0].hex = booty.core.pixel_to_hex((cx, cy))
+    assert !w0.in_storm(w0.ships[si0].pos)
+    assert w0.env_speed(si0.to_u32()) == 1.0
+    // wind
+    let cfg_w = booty.core.Cfg { humans: 1, ai: 1, wind: 1, ..booty.core.Cfg.new() }
+    let wwind = World.new(cfg_w, 5, 999, .None)
+    let ang = wwind.wind_angle()
+    let dx = std.f64.cos(ang)
+    let dy = std.f64.sin(ang)
+    assert wwind.wind_factor(dx, dy) > 1.0
+    assert wwind.wind_factor(-dx, -dy) < 1.0
+    assert std.f64.abs(wwind.wind_factor(dx, dy) - (1.0 + booty.core.WIND_BONUS)) < 0.000001
+    assert std.f64.abs(wwind.wind_factor(-dx, -dy) - (1.0 - booty.core.WIND_BONUS)) < 0.000001
+    assert wwind.wind_factor(0.0, 0.0) == 1.0
+    let wnowind = World.new(fcfg(1), 5, 999, .None)
+    assert wnowind.wind_factor(dx, dy) == 1.0
+    assert wnowind.wind_factor(-dx, -dy) == 1.0
+    assert w.wind_factor(dx, dy) == 1.0
+}
+
+test "lightning_fx_only_with_weather_on" {
+    // weather on, 12 s
+    let cfg = booty.core.Cfg { humans: 1, ai: 1, weather: 1, ..booty.core.Cfg.new() }
+    let w = World.new(cfg, 5, 999, .None)
+    let ll: u32 = 0
+    let th: u32 = 0
+    let all_pos = true
+    let i: u32 = 0
+    while i < 360 {
+        w.update(1.0 / 30.0)
+        let ev = w.pop_events()
+        for e in ev {
+            if e.kind() == "lightning" {
+                ll += 1
+                if e.pos_opt() is .None { all_pos = false }
+            }
+            if e.kind() == "snd" {
+                match e { .Snd { n, .. } => { if n == "thunder" { th += 1 } }, _ => {} }
+            }
+        }
+        i += 1
+    }
+    assert ll >= 3
+    assert th > 0
+    assert all_pos
+    // weather off, 8 s
+    let w2 = World.new(fcfg(1), 5, 999, .None)
+    let ll0: u32 = 0
+    let th0: u32 = 0
+    let j: u32 = 0
+    while j < 240 {
+        w2.update(1.0 / 30.0)
+        let ev = w2.pop_events()
+        for e in ev {
+            if e.kind() == "lightning" { ll0 += 1 }
+            if e.kind() == "snd" {
+                match e { .Snd { n, .. } => { if n == "thunder" { th0 += 1 } }, _ => {} }
+            }
+        }
+        j += 1
+    }
+    assert ll0 == 0
+    assert th0 == 0
+}
