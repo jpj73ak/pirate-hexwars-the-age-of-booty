@@ -33,7 +33,7 @@
 
 <h2>How to start the game</h2>
 <div class="card">
-  <p><b>Nothing to install &mdash; Pirate Hexwars: The Age of Booty is played in the web browser</b> on a laptop, phone or tablet. Ask the host for the address (for example <code>https://play.example.com</code>), or run it locally with <code>uv run server.py --web-dir web/dist</code> and open <code>http://127.0.0.1:8770</code>.</p>
+  <p><b>Nothing to install &mdash; Pirate Hexwars: The Age of Booty is played in the web browser</b> on a laptop, phone or tablet. Ask the host for the address (for example <code>https://play.example.com</code>), or run it locally with <code>scripts/build-server.sh &amp;&amp; ./booty-server --web-dir web/dist</code> and open <code>http://127.0.0.1:8770</code>.</p>
   <ol>
     <li>Open the address in Chrome, Safari, Firefox or Edge.</li>
     <li>Type your captain name, then press <b>Create a new game</b> (or type a friend's 4-letter code and press <b>Join</b>). The start page also lists <b>games waiting for captains</b> with a Join button.</li>
@@ -140,8 +140,8 @@
 
 <h2>For the person who set this up</h2>
 <div class="card">
-  <p>Developer notes for continuing the project are in <code>docs/HANDOFF.md</code>. The stack is the TypeScript browser client (<code>web/client</code>, built into <code>web/dist</code>) served by the Python game server (<code>server.py</code> + <code>booty/</code>).</p>
-  <p><b>Local run:</b> build the web client once (<code>cd web/client &amp;&amp; npm ci &amp;&amp; npm run build</code>), then run <code>uv run server.py --web-dir web/dist</code> and open <code>http://127.0.0.1:8770</code>. Check <code>/health</code> for <code>{"ok": true, ...}</code>.</p>
+  <p>Developer notes for continuing the project are in <code>docs/HANDOFF.md</code>. The stack is the TypeScript browser client (<code>web/client</code>, built into <code>web/dist</code>) served by the Blood game server (<code>blood/</code>, built to <code>booty-server</code>; the Python server <code>server.py</code> + <code>booty/</code> remains as the reference implementation).</p>
+  <p><b>Local run:</b> build the web client once (<code>cd web/client &amp;&amp; npm ci &amp;&amp; npm run build</code>), then run <code>scripts/build-server.sh &amp;&amp; ./booty-server --web-dir web/dist</code> and open <code>http://127.0.0.1:8770</code>. Check <code>/health</code> for <code>{"ok": true, ...}</code>.</p>
   <p><b>Secrets:</b> run <code>pre-commit install --install-hooks</code> and <code>pre-commit install --hook-type pre-push</code> once; TruffleHog will scan changes before commit and the full history before push. Never commit <code>.env</code>, private keys, virtual environments or local deployment files.</p>
   <p><b>Logs / diagnostics:</b> the server terminal shows requests; browser developer tools show client errors and <code>window.__booty</code> exposes the diagnostics used by the tests.</p>
 </div>

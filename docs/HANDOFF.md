@@ -2,6 +2,8 @@
 
 Read this first. It says what exists, how it fits together, how to check it still works, and what is known to be untested.
 All paths are relative to the repository root. Last updated at version **0.15.0** (“Forts & Stories”) after:
+- the **Blood server is deployed in production** (2026-12-29): the production site and the Tailscale dev/test copy both run `booty-server` 0.15.0 in rootless Podman (healthy, ~2.9 MiB RSS; `/health` and `/status` verified live). Server findings/runbook: `docs/BLOOD_SERVER.md`; browser performance findings and the next-session plan: `docs/BROWSER_PERF.md`.
+- the **Blood server rewrite** (`blood/`, `bench/`): the authoritative/default game server is now the Blood binary built by `scripts/build-server.sh` to `./booty-server` (API-compatible PROTO 1, same rules; 8-fleet `update` ~44–47× faster and ~5× less memory than Python). The Python server (`server.py` + `booty/`) stays as the reference implementation and parity oracle. Read `blood/README.md` and `blood/SECURITY.md`; verify with `(cd blood && blood check && blood test && blood lint)`, `python3 bench/sim_golden.py --check`, `python3 bench/protocol_parity.py`, `python3 blood/server/integration_tests.py`, `python3 bench/blood_bench.py`. The rest of this file describes the Python reference of 0.15.0;
 - the **0.15 Forts & Stories** update (quick map directly below): island structures (fort / watchtower / harbour) both neutral and buildable, whirlpools, weather (storm cells + lightning) and trade wind as lobby toggles (on in some chapters), and the 8-chapter story campaign *The Age of Booty* (solo or co-op up to 6, fixed-seed scenarios, objectives, story dialogue, briefing card, objective tracker, chapter-complete card, browser progress);
 - the earlier **0.14 Deep Water** and **0.13** passes (kept below).
 
@@ -49,17 +51,18 @@ alliances (“Right of Parley”), and victory by holding ~55 % of the map's tow
 gold-star ships, coloured town lights and midnight clocks, collectable New Year gifts, midnight fireworks fly-bys, a decorated intro screen, procedural celebration music (Auld Lang Syne intro), and computer
 holiday bosses Father Time and Baby New Year. Everything is drawn and synthesised procedurally in the browser (no art or audio files).
 
-The game is played in a **browser** on a laptop, phone or tablet. A small Python server runs the authoritative rules and serves the built web page.
+The game is played in a **browser** on a laptop, phone or tablet. The authoritative server is the **Blood server** (`blood/`, built to `./booty-server` by `scripts/build-server.sh`): it runs the rules and serves the built web page from the same address. The Python server (`server.py` + `booty/`) stays in the repo as the reference implementation and parity oracle.
 
 ## 2. Architecture in one picture
 
 ```
- Browser client (TypeScript, Vite, Canvas 2D)  ──WebSocket JSON──►  server.py (asyncio)  ──►  booty/sim.py  World
+ Browser client (TypeScript, Vite, Canvas 2D)  ──WebSocket JSON──►  booty-server (Blood) ──►  blood/sim World
  (web/client/src → web/dist)                                        │                          (the only place rules run)
-                                                                    └── also serves web/dist, /health, /games
+                                                                    ├── serves web/dist, /health, /status, /games, /campaign
+                                                                    └── Python reference: server.py → booty/sim.py (same PROTO 1)
 ```
 
-* **The server is authoritative.** `booty/sim.py` is a pure rules engine (no pygame/numpy, seeded RNG). `World.apply(cmd_tuple)` is the only way to change the world.
+* **The server is authoritative.** `blood/sim` is a pure rules engine (caps `[]`, seeded RNG); the Python `booty/sim.py` is the reference/specification. `World.apply(cmd)` is the only way to change the world.
 * **Clients only send commands.** `booty/net.py:sanitize` validates every field and injects the sender's faction.
 * **Fog is enforced on the server.** `build_state`/`filter_events` send each team only what it can see. Unseen ships, rival resources, undiscovered ports and unknown treasure maps are never sent.
 * **Rooms** use 4-letter codes, up to 8 fleets total (1-8 humans + 0-7 computer fleets, humans + ai <= 8). A dropped player keeps a seat for 90 s; rejoin uses a token saved in localStorage.
@@ -70,14 +73,17 @@ The game is played in a **browser** on a laptop, phone or tablet. A small Python
 
 | Path | What it is |
 |---|---|
-| `server.py` | Game server: rooms, lobby, static web serving (`safe_static`), security headers, `/health`, `/games`, rate limits, WebSocket protocol. |
+| `blood/` | **Default Blood server** (`core`, `sim`, `net`, `server` packages) + 147 unit tests + black-box `server/integration_tests.py`; see `blood/README.md`, `blood/SECURITY.md`, per-package `API.md`. |
+| `bench/` | Python performance baseline + Blood benchmark (`BLOOD_BENCH.md`), `protocol_parity.py` + golden chapters, `sim_golden.py` + 28-case sim/event parity oracle. |
+| `scripts/build-server.sh` | Builds the Blood server to `./booty-server` (the default server binary; gitignored). |
+| `server.py` | Python **reference** game server (same protocol/rules): rooms, lobby, static web serving (`safe_static`), security headers, `/health`, `/games`, rate limits, WebSocket protocol. |
 | `booty/core.py` | Server constants, hex math, colours, cutscene schedule constants, 0.14 `CLASSES` / `AMMO` tables (mirrored in `web/client/src/core.ts`). No pygame/numpy. |
 | `booty/sim.py` | **Rules engine:** `World`, `Ship`, `Town`, `HexGrid`, AI, missions, New Year gifts/fireworks, legacy manual cut-scene scheduling. |
 | `booty/data.py` | Captains, ship names, speech lines, holiday captains (shared data used by server + tests). |
 | `booty/net.py` | Wire layer: `sanitize`, `encode_cmd`, `build_welcome`, `build_state`, `filter_events`, `ConnState`. |
-| `booty/__init__.py` | Package version (`0.13.0`). |
+| `booty/__init__.py` | Package version (`0.15.0`). |
 | `web/client/` | **The web client** (TypeScript + Vite + Vitest). See `web/client/README.md`. |
-| `web/dist/` | Built web client, served by `server.py --web-dir web/dist`. Rebuild with `npm run build`. |
+| `web/dist/` | Built web client, served by `booty-server --web-dir web/dist` (or the Python reference). Rebuild with `npm run build`. |
 | `web/client/src/cutscene.ts` | The Nicaea / true-Gift Christmas cut scene (`?cutscene=1`, URL-only) + shared Canvas helpers and sound-gate drawing. |
 | `web/client/src/cutsceneAngels.ts` | The Angels' Song cut scene (`?cutscene=angels`, URL-only). |
 | `web/client/src/cutsceneEmmanuel.ts` | **Emmanuel: The Captain Steps Down** (`?cutscene=emmanuel`, URL-only; typed 5-beat storyboard, typewriter, interactive Beat III prompt, monochrome fog/lantern/star art). |
@@ -90,7 +96,7 @@ The game is played in a **browser** on a laptop, phone or tablet. A small Python
 | `web/client/tests/` | Vitest unit tests + Playwright browser end-to-end scripts. |
 | `scripts/trufflehog-scan.sh` | TruffleHog pre-commit / pre-push / full-history scanner. |
 | `.pre-commit-config.yaml` | Local pre-commit and pre-push TruffleHog hooks. |
-| `make-zip.sh` | Builds `../Pirate-Hexwars.zip` from the server/web bundle. |
+| `make-zip.sh` | Builds `../Pirate-Hexwars.zip` from the server/web bundle (includes built `web/dist`, `booty-server` and `deploy/` templates, no `.env`/private notes). |
 | `README.md`, `START HERE - Read Me.html` | Player/host guides; keep both in sync. |
 
 **Important:** `deploy/` (Dockerfile, compose, Caddy, systemd, install scripts, local `.env`, private deployment notes) is **local-only and git-ignored**. It is not part of the public repository and must never be committed.
@@ -152,7 +158,17 @@ Legacy manual/test scheduling constants remain in `booty/core.py` (`ANGELS_CHAPT
 ## 7. How to run and check everything
 
 ```bash
-# Python lint + backend tests (rules, protocol, server, static safety)
+# Blood server (default): check, unit tests, lint, build
+(cd blood && blood check && blood test && blood lint)
+scripts/build-server.sh
+
+# Parity + benchmarks + black-box integration (needs websockets, e.g. PYTHONPATH=/tmp/wslib)
+python3 bench/sim_golden.py --check
+PYTHONPATH=/tmp/wslib python3 bench/protocol_parity.py --check bench/golden/ch1.json --server-cmd "./booty-server --port {port}"
+PYTHONPATH=/tmp/wslib python3 blood/server/integration_tests.py
+python3 bench/blood_bench.py
+
+# Python reference server: lint + backend tests (rules, protocol, server, static safety)
 ruff check booty server.py tests
 uv run --with websockets python -m unittest discover -s tests
 
@@ -174,7 +190,7 @@ uv run --with websockets --with playwright python -W ignore web/client/tests/e2e
 uv run --with websockets --with playwright python -W ignore web/client/tests/e2e_games.py
 ```
 
-Run the site locally: `uv run server.py --web-dir web/dist` then open `http://127.0.0.1:8770` (`/health` gives JSON).
+Run the site locally: `./booty-server --web-dir web/dist` then open `http://127.0.0.1:8770` (`/health` gives JSON, `/status` is the human-readable health page). The Python reference runs the same way: `uv run server.py --web-dir web/dist`.
 Standalone cut scenes (URL-only): `/?cutscene=emmanuel`, `/?cutscene=angels`, `/?cutscene=1`.
 
 ### Secret scanning and GitHub hygiene
@@ -212,12 +228,14 @@ Verified on the dev machine (Linux, Node 22.24 / npm, Python 3.14, websockets 17
 * Web: `tsc --noEmit` clean; **54 Vitest tests pass** (core 7, protocol 8, emmanuel 6, synth 33); `npm run build` succeeds (writes `web/dist`).
 * Real headless Chromium in 0.14 (Playwright-core + headless-shell with libs/fonts extracted to `/tmp`, driven by throwaway node scripts): menu -> lobby (Ships/Ammo rows toggle to classic) -> match with real mouse clicks; HUD class button bought a Sloop; keys 1-4 changed ammo; mortar fired; scoreboard, high-contrast toggle and classic mode verified; **zero page errors**. The Python Playwright e2e scripts were still not run (no python playwright package).
 * **TruffleHog:** full git-history scan and working-tree scan clean (0 findings); pre-commit hooks: ruff + trufflehog pre-commit, trufflehog pre-push.
-* **Not verified in 0.15:** the Python Playwright e2e scripts, real phones/Safari/Firefox, real audio output (synthesis tested numerically only); Docker images were not rebuilt (no daemon). Browser look/feel was verified with the lead's ad-hoc headless Chromium scripts, not the committed e2e suite. The ch1..ch8 stories were validated by engine tests, not played start-to-finish in a browser.
+* **Blood server verified:** workspace `blood check` ok, `blood test` **147/147**, `blood lint` 0 findings; `sim_golden.py --check` 28/28 (snapshots + ordered events, all 25 event kinds, captures/objectives/wins/respawns/cutscenes); protocol parity on ch1/ch2/ch5/ch8; black-box `integration_tests.py` 31/31 (static/traversal/headers, WS frames/handshake, per-IP cap, rate limits, trust-proxy, lobby/tokens, /status, graceful shutdown, Python parity); benchmarks: 8-fleet `update` avg 0.049 ms / p95 0.072 ms vs Python 2.16/3.33 ms (~44-47x), ~205-213 KiB per 8-fleet room vs ~1.1 MiB (`bench/BLOOD_BENCH.md`). Container image built and deployed (prebuilt Blood binary in `debian:bookworm-slim`, Node builds the web client): healthy and serving `/health` and `/status` (~2.9 MiB RSS). Generic deployment notes are in `docs/BLOOD_SERVER.md`; host-specific notes stay in gitignored `deploy/`.
+* **Not verified in 0.15:** the Python Playwright e2e scripts, real phones/Safari/Firefox, real audio output (synthesis tested numerically only). Browser look/feel was verified with the lead's ad-hoc headless Chromium scripts, not the committed e2e suite. The ch1..ch8 stories were validated by engine tests, not played start-to-finish in a browser.
 
 ## 10. Next ideas
 
-0. Run the Playwright e2e scripts (`e2e_*.py`) and a `deploy/` container build on a machine that has Chromium / a Docker daemon; the 0.13 UI (alerts, tooltips, hints, sliders, lobby Chatter row) has not been exercised in a real browser yet.
-1. Test on real phones/tablets, Safari/iPhone audio unlock and add-to-home-screen.
-2. Fix the two stale `e2e_input.py` / `e2e_touch_pad.py` test issues noted above.
-3. If the owner ever wants a cut scene back in matches, re-enable it explicitly via `World` config / `BOOTY_*_AT` env and add a deliberate client trigger (do not restore the old automatic schedule by accident).
-4. Polish opportunities for the older Angels/Nicaea scenes are in `docs/ANGELS_CUTSCENE.md`.
+0. **Browser performance pass** — see `docs/BROWSER_PERF.md` for measured findings and the prioritized plan: lazy audio synthesis (first unlock currently synthesises all loops: ~10.4 s / ~27 MB measured), sprite/canvas cache budgets + disposal (`ship.ts` ~750 KB/variant, `town.ts` ~173 KB), terrain build memory (~33 MB canvas + full-size overlay), fog canvas reuse (~6.2 MB), then profile per-frame renderer allocations. Blood→wasm for audio/terrain is a later option only if needed (V8 is ~2× faster than CPython is not the case here; wasm-ld is missing locally).
+1. Run the Playwright e2e scripts (`e2e_*.py`) and a `deploy/` container build on a machine that has Chromium / a Docker daemon; the 0.13 UI (alerts, tooltips, hints, sliders, lobby Chatter row) has not been exercised in a real browser yet.
+2. Test on real phones/tablets, Safari/iPhone audio unlock and add-to-home-screen.
+3. Fix the two stale `e2e_input.py` / `e2e_touch_pad.py` test issues noted above.
+4. If the owner ever wants a cut scene back in matches, re-enable it explicitly via `World` config / `BOOTY_*_AT` env and add a deliberate client trigger (do not restore the old automatic schedule by accident).
+5. Polish opportunities for the older Angels/Nicaea scenes are in `docs/ANGELS_CUTSCENE.md`.

@@ -4,7 +4,7 @@ A pirate strategy game for the whole family, played in the **web browser** on a 
 
 Version **0.15.0** — **“Forts & Stories”**: island forts, watchtowers and harbours you can build or capture, whirlpools, storms and a trade wind, and an 8-chapter story campaign (*The Age of Booty*) for 1–6 captains.
 
-The browser client (TypeScript, Canvas 2D, no install) is the **only supported client**. The Python server (`server.py`) is authoritative: it runs the game rules and serves the built web page from the same address. Desktop Python/pygame clients and launchers have been retired.
+The browser client (TypeScript, Canvas 2D, no install) is the **only supported client**. The authoritative game server is the **Blood server** (`blood/`, built to `./booty-server` by `scripts/build-server.sh`): it runs the game rules and serves the built web page from the same address. The Python server (`server.py` + `booty/`) remains in the repo as the reference implementation and parity oracle. Desktop Python/pygame clients and launchers have been retired.
 
 > Not comfortable with Markdown? Open **START HERE - Read Me.html** in any browser. It has the same player-facing information.
 
@@ -32,10 +32,13 @@ cd web/client
 npm ci
 npm run build               # writes ../dist
 cd ../..
-uv run server.py --web-dir web/dist
+scripts/build-server.sh     # builds the Blood server to ./booty-server (needs the Blood toolchain)
+./booty-server --web-dir web/dist
 ```
 
-Open **http://127.0.0.1:8770** (health check: `http://127.0.0.1:8770/health`). This is the TypeScript web client, served by the Python game server. For a live-reload frontend during development, run `npm run dev` in `web/client` and open the Vite address with `?server=127.0.0.1:8770`. To accept connections from other machines, pass `--host 0.0.0.0` (put a TLS reverse proxy in front for the internet).
+Open **http://127.0.0.1:8770** (health check: `http://127.0.0.1:8770/health`, human-readable status page: `http://127.0.0.1:8770/status`). This is the TypeScript web client, served by the Blood game server. For a live-reload frontend during development, run `npm run dev` in `web/client` and open the Vite address with `?server=127.0.0.1:8770`. To accept connections from other machines, pass `--host 0.0.0.0` (put a TLS reverse proxy in front for the internet). Server options and environment variables (`BOOTY_HOST`, `BOOTY_PORT`, `BOOTY_WEB_DIR`, `BOOTY_ALLOW_ORIGIN`, `BOOTY_MAX_PER_IP`, `BOOTY_TRUST_PROXY`) are listed in `blood/README.md`.
+
+The Python reference server still runs the same protocol: `uv run server.py --web-dir web/dist` (used by the parity tests in `bench/`).
 
 ## How to play controls
 
@@ -165,19 +168,30 @@ The scene is URL-only: it no longer has an in-match key, query trigger or date-b
 
 ## Playing with the family online
 
-One person runs the small game server (`server.py`), then everyone opens the address in a browser. Up to 8 people can play. In the lobby the host sets captains, computer fleets, difficulty, captain chatter (Quiet / Normal / Chatty), Ships (classes / classic), Ammo (all types / round only) and whether the room is listed on the start page. You can be rivals, or sail close to another captain and press **L** (or **Back** on a controller) to use the **Right of Parley** and become a team; press **K** to leave an alliance. If your internet drops, the game tries to reconnect for a minute; reopening the page within that window rejoins your match automatically.
+One person runs the small game server (`booty-server`, built from `blood/`), then everyone opens the address in a browser. Up to 8 people can play. In the lobby the host sets captains, computer fleets, difficulty, captain chatter (Quiet / Normal / Chatty), Ships (classes / classic), Ammo (all types / round only) and whether the room is listed on the start page. You can be rivals, or sail close to another captain and press **L** (or **Back** on a controller) to use the **Right of Parley** and become a team; press **K** to leave an alliance. If your internet drops, the game tries to reconnect for a minute; reopening the page within that window rejoins your match automatically.
 
 ## For developers
 
 * **`docs/HANDOFF.md`** — architecture, repo map, how to run everything, verified status and decisions. Start here when picking the project up again.
 * **`docs/ANGELS_CUTSCENE.md`** — notes for the cut scenes in the TypeScript web client.
-* **`docs/PROTOCOL.md`** — wire protocol (WebSocket messages, commands, fog rules, `/games`).
+* **`docs/PROTOCOL.md`** — wire protocol (WebSocket messages, commands, fog rules, `/health`, `/status`, `/games`).
+* **`docs/BLOOD_SERVER.md`** — Blood server rewrite results, verification, deployment/runbook, known limitations and server follow-ups.
+* **`docs/BROWSER_PERF.md`** — browser client performance findings (audio unlock, terrain/fog/sprite memory) and the prioritized client optimization plan.
 * **`web/client/README.md`** — web client source map and build commands.
 
 ### Tests
 
 ```bash
-# Python lint (ruff is configured in pyproject.toml) and backend/server tests
+# Blood server (default): check, unit tests, lint, build, parity and benchmarks
+export PATH="$HOME/.blood/bin:$HOME/.local/bin:$PATH"
+(cd blood && blood check && blood test && blood lint)
+scripts/build-server.sh
+python3 bench/sim_golden.py --check
+PYTHONPATH=/tmp/wslib python3 bench/protocol_parity.py --check bench/golden/ch1.json --server-cmd "./booty-server --port {port}"
+PYTHONPATH=/tmp/wslib python3 blood/server/integration_tests.py   # after scripts/build-server.sh (uses ./booty-server; needs websockets)
+python3 bench/blood_bench.py
+
+# Python reference server: lint and tests (the specification / parity oracle)
 ruff check booty server.py tests
 uv run --with websockets python -m unittest discover -s tests
 
@@ -206,9 +220,9 @@ scripts/trufflehog-scan.sh all          # entire git history
 
 The pre-commit hook scans what is about to be committed; the pre-push hook scans the full history. TruffleHog must be installed (`trufflehog --version`). Never commit `.env` files, credentials, private keys, virtual environments or local deployment/container files; `.gitignore` already excludes them.
 
-The game saves nothing on disk: restarting the server ends running rooms. All graphics and sounds are drawn and synthesised procedurally in the TypeScript client; the server is pure Python rules + WebSocket/HTTP.
+The game saves nothing on disk: restarting the server ends running rooms. All graphics and sounds are drawn and synthesised procedurally in the TypeScript client; the server (Blood by default, with the Python reference kept for parity) is rules + WebSocket/HTTP.
 
 ## Sharing / packaging
 
 * Build the web client (`cd web/client && npm run build`) so `web/dist` is current.
-* `make-zip.sh` builds a shareable `../Pirate-Hexwars.zip` of the server/web bundle (excluding local container/deploy files, caches and virtual environments).
+* `make-zip.sh` builds `../Pirate-Hexwars.zip`: the web client build (`web/dist`), the prebuilt Blood server binary (`booty-server`), the `deploy/` templates (Dockerfile, compose, Caddyfile, systemd units, install script) and the sources/tests. It never includes `.env`, `deploy/DEPLOY_VPS.md`, caches, `node_modules` or virtual environments. Build both first (`scripts/build-server.sh` and the web client build).

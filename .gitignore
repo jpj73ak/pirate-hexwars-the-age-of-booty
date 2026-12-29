@@ -31,3 +31,6 @@ Caddyfile*
 *.log
 *.zip
 docs/DEPLOY_VPS.md
+
+# Blood server binary built by scripts/build-server.sh
+/booty-server

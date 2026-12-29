@@ -1,7 +1,7 @@
 # Pirate Hexwars: The Age of Booty wire protocol (version 1)
 
 JSON text messages over a WebSocket. The server is authoritative: clients send commands, and receive only what their team may see.
-The TypeScript types are in `web/client/src/protocol.ts`; the Python side is `booty/net.py` and `server.py`. Real recorded traffic used by
+The TypeScript types are in `web/client/src/protocol.ts`; the server side is the Blood implementation (`blood/net/net.blood`, `blood/server/state.blood`; default `booty-server`) and the Python reference (`booty/net.py`, `server.py`). Real recorded traffic used by
 the tests is in `web/client/fixtures/match.json` (re-record with `tests/capture_fixtures.py`).
 
 ## Connecting
@@ -60,6 +60,9 @@ The server decides the faction from your connection; you can never act for anoth
 ## Safety notes
 Max message 16 KB; commands are rate limited; names are cleaned. Static terrain (including which hexes are town sites) is public by design.
 
+## Health and status (HTTP)
+`GET /health` returns JSON: `{"ok": true, "version": "0.15.0", "rooms": N, "players": N, "playing": N, "uptime_s": N, "games_started": N}` (also `HEAD`). `GET /status` returns an auto-refreshing HTML status page (CSP-safe, no scripts, never cached) with uptime, room/connection counts, process RSS/peak RSS, slow-tick totals and per-room tick stats without room codes, names, tokens or IPs. Both are `Cache-Control: no-store` and `405` for non-GET/HEAD methods.
+
 ## Campaign catalogue (HTTP)
 `GET /campaign` returns `{"chapters": [{key, order, title, sub, blurb, brief, objectives, unlocks, ai, humans_max}, ...]}`: every story chapter in play order (no story lines or seeds). Used by the client's chapter-select screen.
 
@@ -69,5 +72,5 @@ Max message 16 KB; commands are rate limited; names are cleaned. Static terrain 
 ## One client, one protocol
 The browser client (`web/client/src/world.ts`, `protocol.ts`) is the only supported client and speaks this protocol. The legacy Python desktop client has been removed.
 `web/client/fixtures/match.json` is real recorded traffic; `web/client/tests/protocol.test.ts` and `tests/test_net.py` check it, so a protocol regression shows up as a failing test.
-If you change a message, update `protocol.ts`, `booty/net.py`, this file, and re-record the fixture with `tests/capture_fixtures.py`.
+If you change a message, update `protocol.ts`, `blood/net/net.blood` + `blood/server/state.blood`, the Python reference `booty/net.py` + `server.py`, this file, and re-record the fixture with `tests/capture_fixtures.py`.
 Note: the two legacy `cut` scenes (`'angels'`, `'xmas'`) are distinct from the client-side interactive **Emmanuel** cutscene (`?cutscene=emmanuel`), which runs standalone in the browser without a new wire message. All three are now URL-only and no longer play during gameplay.

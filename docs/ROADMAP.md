@@ -3,6 +3,8 @@
 Written after the 0.13 playtest (which also found and fixed the "enemy ship spawns from my captured town" bug).
 Everything below is a proposal: pick what you want and we scope it into a version.
 
+> **STATUS (server rewrite — delivered and deployed):** the Python game server has been rewritten in **Blood** (`blood/`, default binary `./booty-server`): protocol v1 parity, 28-case sim/event parity oracle, 147 unit tests, 31 integration tests, ~44-47x faster sim and ~5x less memory (`bench/BLOOD_BENCH.md`). The Python server (`server.py` + `booty/`) remains as the reference/oracle. Production and the Tailscale test copy run the Blood server (~2.9 MiB RSS). Details: `docs/BLOOD_SERVER.md`, `blood/README.md`, `docs/HANDOFF.md`. Browser-client performance findings and plan: `docs/BROWSER_PERF.md`.
+>
 > **STATUS (0.15 “Forts & Stories” — delivered):** sections **C** (land bases: neutral-to-capture AND player-buildable forts/watchtowers/harbours + whirlpools + storms and trade wind as lobby toggles) and **D** (8-chapter story campaign *The Age of Booty*, family-friendly Christian (Lutheran/Orthodox) tone of survival, repentance, absolution and friendship; co-op up to 6 captains; chapter select, briefing, dialogue ribbon, objective tracker, progress) are implemented in 0.15.0. Earlier: **A + B** in 0.14.0. Remaining: **E** (living world & extras: sea monsters, escort/trade missions, parley offers & truces, spectate/drop-in, quick chat/emotes, daily seed, achievements, deterministic replays, i18n, CI e2e + container build check).
 
 ---
@@ -157,7 +159,8 @@ A single-player story mode alongside the existing skirmish and online rooms. Bui
 - **Browser e2e in CI** (Playwright + Chromium, the existing `web/client/tests/e2e_*.py` plus new ones for alerts, tooltips, hints, pause settings) and a `docker compose build` smoke in CI — both are the gaps flagged in `docs/HANDOFF.md`.
 - **i18n**: pull all strings from one table (`en.json`) so another language is a data file.
 - **Mobile**: portrait-layout pass, bigger touch targets for the new controls, PWA offline shell.
-- **Performance**: with 8 fleets × 3 classes × 4 ammo types the sim is still trivial Python; watch snapshot size, add a binary/columnar snapshot only if needed.
+- **Performance**: with 8 fleets × 3 classes × 4 ammo types the Blood sim takes ~0.05 ms per 30 Hz tick (~0.2% of a core) and ~205-213 KiB per room; the old Python sim was ~2.16 ms (~7.5%). Watch snapshot size (state ~1.2 KB per human); add a binary/columnar snapshot only if ever needed.
+- **Browser performance (next client work):** measured cost is dominated by audio synthesis at first gesture (~10.4 s / ~27 MB — all loops built eagerly), terrain/fog canvases (~33 MB + ~6.2 MB), and unbounded sprite caches (~750 KB/variant ships, ~173 KB towns). Plan: lazy per-need audio synthesis, byte-budgeted LRU sprite caches + disposal, lower-memory terrain build, canvas reuse, then frame profiling; Blood→wasm only if a hotspot remains. Details and source pointers: `docs/BROWSER_PERF.md`.
 - **Docs**: this roadmap + chapter design notes live in `docs/`.
 
 ---
