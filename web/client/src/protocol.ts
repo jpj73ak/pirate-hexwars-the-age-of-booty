@@ -12,7 +12,12 @@ export interface Left { t: 'left' }
 export interface Over { t: 'over'; reason: string }
 export interface Pong { t: 'pong'; c: number }
 
-export interface LobbyCfg { humans: number; ai: number; allies: number; aiteam: number; diff: number; listed?: number }
+export type ShipClass = 'sloop' | 'brig' | 'galleon';
+export type Ammo = 'round' | 'chain' | 'grape' | 'mortar';
+export type StructKind = 'fort' | 'tower' | 'dock';
+export interface LobbyCfg { humans: number; ai: number; allies: number; aiteam: number; diff: number; listed?: number; chat?: number; shipcls?: number; ammo?: number; weather?: number; wind?: number; chapter?: string }
+/** 0.15: story chapter description (welcome.chap / GET /campaign). objectives: [id, text, optional] */
+export interface ChapMeta { key: string; title: string; sub: string; blurb: string; brief: string; objectives: Array<[string, string, 0 | 1]>; unlocks?: string; order?: number }
 /** One entry of GET /games: a lobby that is waiting for more captains. */
 export interface GameRow { room: string; host: string; players: number; max: number; ai: number; diff: number; allies: number }
 export interface Lobby {
@@ -25,7 +30,8 @@ export interface Welcome {
   cells: string;                       // one char per map hex in sorted order: s sea, i island, r reef, w wreck, t town site
   art_seed: number; you: number; factions: number[]; human_f: number[];
   team: Record<string, number>; diff: number; n_towns: number; names: Record<string, string>;
-  cfg: LobbyCfg; wrecks: number[];     // wrecks: indexes into the sorted cell list
+  cfg: LobbyCfg; wrecks: number[];     // wrecks, whirls: indexes into the sorted cell list
+  whirls?: number[]; chap?: ChapMeta | null;
 }
 
 export interface ShipMsg {
@@ -33,6 +39,8 @@ export interface ShipMsg {
   sa: number; ca: number; hu: number; al: 0 | 1; st: number; fl: 0 | 1; mv: 0 | 1; nm: string; cp: string; ch?: number;
   // only on ships of your own team:
   rt?: number; md?: string; pa?: Hex[]; sp?: number; sv?: number; ar?: number; bd?: number; vn?: number;
+  cd?: number; goal?: [number, number];   // cd: seconds until the next salvo; goal: world point of the attack / guard / quest target
+  cl?: string; am?: string;               // cl: ship class ('sloop' | 'brig' | 'galleon') on every ship; am: chosen ammo, own ships only
 }
 // [id, owner, hp, tier, visibleNow, flash]
 export type TownRow = [number, number, number, number, 0 | 1, 0 | 1];
@@ -42,6 +50,10 @@ export type NewTown = [number, number, number, 'home' | 'port' | 'lair', string,
 export type MissionRow = [number, 'treasure' | 'castaway' | 'bottle', number, number, string, number, 0 | 1, number, 0 | 1];
 // [id, q, r, kind] - New Year gifts currently known (on explored hexes)
 export type GiftRow = [number, number, number, 'gold' | 'wood' | 'upgrade' | 'festive'];
+// [id, q, r, kind, owner, hp (0 when not visible now), visibleNow] - island structures on explored hexes
+export type StructRow = [number, number, number, 'fort' | 'tower' | 'dock', number, number, 0 | 1];
+/** weather / wind when enabled: drifting storm cells [x, y, r] and the trade-wind angle (radians) */
+export interface WxMsg { storm?: Array<[number, number, number]>; wind?: number }
 
 export interface FogMsg { vis: number[]; add: number[]; seen: Record<string, number> }
 
@@ -57,6 +69,7 @@ export interface State {
   pend?: [number, number]; out?: [number | null, number]; brk?: 1; pn?: number[]; win?: [number, number[]];
   cut?: [number, number, ('xmas' | 'angels')?];   // cut scene active: [elapsed seconds, total duration, which one]
   fog?: FogMsg; ev?: GameEvent[];
+  st?: StructRow[]; wx?: WxMsg; obj?: Array<[string, number, number, 0 | 1]>;   // 0.15: structures, weather/wind, campaign objectives
 }
 
 export type ServerMsg = Hi | Err | Left | Over | Pong | Lobby | Joined | Welcome | State;
@@ -65,7 +78,7 @@ export type ServerMsg = Hi | Err | Left | Over | Pong | Lobby | Joined | Welcome
 export type Cmd =
   | ['smart', number[], [number, number]] | ['patrol', number[], [number, number]]
   | ['move', number[], Hex] | ['stop', number[]] | ['dock', number[]]
-  | ['upgrade', number[], 'sails' | 'cannons' | 'hull'] | ['build', number | null] | ['fortify', number]
+  | ['upgrade', number[], 'sails' | 'cannons' | 'hull'] | ['build', number | null, ShipClass?] | ['ammo', number[], Ammo] | ['build_struct', StructKind, Hex] | ['fortify', number]
   | ['parley', number | null] | ['parley_answer', boolean] | ['break'] | ['hail', number] | ['cutscene_next'];
 
 export type ClientMsg =

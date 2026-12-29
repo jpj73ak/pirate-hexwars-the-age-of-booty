@@ -36,6 +36,16 @@ class Town:
         return (int(g * m), int(w * m))
 
 
+class Structure:
+    """0.15: an island structure (fort / watchtower / harbour) captured by bombardment or built by a fleet."""
+    def __init__(self, g, sid, hx, kind, owner=NEUTRAL):
+        st = STRUCTS[kind]
+        self.g, self.id, self.hex, self.kind, self.owner = g, sid, hx, kind, owner
+        self.orig_owner = owner; self.name = st['name']; self.pos = hex_center(hx)
+        self.max_hp = float(st['hp']); self.hp = float(st['hp']); self.range = st['range']
+        self.cd = 1.0; self.flash = 0.0; self.under_fire = 0.0
+
+
 class HexGrid:
     def __init__(self):
         self.cells = {}
@@ -46,8 +56,9 @@ class HexGrid:
     def walkable(self, h): return self.cells.get(h) == 'sea'
 
     def generate(self, rng, factions=(0, 1)):
-        names = ["Port Royale", "Tortuga Bay", "Cutlass Cove", "Barnacle Bay", "Dead Man's Rest", "Sandy Haven", "Skull Rock", "Kraken's Maw", "Rum Reef", "Gull Harbor", "Dubloon Dock", "Anchor's Rest", "Marauder's Mole", "Plunder Point", "Siren Sound",
-                 "Corsair's Cove", "Smuggler's Rest", "Pelican Point", "Blackwater Bay", "Treasure Trove", "Mermaid's Tears", "Windward Watch", "Salty Sanctuary", "Foggy Hollow"]
+        names = ["Port Royale", "Tortuga Bay", "Cutlass Cove", "Barnacle Bay", "Dead Man's Rest", "Sandy Haven", "Skull Rock", "Kraken's Maw",
+                 "Rum Reef", "Gull Harbor", "Dubloon Dock", "Anchor's Rest", "Marauder's Mole", "Plunder Point", "Siren Sound", "Corsair's Cove",
+                 "Smuggler's Rest", "Pelican Point", "Blackwater Bay", "Treasure Trove", "Mermaid's Tears", "Windward Watch", "Salty Sanctuary", "Foggy Hollow"]
         rng.shuffle(names)
         while True:
             for c in self.cells: self.cells[c] = 'sea'
@@ -128,7 +139,7 @@ class HexGrid:
 
 # ------------------------------------------------------------------ ships
 class Ship:
-    def __init__(self, world, faction, idx, spawn=None, start_hex=None, captain=None, name=None):
+    def __init__(self, world, faction, idx, spawn=None, start_hex=None, captain=None, name=None, kind='brig'):
         self.g, self.faction, self.idx = world, faction, idx
         self.sid = world.new_sid()
         self.spawn_once = spawn; self.start_hex = start_hex
@@ -139,6 +150,10 @@ class Ship:
         self.captain = captain
         if name is None and captain.name in HOLIDAY_SHIPS: name = HOLIDAY_SHIPS[captain.name]
         self.name = name or SHIP_NAMES[faction][idx % 6]
+        if captain.name == 'Father Time': kind = 'galleon'                                                   # the old year sails a heavy galleon
+        elif captain.name == 'Baby New Year': kind = 'sloop'                                                 # the new year skips ahead in a sloop
+        if kind not in CLASSES or (kind != 'brig' and not world.cfg.get('shipcls', 1)): kind = 'brig'
+        self.kind = kind; self.ammo = 'round'
         self.say = None; self.bark_t = world.rng.uniform(3, 8); self.low_said = False
         self.sails = self.cannons = self.hull = 0
         self.state = 'seek'; self.target_town = None; self.think = world.rng.random()
@@ -146,27 +161,35 @@ class Ship:
 
     @property
     def holiday(self): return self.captain.name in HOLIDAY_NAMES
+    def cls(self, k): return CLASSES[self.kind][k]
     @property
-    def max_hp(self): return int((120 + 40 * self.hull) * (self.g.dp['hp'] if self.faction in self.g.ais else 1) * (1.25 if self.captain.name == 'Father Time' else 1))
+    def max_hp(self): return int((120 + 40 * self.hull) * self.cls('hull') * (self.g.dp['hp'] if self.faction in self.g.ais else 1) * (1.25 if self.captain.name == 'Father Time' else 1))
     @property
-    def speed(self): return (.85 + 0.3 * self.sails) * (self.g.dp['speed'] if self.faction in self.g.ais else 1) * (1.12 if self.captain.arch == 'charmer' else 1) * (1.12 if self.captain.name == 'Baby New Year' else 1)
+    def speed(self):
+        c = self.captain; dp = self.g.dp['speed'] if self.faction in self.g.ais else 1
+        return (.85 + 0.3 * self.sails) * self.cls('speed') * dp * (1.12 if c.arch == 'charmer' else 1) * (1.12 if c.name == 'Baby New Year' else 1)
     @property
-    def ports(self): return 2 + self.cannons
+    def ports(self): return max(1, 2 + self.cannons + self.cls('ports'))
     @property
-    def ball_dmg(self): return (4 + self.cannons) * (self.g.dp['dmg'] if self.faction in self.g.ais else 1) * (1.1 if self.captain.arch == 'bold' else 1)
+    def ball_dmg(self): return (4 + self.cannons) * self.cls('dmg') * (self.g.dp['dmg'] if self.faction in self.g.ais else 1) * (1.1 if self.captain.arch == 'bold' else 1)
     @property
-    def vision(self): return 3 + (1 if self.captain.arch == 'scholar' else 0) + (1 if self.sails >= 2 else 0)
+    def vision(self): return 3 + self.cls('vis') + (1 if self.captain.arch == 'scholar' else 0) + (1 if self.sails >= 2 else 0)
     @property
-    def armor(self): return 0.1 * self.hull + (0.12 if self.captain.arch == 'salt' else 0) + (0.08 if self.captain.name == 'Father Time' else 0)
+    def armor(self): return 0.1 * self.hull + self.cls('arm') + (0.12 if self.captain.arch == 'salt' else 0) + (0.08 if self.captain.name == 'Father Time' else 0)
     @property
     def salvo_dmg(self): return self.ports * self.ball_dmg
-    def dim(self): return ShipDims(self.hull, self.cannons, self.sails)
+    def dim(self): return ShipDims(self.hull, self.cannons, self.sails, self.kind)
+    def reload_time(self):
+        g = self.g; k = (1.45 if self.captain.arch == 'stoic' else 1.8) * AMMO[self.ammo]['reload'] * (1.3 if self.chill_t > 0 else 1.0)
+        return k * (STORM_RELOAD if (g.cfg.get('weather', 0) and g.in_storm(self.pos)) else 1.0)
 
     def reset(self, first=False):
-        g = self.g
+        g = self.g; sp = self.spawn_once; self.spawn_once = None
+        home = sp if sp and (sp.owner == self.faction or (sp.owner != NEUTRAL and g.same_team(sp.owner, self.faction))) else g.spawn_town(self.faction)
+        if home is None:                                              # no friendly port left: never spawn from a captured town
+            if self.faction in g.ais: return False                    # computer fleets stay sunk until they take a port
+            home = next(t for t in g.towns if t.kind == 'home' and t.orig_owner == self.faction)   # marooned humans regroup off their old home
         if not first: self.sails, self.cannons, self.hull = max(0, self.sails - 1), max(0, self.cannons - 1), max(0, self.hull - 1)
-        home = self.spawn_once if self.spawn_once and self.spawn_once.owner == self.faction else g.spawn_town(self.faction)
-        self.spawn_once = None
         ring = [h for r in (1, 2, 3) for h in g.grid.radius_cells(home.hex, r) if hdist(h, home.hex) == r and g.grid.walkable(h)]
         free = [h for h in ring if not any(s is not self and s.alive and s.hex == h for s in g.ships)]
         self.hex = self.start_hex if self.start_hex is not None else g.rng.choice(free[:4] if free else ring)
@@ -179,6 +202,7 @@ class Ship:
         self.chill_t = 0.0; self.fire_t = g.rng.uniform(1.2, 3.0)
         self.desired = None; self.last_dmg_from = None
         self.mode = None; self.atk = None; self.guard = None; self.pts = [self.hex, self.hex]; self.pt = 1; self.retarget = 0.0; self.say = None; self.low_said = False; self.quest = None
+        return True
 
     def order(self, dest):
         self.path = self.g.grid.astar(self.hex, dest); self.moving = False; self.seg_t = 0
@@ -220,20 +244,26 @@ class Ship:
             g.fx('shake', self.pos, amt=14); g.fx('sunk', self.pos, sid=self.sid, n=26)
             if attacker is not None and attacker != NEUTRAL and g.hostile(attacker, self.faction):
                 g.res[attacker]['gold'] += 20
+                tk = g.team.get(attacker)
+                if tk is not None: g.sunk_by[tk] = g.sunk_by.get(tk, 0) + 1
             g.log("%s sunk!" % self.name, FCOL[self.faction], pos=self.pos)
+            if g.is_human_fleet(self.faction): g.alert(g.team[self.faction], self.pos, 'sunk', "%s was sunk!" % self.name, FCOL[self.faction], True)
             g.bark(self, 'sink', True)
             if isinstance(src, Ship): g.bark(src, 'kill', True)
         elif self.alive:
-            if self.hp < self.max_hp * .3 and not self.low_said: self.low_said = True; g.bark(self, 'low', True)
+            if self.hp < self.max_hp * .3 and not self.low_said:
+                self.low_said = True; g.bark(self, 'low', True)
+                if g.is_human_fleet(self.faction): g.alert(g.team[self.faction], self.pos, 'low', "%s is taking on water!" % self.name, FCOL[self.faction])
             elif g.rng.random() < .12: g.bark(self, 'hit')
 
     def update(self, dt):
         g = self.g
         if not self.alive:
             self.sink_t = max(0, self.sink_t - dt); self.respawn_t -= dt
-            if self.respawn_t <= 0: self.reset(); g.floaty(self.pos, "Respawned", FCOL[self.faction])
+            if self.respawn_t <= 0 and self.reset(): g.floaty(self.pos, "Respawned", FCOL[self.faction])
             return
         self.flash = max(0, self.flash - dt)
+        if self.low_said and self.hp >= self.max_hp * .5: self.low_said = False          # healed back up: the low-hull alarm can fire again
         if self.chill_t > 0: self.chill_t = max(0.0, self.chill_t - dt)
         self.orders(dt)
         if self.say:
@@ -246,21 +276,25 @@ class Ship:
             if not g.grid.walkable(nxt): self.path = []; self.moving = False
             else:
                 if not self.moving: self.moving = True; self.seg_t = 0.0; self.seg_from = self.pos
-                self.seg_t += self.speed * (.62 if self.chill_t > 0 else 1.0) * dt
-                b = hex_center(nxt); t = min(1, self.seg_t)
+                b = hex_center(nxt); dx, dy = b[0] - self.seg_from[0], b[1] - self.seg_from[1]
+                self.seg_t += self.speed * (.62 if self.chill_t > 0 else 1.0) * g.env_speed(self) * g.wind_factor(dx, dy) * dt
+                t = min(1, self.seg_t)
                 self.pos = (lerp(self.seg_from[0], b[0], t), lerp(self.seg_from[1], b[1], t))
-                dx, dy = b[0] - self.seg_from[0], b[1] - self.seg_from[1]
                 if abs(dx) + abs(dy) > 1: self.desired = math.atan2(dy, dx)
                 if t >= .5: self.hex = nxt
                 moving_now = True
                 if self.seg_t >= 1: self.hex = nxt; self.pos = b; self.path.pop(0); self.moving = False
-        tgt = None if moving_now else self.find_target()
+        am = AMMO[self.ammo]
+        tgt = None if moving_now else self.find_target(am['rng'])
         if tgt is not None and not moving_now:  # present the broadside
             a = math.atan2(tgt.pos[1] - self.pos[1], tgt.pos[0] - self.pos[0])
             cands = (a + math.pi / 2, a - math.pi / 2)
             self.desired = min(cands, key=lambda c: abs((c - self.heading + math.pi) % (2 * math.pi) - math.pi))
         if self.desired is not None: self.heading = ang_lerp(self.heading, self.desired, dt * 4)
-        if self.docked_town() and not self.path: self.hp = min(self.max_hp, self.hp + 10 * dt)
+        if not self.path:
+            if self.docked_town(): self.hp = min(self.max_hp, self.hp + 10 * dt)
+            elif any(st.kind == 'dock' and st.owner != NEUTRAL and g.same_team(st.owner, self.faction) and hdist(st.hex, self.hex) <= 1 for st in g.structs):
+                self.hp = min(self.max_hp, self.hp + 8 * dt)          # 0.15: a friendly harbour repairs ships anchored beside it
         if self.holiday and self.faction in g.ais:
             self.fire_t -= dt
             if self.fire_t <= 0:
@@ -272,10 +306,10 @@ class Ship:
                     self.desired = a
                 else: self.fire_t = .5
         self.cd -= dt
-        if self.cd <= 0:
-            t2 = self.find_target()
+        if self.cd <= 0 and (am['moving'] or not moving_now):
+            t2 = self.find_target(am['rng'])
             if t2 is not None:
-                self.cd = 1.45 if self.captain.arch == 'stoic' else 1.8; g.salvo(self, t2)
+                self.cd = self.reload_time(); g.salvo(self, t2)
         for c, p in g.grid.wreck_list:  # loot wrecks
             if c not in g.grid.looted and hdist(c, self.hex) <= 1:
                 g.grid.looted.add(c); amt = int(g.rng.randint(25, 60) * (1.6 if self.captain.arch == 'merchant' else 1))
@@ -292,12 +326,13 @@ class Ship:
         self.retarget = .6
         if self.mode == 'attack':
             t = self.atk
-            gone = t is None or (isinstance(t, Ship) and (not t.alive or not g.hostile(t.faction, self.faction))) or (isinstance(t, Town) and not g.hostile(t.owner, self.faction))
+            gone = t is None or (isinstance(t, Ship) and (not t.alive or not g.hostile(t.faction, self.faction))) or (isinstance(t, (Town, Structure)) and not g.hostile(t.owner, self.faction))
             if gone: self.mode = None; self.atk = None; return
-            if hdist(self.hex, t.hex) <= 1:
+            stop = AMMO[self.ammo]['rng'] if (self.ammo == 'mortar' and isinstance(t, Town)) else 1
+            if hdist(self.hex, t.hex) <= stop:
                 if not self.moving: self.path = []
-            elif not self.path or hdist(self.path[-1], t.hex) > 1:
-                self.order(g.pick_slot(self, t.hex))
+            elif not self.path or hdist(self.path[-1], t.hex) > stop:
+                self.order(g.pick_slot(self, t.hex, stop))
             return
         if self.mode == 'quest':
             m = self.quest
@@ -328,68 +363,169 @@ class Ship:
             else:
                 self.pt ^= 1; self.order(self.pts[self.pt])
 
-    def find_target(self):
+    def find_target(self, rng=1):
         g = self.g
-        foes = [s for s in g.ships if s.alive and g.hostile(s.faction, self.faction) and hdist(s.hex, self.hex) <= 1]
+        foes = [s for s in g.ships if s.alive and g.hostile(s.faction, self.faction) and hdist(s.hex, self.hex) <= rng]
         if foes: return min(foes, key=lambda s: (s.hp, hdist(s.hex, self.hex)))
-        towns = [t for t in g.towns if g.hostile(t.owner, self.faction) and hdist(t.hex, self.hex) <= 1]
+        towns = [t for t in g.towns if g.hostile(t.owner, self.faction) and hdist(t.hex, self.hex) <= rng]
         for t in sorted(towns, key=lambda t: t.hp):
             if not any(s.alive and t.owner != NEUTRAL and g.same_team(s.faction, t.owner) and hdist(s.hex, t.hex) <= 1 for s in g.ships): return t
+        sts = [s for s in g.structs if g.hostile(s.owner, self.faction) and hdist(s.hex, self.hex) <= rng]
+        if sts: return min(sts, key=lambda s: (s.hp, hdist(s.hex, self.hex)))
         return None
 
 
 class Projectile:
     """A cannonball in flight. The simulation decides where/when it hits; the view just draws its arc."""
-    def __init__(self, g, src, port_world, target, dmg, faction, delay, miss, firework=False):
+    def __init__(self, g, src, port_world, target, dmg, faction, delay, miss, firework=False, ammo='round'):
         rng = g.rng
         self.src, self.target, self.dmg, self.faction = src, target, dmg, faction
-        self.delay = delay; self.t = 0; self.dur = .55; self.done = False
-        self.p0 = port_world; self.miss = miss; self.firework = firework
-        self.off = (rng.uniform(-26, 26), rng.uniform(-26, 26)) if miss else (rng.uniform(-6, 6), rng.uniform(-6, 6))
-    def aim(self): return (self.target.pos[0] + self.off[0], self.target.pos[1] + self.off[1])
+        self.ammo = ammo if ammo in AMMO else 'round'; am = AMMO[self.ammo]
+        self.delay = delay; self.t = 0; self.dur = am['dur']; self.done = False
+        self.p0 = port_world; self.miss = miss; self.firework = firework; self.fired = False
+        sp = 26 if miss else (14 if self.ammo == 'grape' else 22 if self.ammo == 'mortar' else 6)
+        self.off = (rng.uniform(-sp, sp), rng.uniform(-sp, sp))
+        self.fixed = (target.pos[0] + self.off[0], target.pos[1] + self.off[1]) if self.ammo == 'mortar' else None   # mortar shells land where the target WAS
+    def aim(self): return self.fixed if self.fixed is not None else (self.target.pos[0] + self.off[0], self.target.pos[1] + self.off[1])
     def pos(self):
         a = self.aim(); x = lerp(self.p0[0], a[0], self.t); y = lerp(self.p0[1], a[1], self.t)
-        return (x, y, 26 * math.sin(self.t * math.pi))
+        return (x, y, (64 if self.ammo == 'mortar' else 26) * math.sin(self.t * math.pi))
     def update(self, dt, g):
-        if self.delay > 0:
+        am = AMMO[self.ammo]
+        if not self.fired:                                            # the muzzle fires once (delay 0 included, so every gun port flashes)
             self.delay -= dt
-            if self.delay <= 0:
-                g.fx('muzzle', self.p0, toward=self.target.pos, to=self.aim(), dur=self.dur, firework=1 if self.firework else 0)
-                g.snd('splash' if self.firework else 'boom', self.p0)
-            return
+            if self.delay > 0: return
+            self.fired = True
+            g.fx('muzzle', self.p0, toward=self.target.pos, to=self.aim(), dur=self.dur, firework=1 if self.firework else 0, ammo=self.ammo)
+            g.snd('splash' if self.firework else self.ammo if self.ammo in ('chain', 'grape', 'mortar') else 'boom', self.p0)
+            if self.delay > -dt: return                               # fired part-way through this tick: the ball starts flying next tick
         self.t += dt / self.dur
         if self.t >= 1:
             self.done = True; a = self.aim(); tgt = self.target
-            if not g.hostile(self.faction, tgt.owner if isinstance(tgt, Town) else tgt.faction): g.fx('splash', a, big=False); return
+            if not g.hostile(self.faction, tgt.owner if isinstance(tgt, (Town, Structure)) else tgt.faction): g.fx('splash', a, big=False, ammo=self.ammo); return
             if self.miss or (isinstance(tgt, Ship) and not tgt.alive):
-                g.fx('splash', a, big=False); g.snd('splash', a); return
+                g.fx('splash', a, big=False, ammo=self.ammo); g.snd('splash', a); return
+            big = self.ammo == 'mortar'
             if self.firework:
                 g.snd('splash', a); g.fx('splash', a, big=False)
             else:
-                g.snd('hit', a); g.fx('shake', a, amt=7); g.fx('impact', a)
-            if isinstance(tgt, Town):
-                tgt.flash = .15; tgt.under_fire = 1.0; tgt.hp -= self.dmg * (.5 if isinstance(self.src, Ship) else 1)
-                if tgt.hp <= 0: g.capture(tgt, self.faction)
+                g.snd('blast' if big else 'hit', a); g.fx('shake', a, amt=15 if big else 7); g.fx('impact', a, ammo=self.ammo, big=1 if big else 0)
+            if isinstance(tgt, (Town, Structure)):
+                tgt.flash = .15; tgt.under_fire = 1.0; tgt.hp -= self.dmg * am['town'] * (.5 if isinstance(self.src, Ship) else 1)
+                if isinstance(tgt, Town):
+                    g.town_alert(tgt)
+                    if tgt.hp <= 0: g.capture(tgt, self.faction)
+                else:
+                    g.struct_alert(tgt)
+                    if tgt.hp <= 0: g.capture_struct(tgt, self.faction)
             else:
-                tgt.take_hit(self.dmg, self.faction, self.src)
+                tgt.take_hit(self.dmg * am['ship'], self.faction, self.src)
+                if am['slow'] and tgt.alive: tgt.chill_t = max(tgt.chill_t, am['slow'])
                 if self.firework and tgt.alive: tgt.chill_t = max(tgt.chill_t, 2.5)
+            if am['splash_r'] > 0 and not self.firework:              # grape / mortar splash hurts other hostile ships nearby
+                th = pixel_to_hex(a)
+                for s in g.ships:
+                    if s is tgt or not s.alive or not g.hostile(self.faction, s.faction): continue
+                    if hdist(s.hex, th) <= am['splash_r']: s.take_hit(self.dmg * am['splash'], self.faction, self.src)
 
 
 # ------------------------------------------------------------------ AI
 class EnemyAI:
-    def __init__(self, world, f): self.g = world; self.f = f; self.buy_t = 20.0
+    def __init__(self, world, f): self.g = world; self.f = f; self.buy_t = 20.0; self.build_t = 10.0; self.built = {}
+    def pick_kind(self, mine):
+        """Deterministic ship class choice for the next commission (Deep Water; classic cfg always buys brigs)."""
+        g = self.g; p = g.res[self.f]
+        if not g.cfg.get('shipcls', 1): return 'brig'
+        gal = sum(1 for s in mine if s.kind == 'galleon')
+        if p['gold'] >= CLASSES['galleon']['cost'][0] + 70 and p['wood'] >= CLASSES['galleon']['cost'][1] + 40 and gal < 2 and g.time > 45: return 'galleon'
+        if p['gold'] < 135 or len(mine) <= 1: return 'sloop'
+        return 'brig'
     def tick(self, dt):
         g = self.g; f = self.f; self.buy_t -= dt
         if self.buy_t <= 0:
             self.buy_t = 12 * g.dp['react'] / 1.4
             mine = [s for s in g.ships if s.faction == f]; p = g.res[f]
-            if len(mine) < g.dp['maxships'] and p['gold'] >= SHIP_COST[0] + 60 and p['wood'] >= SHIP_COST[1] + 30: g.commission(f)
+            kind = self.pick_kind(mine); c = CLASSES[kind]['cost']
+            if len(mine) < g.dp['maxships'] and p['gold'] >= c[0] + 60 and p['wood'] >= c[1] + 30 and any(t.owner == f for t in g.towns): g.commission(f, None, kind)
             elif g.time > g.dp['upg']:
                 ts = [t for t in g.towns if t.owner == f and t.tier < 2 and g.town_can_upgrade(t) and p['gold'] >= t.upgrade_cost()[0] + 60]
                 if ts: g.upgrade_town(g.rng.choice(ts))
-    def update(self, ship, dt):
+        self.build_t -= dt
+        if self.build_t <= 0:
+            self.build_t = 8.0; self.maybe_build()
+    def maybe_build(self):
+        """0.15: rare, deterministic island construction: at most one fort and one watchtower per fleet."""
+        g = self.g; f = self.f; p = g.res[f]
+        if g.time <= 30: return False
+        own_st = [st for st in g.structs if st.owner == f]
+        has_fort = any(st.kind == 'fort' for st in own_st)
+        kind = None
+        if not has_fort and not self.built.get('fort'):
+            c = STRUCTS['fort']['cost']
+            if p['gold'] >= c[0] + 60 and p['wood'] >= c[1] + 50: kind = 'fort'
+        elif has_fort and not self.built.get('tower') and not any(st.kind == 'tower' for st in own_st):
+            c = STRUCTS['tower']['cost']
+            if p['gold'] >= c[0] + 80 and p['wood'] >= c[1] + 60: kind = 'tower'
+        if kind is None: return False
+        hx = self.build_spot()
+        if hx is None or not g.build_struct(f, kind, hx): return False
+        self.built[kind] = self.built.get(kind, 0) + 1
+        return True
+    def build_spot(self):
+        """Deterministic empty island within 4 hexes of one of our towns, beside one of our ships, clear of hostile ports."""
         g = self.g; f = self.f
+        towns = [t for t in g.towns if t.owner == f]
+        ships = [s for s in g.ships if s.alive and s.faction == f]
+        if not towns or not ships: return None
+        cands = []
+        for hx, cell in g.grid.cells.items():
+            if cell != 'island' or g.struct_at(hx) is not None: continue
+            if any(g.hostile(t.owner, f) and hdist(hx, t.hex) <= 2 for t in g.towns): continue
+            d = min(hdist(hx, t.hex) for t in towns)
+            if d <= 4 and any(hdist(s.hex, hx) <= 1 for s in ships): cands.append((d, hx))
+        return min(cands)[1] if cands else None
+    def slot_ring(self, ship, tgt): return 3 if (ship.ammo == 'mortar' and isinstance(tgt, Town) and self.g.cfg.get('ammo', 1)) else 1
+    def pick_ammo(self, ship):
+        """Deterministic ammo choice for an AI ship: grape into clusters, chain on fast runners, mortar vs towns from stand-off range."""
+        g = self.g; f = self.f
+        if ship.holiday or not g.cfg.get('ammo', 1): ship.ammo = 'round'; return
+        foes = [s for s in g.ships if s.alive and s is not ship and g.hostile(s.faction, f)]
+        near2 = [s for s in foes if hdist(s.hex, ship.hex) <= 2]
+        near1 = [s for s in foes if hdist(s.hex, ship.hex) <= 1]
+        kind = 'round'
+        if len(near2) >= 2: kind = 'grape'
+        elif near1 and g.diff >= 1:
+            e = min(near1, key=lambda s: (s.hp, hdist(s.hex, ship.hex), s.sid))
+            if e.speed > ship.speed and e.hp > ship.salvo_dmg * 1.5: kind = 'chain'
+        elif g.diff >= 1 and ship.mode == 'attack' and isinstance(ship.atk, Town) and g.hostile(ship.atk.owner, f):
+            t = ship.atk
+            if hdist(ship.hex, t.hex) >= 2 and not any(s.alive and t.owner != NEUTRAL and g.same_team(s.faction, t.owner) and hdist(s.hex, t.hex) <= 1 for s in g.ships): kind = 'mortar'
+        ship.ammo = kind
+    def strength(self, s): return s.hp * (1 + .12 * s.hull) + 22 * s.salvo_dmg
+    def safe_town(self, ship):
+        g = self.g; mine = [t for t in g.towns if t.owner != NEUTRAL and g.same_team(t.owner, self.f)]
+        return min(mine, key=lambda t: (hdist(t.hex, ship.hex), t.id)) if mine else None
+    def respond(self, ship):
+        """Answer a call for help: intercept a hostile ship attacking one of our towns (difficulty scales the chance)."""
+        g = self.g; f = self.f; diff = g.diff
+        threats = []
+        for t in g.towns:
+            if t.owner == NEUTRAL or not g.same_team(t.owner, f): continue
+            foes = [s for s in g.ships if s.alive and g.hostile(s.faction, f) and hdist(s.hex, t.hex) <= t.range]
+            if foes: threats.append((t, min(foes, key=lambda s: (hdist(s.hex, t.hex), s.sid))))
+        if not threats: return False
+        t, foe = min(threats, key=lambda p: (hdist(p[0].hex, ship.hex), p[0].id))
+        if hdist(t.hex, ship.hex) > 12 + 4 * diff: return False
+        helpers = [x for x in g.ships if x.alive and x.faction == f and x is not ship and (x.atk is foe or x.guard is t)]
+        if len(helpers) > (1 if diff >= 2 else 0): return False
+        if g.rng.random() > (.4, .75, 1.0)[diff]: return False
+        ship.state = 'seek'; ship.mode = 'attack'; ship.atk = foe; ship.guard = None; ship.target_town = None; ship.retarget = 0
+        ship.order(g.pick_slot(ship, foe.hex, self.slot_ring(ship, foe))); g.bark(ship, 'hold')
+        return True
+    def update(self, ship, dt):
+        g = self.g; f = self.f; diff = g.diff
         if not ship.alive: return
+        self.pick_ammo(ship)
         if ship.captain.name in HOLIDAY_NAMES:                        # Father Time & Baby New Year hunt the human captains across the map
             ship.retarget -= dt
             if ship.retarget > 0: return
@@ -404,15 +540,21 @@ class EnemyAI:
                 ship.mode = None; ship.atk = None; ship.order(g.pick_slot(ship, tgt.hex))
             return
         ship.think -= dt
-        home = g.spawn_town(f); frac = ship.hp / ship.max_hp
-        if frac < .25 and ship.state != 'retreat':
-            ship.state = 'retreat'; ship.order(home.hex)
-        if ship.state == 'retreat':                                   # STATE 3: retreat under 25% HP
-            if ship.docked_town():
+        frac = ship.hp / ship.max_hp
+        if frac < (.35, .25, .2)[diff] and ship.state != 'retreat':
+            st = self.safe_town(ship)
+            if st: ship.state = 'retreat'; ship.mode = None; ship.atk = None; ship.order(st.hex)
+        if ship.state == 'retreat':                                   # STATE 3: retreat to the NEAREST own town
+            st = self.safe_town(ship)
+            if st is None: ship.state = 'seek'                        # no port left to run to: fight on
+            elif ship.docked_town():
                 ship.path = []
                 if frac > .7: ship.state = 'seek'
-            elif not ship.path: ship.order(home.hex)
-            return
+            elif not ship.path: ship.order(st.hex)
+            if ship.state == 'retreat': return
+        if ship.mode == 'attack' and ship.atk is not None: return   # Ship.orders drives the attack (incl. mortar stand-off ring)
+        if ship.mode is None and ship.state in ('seek', 'upgrade') and ship.think <= 0 and ship.find_target() is None:
+            if self.respond(ship): ship.think = 1.2 * g.dp['react']; return
         pool = g.res[f]; want = None
         if g.time >= g.dp['upg']:
           for k in sorted(('cannons', 'hull', 'sails'), key=lambda k: getattr(ship, k)):   # STATE 4: spend on upgrades
@@ -424,7 +566,7 @@ class EnemyAI:
             if ship.state != 'upgrade' and ship.think <= 0 and ship.find_target() is None:
                 mine = [t for t in g.towns if t.owner == f]
                 if mine:
-                    t = min(mine, key=lambda t: hdist(t.hex, ship.hex)); ship.state = 'upgrade'; ship.order(t.hex); ship.think = 1
+                    t = min(mine, key=lambda t: (hdist(t.hex, ship.hex), t.id)); ship.state = 'upgrade'; ship.order(t.hex); ship.think = 1
                     return
         if ship.state == 'upgrade':
             if ship.path and want: return
@@ -432,25 +574,40 @@ class EnemyAI:
         if ship.find_target() is not None:                            # STATE 2: engage
             ship.state = 'engage'; ship.path = []; return
         if ship.state == 'engage': ship.state = 'seek'; ship.think = 0
-        if ship.state == 'seek' and (ship.think <= 0 or not ship.path):   # STATE 1: scavenge / seek
+        if ship.mode is None and ship.state == 'seek' and (ship.think <= 0 or not ship.path):   # STATE 1: scavenge / seek
             ship.think = 1.6 * g.dp['react']
+            gp = (.45, .7, .9)[diff]
+            gs = [x for x in g.gifts if not x.taken and hdist(x.hex, ship.hex) <= 6]
+            if gs and g.rng.random() < gp:
+                x = min(gs, key=lambda x: (hdist(x.hex, ship.hex), x.id)); ship.target_town = None; ship.order(g.pick_slot(ship, x.hex)); return
+            wr = [c for c, _ in g.grid.wreck_list if c not in g.grid.looted and hdist(c, ship.hex) <= 5]
+            if wr and g.rng.random() < gp * .8:
+                c = min(wr, key=lambda c: (hdist(c, ship.hex), c)); ship.target_town = None; ship.order(g.pick_slot(ship, c)); return
             ms = [m for m in g.missions if not m.done and m.kind in ('castaway', 'bottle') and hdist(m.hex, ship.hex) <= 8]
-            if ms and g.rng.random() < .55:
-                m = min(ms, key=lambda m: hdist(m.hex, ship.hex)); ship.order(g.pick_slot(ship, m.hex)); ship.target_town = None; return
+            if ms and g.rng.random() < (.45, .55, .7)[diff]:
+                m = min(ms, key=lambda m: (hdist(m.hex, ship.hex), m.id)); ship.order(g.pick_slot(ship, m.hex)); ship.target_town = None; return
             claimed = {s.target_town for s in g.ships if s.faction == f and s is not ship and s.alive}
             cands = [t for t in g.towns if g.hostile(t.owner, f)]
-            near = [s for s in g.ships if s.alive and g.hostile(s.faction, f) and hdist(s.hex, ship.hex) <= 3 and ship.hp + 20 > s.hp]
-            if near and g.rng.random() < .5:
-                ship.order(min(near, key=lambda s: hdist(s.hex, ship.hex)).hex); ship.target_town = None; return
-            if cands:
+            sts = [st for st in g.structs if g.hostile(st.owner, f) and not (st.kind == 'fort' and ship.max_hp < 90)]
+            sup = sum(self.strength(x) for x in g.ships if x.alive and x.faction == f and x is not ship and hdist(x.hex, ship.hex) <= 3) * .5
+            near = [s for s in g.ships if s.alive and g.hostile(s.faction, f) and hdist(s.hex, ship.hex) <= 3 and self.strength(ship) + sup + 10 > self.strength(s)]
+            if near and g.rng.random() < (.35, .5, .75)[diff]:
+                e = min(near, key=lambda s: (s.hp, hdist(s.hex, ship.hex), s.sid))
+                ship.order(e.hex); ship.target_town = None; return
+            if cands or sts:
+                cw = (10, 7, -2)[diff]                                # Easy spreads out, Hard concentrates fire
                 def score(t):
+                    if isinstance(t, Structure):                      # 0.15: forts / towers / harbours are fair game too
+                        return hdist(t.hex, ship.hex) + t.hp / 60 + (-1 if t.owner == NEUTRAL else 1)
                     sc = hdist(t.hex, ship.hex) + t.hp / 70 + (0 if t.owner == NEUTRAL else 1)
-                    if t in claimed: sc += 7
+                    if t in claimed: sc += cw
                     if t.kind == 'lair' and ship.cannons < 1: sc += 5
                     return sc
-                tg = min(cands, key=score)
-                if tg is not ship.target_town or not ship.path:
-                    ship.target_town = tg; ship.order(tg.hex)
+                tg = min(cands + sts, key=lambda t: (score(t), 0 if isinstance(t, Town) else 1, t.id))
+                if ship.atk is not tg or not ship.path:
+                    ship.target_town = tg if isinstance(tg, Town) else None
+                    ship.mode = 'attack'; ship.atk = tg; ship.retarget = 0
+                    ship.order(g.pick_slot(ship, tg.hex, 1 if isinstance(tg, Structure) else self.slot_ring(ship, tg))); g.bark(ship, 'move')
 
 
 # ------------------------------------------------------------------ missions & fog
@@ -472,11 +629,11 @@ class Gift:
 class TeamFog:
     """What one team knows: hexes it has explored, currently sees, ports it found, last-seen owners."""
     def __init__(self):
-        self.expl = set(); self.vis = set(); self.known = set(); self.seen = {}
+        self.expl = set(); self.vis = set(); self.known = set(); self.seen = {}; self.seen_st = {}
     def copy(self):
-        f = TeamFog(); f.expl = set(self.expl); f.vis = set(self.vis); f.known = set(self.known); f.seen = dict(self.seen); return f
+        f = TeamFog(); f.expl = set(self.expl); f.vis = set(self.vis); f.known = set(self.known); f.seen = dict(self.seen); f.seen_st = dict(self.seen_st); return f
     def merge(self, o):
-        self.expl |= o.expl; self.known |= o.known; self.vis |= o.vis; self.seen.update(o.seen)
+        self.expl |= o.expl; self.known |= o.known; self.vis |= o.vis; self.seen.update(o.seen); self.seen_st.update(o.seen_st)
 
 
 # ------------------------------------------------------------------ the world
@@ -485,7 +642,7 @@ class WorldBase:
     def hostile(self, a, b): return self.team.get(a, a) != self.team.get(b, b)
     def same_team(self, a, b): return self.team.get(a, a) == self.team.get(b, b)
     def team_members(self, tid): return [f for f in self.factions if self.team[f] == tid]
-    def win_need(self, tid): return WIN_TOWNS + len(self.team_members(tid)) - 1
+    def win_need(self, tid): return (int(len(self.towns) * 100 * WIN_SHARE + 50) // 100) + len(self.team_members(tid)) - 1
     def team_name(self, tid):
         mem = self.team_members(tid)
         return FLEET[mem[0]] if len(mem) == 1 else " & ".join(FNAME[f] for f in mem) + " Alliance"
@@ -496,10 +653,10 @@ class WorldBase:
     def team_tally(self, tid):
         c = self.counts(); return sum(c[f] for f in self.team_members(tid))
     def spawn_town(self, f):
-        mine = [t for t in self.towns if t.owner == f]
+        mine = [t for t in self.towns if t.owner == f] or [t for t in self.towns if t.owner != NEUTRAL and self.same_team(t.owner, f)]
+        if not mine: return None                                      # no friendly harbour: callers must cope (no spawn from captured towns)
         orig = next(t for t in self.towns if t.kind == 'home' and t.orig_owner == f)
-        if orig.owner == f or not mine: return orig
-        return min(mine, key=lambda t: hdist(t.hex, orig.hex))
+        return orig if orig.owner == f else min(mine, key=lambda t: hdist(t.hex, orig.hex))
     def town_at(self, h): return next((t for t in self.towns if t.hex == h), None)
     def town_can_upgrade(self, t):
         c = t.upgrade_cost(); p = self.res.get(t.owner)
@@ -508,6 +665,7 @@ class WorldBase:
         fs = self.team_members(tid)
         vw = [(s.pos, s.hex, s.vision) for s in self.ships if s.faction in fs and s.alive]
         vw += [(t.pos, t.hex, 4 + (1 if t.tier >= 2 else 0)) for t in self.towns if t.owner in fs]
+        vw += [(s.pos, s.hex, STRUCTS[s.kind]['vision']) for s in self.structs if s.owner in fs and STRUCTS[s.kind]['vision'] > 0]
         return vw
     def parley_dist(self, fa, fb):
         A = [x.hex for x in self.ships if x.alive and x.faction == fa] + [t.hex for t in self.towns if t.owner == fa]
@@ -525,8 +683,14 @@ class WorldBase:
 
 
 class World(WorldBase):
-    def __init__(self, cfg, seed=None):
-        c = dict(DEFAULT_CFG); c.update(cfg or {}); self.cfg = c
+    def __init__(self, cfg, seed=None, scenario=None):
+        c = dict(DEFAULT_CFG); c.update(cfg or {})
+        self.scenario = scenario or None; self.chap = (scenario or {}).get('key', '')
+        if scenario:
+            for k in ('ai', 'diff', 'weather', 'wind', 'shipcls', 'ammo', 'chat'):
+                if scenario.get(k) is not None: c[k] = scenario[k]
+            if scenario.get('seed') is not None: seed = scenario['seed']
+        self.cfg = c
         self.seed = seed if seed is not None else random.SystemRandom().randrange(1 << 30)
         self.rng = random.Random(self.seed)
         nh = max(1, min(MAX_PLAYERS, c['humans'])); na = min(c['ai'], MAX_PLAYERS - nh)
@@ -549,7 +713,20 @@ class World(WorldBase):
         self.stats = {'sunk': {f: 0 for f in self.factions}}
         self.ships = []; self.by_sid = {}; self._holiday_next = 0
         for f in self.factions:
-            for i in range(3 if f in hum else self.dp['ships']): self.add_ship(Ship(self, f, i))
+            if f in hum and scenario and scenario.get('ships'):
+                for i, kd in enumerate(list(scenario['ships'])): self.add_ship(Ship(self, f, i, kind=kd))
+            else:
+                for i in range(3 if f in hum else self.dp['ships']): self.add_ship(Ship(self, f, i))
+        if scenario:
+            for f in hum:
+                if 'gold' in scenario: self.res[f]['gold'] = scenario['gold']
+                if 'wood' in scenario: self.res[f]['wood'] = scenario['wood']
+        self.storm_phase = self.rng.random() * TAU; self.wind_phase = self.rng.random() * TAU; self._light_k = -1
+        self.structs = []; self.struct_by_id = {}; self._stid = 0; self.whirls = []; self.whirl_set = set()
+        self.make_structures(); self.make_whirls()
+        self.caps = {}; self.dug = {}; self.rescues = {}; self.sunk_by = {}
+        self.objectives = [dict(o, prog=0, done=False) for o in (scenario or {}).get('objectives', [])]
+        self.story_done = set()
         self.projectiles = []; self.dom = {}; self.win_fs = []; self.rescued = 0
         self.time = 0.0; self.winner = None; self.fog_t = 0.0; self.fog_ver = 0; self.vis_ver = 0
         self.cutscene_at = float(c.get('cutscene_at', os.environ.get('BOOTY_CUTSCENE_AT', -1.0)))
@@ -559,6 +736,7 @@ class World(WorldBase):
         self.angels_dur = float(c.get('angels_dur', os.environ.get('BOOTY_ANGELS_DUR', ANGELS_DUR)))
         self.angels_done = False
         self.pending = {}; self.out = {}; self.out_to = {}; self.break_t = {}; self.bark_cd = {}
+        self.alert_cd = {}; self.alert_town = {}
         self.missions = []; self.make_missions()
         self.gifts = []; self._gid = 0; self.gift_t = 35.0; self.make_gifts()
         self.fogs = {}
@@ -568,10 +746,105 @@ class World(WorldBase):
     # ---- small helpers
     def new_sid(self): self._sid += 1; return self._sid
     def add_ship(self, s): self.ships.append(s); self.by_sid[s.sid] = s; return s
+
+    # ---- 0.15: island structures, whirlpools, weather, wind
+    def add_struct(self, hx, kind, owner=NEUTRAL):
+        self._stid += 1; st = Structure(self, self._stid, hx, kind, owner); self.structs.append(st); self.struct_by_id[st.id] = st; return st
+    def struct_at(self, h): return next((s for s in self.structs if s.hex == h), None)
+    def make_structures(self):
+        rng = self.rng
+        isl = [h for h, v in self.grid.cells.items() if v == 'island' and any(self.grid.walkable(n) for n in nbrs(h)) and all(hdist(h, t.hex) >= 3 for t in self.towns)]
+        rng.shuffle(isl); picked = []
+        for kind, n in (('fort', 2), ('tower', 2), ('dock', 1)):
+            for _ in range(n):
+                gap = 5 if kind == 'fort' else 3; far = 4 if kind == 'fort' else 3
+                h = next((x for x in isl if all(hdist(x, p) >= gap for p in picked) and (kind != 'fort' or all(hdist(x, t.hex) >= far for t in self.towns))), None)
+                if h is not None: picked.append(h); self.add_struct(h, kind, NEUTRAL)
+    def make_whirls(self):
+        rng = self.rng
+        sea = [h for h, v in self.grid.cells.items() if v == 'sea' and all(hdist(h, t.hex) >= 3 for t in self.towns)]
+        rng.shuffle(sea); self.whirls = []
+        for h in sea:
+            if len(self.whirls) >= 10: break
+            if all(hdist(h, p) >= 6 for p in self.whirls): self.whirls.append(h)
+        self.whirl_set = set(self.whirls)
+    def storm_cells(self):
+        if not self.cfg.get('weather', 0): return []
+        out = []; sx = WORLD_W + 2 * STORM_R; sy = WORLD_H + 2 * STORM_R
+        for i in range(STORM_N):
+            vx = (22 + 5 * i) * (1 if i % 2 == 0 else -1); vy = 10 + 4 * i
+            x = ((self.storm_phase * 53 + i * sx / STORM_N + self.time * vx + STORM_R) % sx) - STORM_R
+            y = ((self.storm_phase * 37 + i * sy / (STORM_N + 1) + self.time * vy + STORM_R) % sy) - STORM_R
+            out.append((x, y, STORM_R))
+        return out
+    def in_storm(self, pos):
+        if not self.cfg.get('weather', 0): return False
+        for x, y, r in self.storm_cells():
+            if (pos[0] - x) ** 2 + (pos[1] - y) ** 2 < r * r: return True
+        return False
+    def wind_angle(self): return (self.wind_phase + self.time * WIND_TURN) % TAU
+    def wind_factor(self, dx, dy):
+        """1 +- WIND_BONUS depending on how a ship's movement (dx, dy) aligns with the trade wind."""
+        if not self.cfg.get('wind', 0): return 1.0
+        d = math.hypot(dx, dy)
+        if d < 1e-9: return 1.0
+        a = self.wind_angle(); c = (dx * math.cos(a) + dy * math.sin(a)) / d
+        return 1.0 + WIND_BONUS * clamp(c * 1.6, -1.0, 1.0)
+    def env_speed(self, ship):
+        k = WHIRL_SLOW if ship.hex in self.whirl_set else 1.0
+        if self.cfg.get('weather', 0) and self.in_storm(ship.pos): k *= STORM_SLOW
+        return k
+    def build_struct(self, f, kind, hx):
+        if kind not in STRUCTS or hx not in self.grid.cells or self.grid.cells[hx] != 'island': return False
+        if self.struct_at(hx) is not None: return False
+        if not any(s.alive and s.faction == f and hdist(s.hex, hx) <= 1 for s in self.ships): return False
+        cost = STRUCTS[kind]['cost']; p = self.res[f]
+        if p['gold'] < cost[0] or p['wood'] < cost[1]: return False
+        p['gold'] -= cost[0]; p['wood'] -= cost[1]
+        st = self.add_struct(hx, kind, f)
+        self.snd('hammer', st.pos); self.snd('capture', st.pos, vol=.6); self.fx('capture', st.pos, faction=f)
+        self.floaty(st.pos, "%s BUILT!" % st.name.upper(), FCOL[f])
+        self.log("%s built the %s" % (self.team_name(self.team[f]), st.name), FCOL[f], team=self.team[f], pos=st.pos)
+        return True
+    def capture_struct(self, st, faction):
+        st.owner = faction; st.hp = st.max_hp * .5; st.cd = 1.0
+        self.snd('capture', st.pos); self.fx('shake', st.pos, amt=14); self.fx('capture', st.pos, faction=faction)
+        self.floaty(st.pos, "CAPTURED!", FCOL[faction])
+        self.log("%s captured the %s" % (FNAME[faction], st.name.lower()), FCOL[faction], pos=st.pos)
+        near = [s for s in self.ships if s.alive and s.faction == faction and hdist(s.hex, st.hex) <= 2]
+        if near: self.bark(self.rng.choice(near), 'capture', True)
+    def struct_alert(self, st):
+        if st.owner == NEUTRAL: return
+        tid = self.team.get(st.owner); key = 1000 + st.id
+        if self.time < self.alert_town.get(key, 0.0): return
+        if self.time < self.alert_cd.get(tid, 0.0): return
+        self.alert_town[key] = self.time + 8.0
+        self.alert(tid, st.pos, 'town', "Your %s is under attack!" % st.name.lower(), FCOL[st.owner])
+    def struct_salvo(self, st, target):
+        cfg = STRUCTS[st.kind]
+        for i in range(cfg['balls']):
+            off = (self.rng.uniform(-12, 12), self.rng.uniform(-12, 12))
+            self.projectiles.append(Projectile(self, st, (st.pos[0] + off[0], st.pos[1] + off[1]), target, cfg['dmg'], st.owner, i * .12, self.rng.random() < .22))
     def fx(self, kind, pos=None, **kw):
         kw['k'] = kind; kw['pos'] = pos; self.events.append(kw)
         if len(self.events) > 6000: del self.events[:3000]
     def snd(self, name, pos=None, vol=1.0, team=None): self.fx('snd', pos, n=name, vol=vol, team=team)
+    def is_human_fleet(self, f): return f in self.human_f and f not in self.ais
+    def is_human_team(self, tid): return any(self.is_human_fleet(f) for f in self.team_members(tid))
+    def alert(self, tid, pos, a, text, col, urgent=False):
+        """A UI alert for one human team. Rate limited to one per second per team; sunk/map bypass the limit."""
+        if tid not in self.fogs: return
+        if not urgent and self.time < self.alert_cd.get(tid, 0.0): return
+        self.alert_cd[tid] = self.time + 1.0
+        self.fx('alert', pos, a=a, text=text, col=col, team=tid)
+    def town_alert(self, t):
+        if t.owner == NEUTRAL: return
+        tid = self.team.get(t.owner, t.owner)
+        if not self.is_human_team(tid): return
+        if self.time < self.alert_town.get(t.id, 0.0): return
+        if self.time < self.alert_cd.get(tid, 0.0): return
+        self.alert_town[t.id] = self.time + 8.0
+        self.alert(tid, t.pos, 'town', "%s is under attack!" % t.name, FCOL[t.owner])
     def log(self, text, col=(255, 255, 255), team=None, pos=None): self.fx('log', pos, text=text, col=col, team=team)
     @property
     def n_towns(self): return len(self.towns)
@@ -585,11 +858,13 @@ class World(WorldBase):
     def ships_of(self, f, sids):
         return [self.by_sid[i] for i in sids if i in self.by_sid and self.by_sid[i].faction == f]
 
-    def pick_slot(self, ship, target_hex):
-        opts = [h for h in nbrs(target_hex) if self.grid.walkable(h)]
+    def pick_slot(self, ship, target_hex, ring=1):
+        if ring > 1: opts = [h for h in self.grid.radius_cells(target_hex, ring) if 2 <= hdist(h, target_hex) <= ring and self.grid.walkable(h)]
+        else: opts = [h for h in nbrs(target_hex) if self.grid.walkable(h)]
+        if not opts and ring > 1: opts = [h for h in nbrs(target_hex) if self.grid.walkable(h)]
         if not opts: return target_hex
         def cost(h):
-            c = hdist(ship.hex, h)
+            c = hdist(ship.hex, h) + (max(0, ring - hdist(h, target_hex)) if ring > 1 else 0)
             for s in self.ships:
                 if s is not ship and s.alive and s.faction == ship.faction and (s.hex == h or (s.path and s.path[-1] == h)): c += 3
             return c
@@ -603,10 +878,13 @@ class World(WorldBase):
         side = 1 if math.sin(a - ship.heading) > 0 else -1
         ca, sa = math.cos(ship.heading), math.sin(ship.heading)
         firework = ship.holiday
+        ammo = 'round' if (firework or not self.cfg.get('ammo', 1) or ship.ammo not in AMMO) else ship.ammo
         for i in range(d.ports):
             lx, ly = d.port_local(i, side)
             pw = (ship.pos[0] + lx * ca - ly * sa, ship.pos[1] + lx * sa + ly * ca)
-            self.projectiles.append(Projectile(self, ship, pw, target, ship.ball_dmg, ship.faction, i * .09, self.rng.random() < .14, firework=firework))
+            delay = i * (.22 if ammo == 'mortar' else .06 if ammo == 'grape' else .09)
+            miss = self.rng.random() < (.05 if ammo == 'grape' else .1 if ammo == 'mortar' else .14)
+            self.projectiles.append(Projectile(self, ship, pw, target, ship.ball_dmg, ship.faction, delay, miss, firework=firework, ammo=ammo))
     def town_salvo(self, town, target):
         for i in range(town.balls):
             off = (self.rng.uniform(-12, 12), self.rng.uniform(-12, 12))
@@ -620,17 +898,21 @@ class World(WorldBase):
         self.floaty(town.pos, "CAPTURED!", FCOL[faction])
         self.fx('capture', town.pos, faction=faction)
         self.log("%s captured %s" % (FNAME[faction], town.name), FCOL[faction], pos=town.pos)
+        tk = self.team.get(faction)
+        if tk is not None: self.caps[tk] = self.caps.get(tk, 0) + 1
 
-    def commission(self, f, town=None):
+    def commission(self, f, town=None, kind='brig'):
+        if kind not in CLASSES or not self.cfg.get('shipcls', 1): kind = 'brig'
         mine = [s for s in self.ships if s.faction == f]
         if len(mine) >= (self.dp['maxships'] if f in self.ais else MAX_SHIPS): return False
-        p = self.res[f]
-        if p['gold'] < SHIP_COST[0] or p['wood'] < SHIP_COST[1]: return False
-        p['gold'] -= SHIP_COST[0]; p['wood'] -= SHIP_COST[1]
+        if town is None and self.spawn_town(f) is None: return False  # no friendly port to launch from
+        p = self.res[f]; cost = CLASSES[kind]['cost']
+        if p['gold'] < cost[0] or p['wood'] < cost[1]: return False
+        p['gold'] -= cost[0]; p['wood'] -= cost[1]
         used = {s.idx for s in mine}; idx = next(i for i in range(MAX_SHIPS) if i not in used)
-        s = self.add_ship(Ship(self, f, idx, town)); self.snd('hammer', s.pos)
-        self.floaty(s.pos, "New ship!", FCOL[f])
-        if f not in self.ais: self.log("%s joins the %s fleet" % (s.name, FNAME[f]), FCOL[f], team=self.team[f])
+        s = self.add_ship(Ship(self, f, idx, town, kind=kind)); self.snd('hammer', s.pos)
+        self.floaty(s.pos, "New %s!" % CLASSES[kind]['name'], FCOL[f])
+        if f not in self.ais: self.log("%s (%s) joins the %s fleet" % (s.name, CLASSES[kind]['name'], FNAME[f]), FCOL[f], team=self.team[f])
         return True
 
     def upgrade_town(self, t):
@@ -647,10 +929,13 @@ class World(WorldBase):
     BARK_OWN = ('sink', 'kill', 'low', 'capture', 'treasure', 'rescue', 'map', 'discover')
     BARK_RIVAL = ('sink', 'kill', 'capture')
     BARK_URGENT = ('sink', 'low', 'capture', 'treasure', 'rescue')
+    BARK_QUIET = ('sink', 'low', 'capture', 'treasure', 'rescue', 'kill')            # chat=0: urgent lines only
+    BARK_CHAT = ('move', 'attack', 'hold', 'hit', 'low', 'upgrade', 'loot', 'discover', 'sink', 'kill', 'idle', 'capture', 'map', 'treasure', 'rescue')
     def bark(self, ship, ev, prio=False):
-        """A captain says a line. Heavily rationed: a short list of events, one voice at a time per team, and long gaps between lines."""
-        cap = ship.captain
-        if ev not in (self.BARK_RIVAL if ship.faction in self.ais else self.BARK_OWN): return
+        """A captain says a line. Rationed: event filter by chat cfg, one voice at a time per team, gaps between lines."""
+        cap = ship.captain; chat = self.cfg.get('chat', 1)
+        allowed = self.BARK_QUIET if chat == 0 else (self.BARK_CHAT if chat >= 2 else (self.BARK_RIVAL if ship.faction in self.ais else self.BARK_OWN))
+        if ev not in allowed: return
         teams = sorted({self.team[f] for f in self.human_f if ship.hex in self.fogs[self.team[f]].vis or self.same_team(f, ship.faction)})
         teams = [t for t in teams if self.time >= self.bark_cd.get(t, 0.0)]            # nobody is already being spoken to
         if not teams: return
@@ -658,8 +943,8 @@ class World(WorldBase):
         lines = HOLIDAY_LINES.get(cap.name, {}).get(ev) or LINES[cap.arch].get(ev)
         if not lines: return
         text = self.rng.choice(lines)
-        ship.bark_t = self.time + 30; ship.say = [text, 3.4]
-        for t in teams: self.bark_cd[t] = self.time + (8.0 if ev in self.BARK_URGENT else 18.0)
+        ship.bark_t = self.time + (12 if chat >= 2 else 30); ship.say = [text, 3.4]
+        for t in teams: self.bark_cd[t] = self.time + ((4.0 if ev in self.BARK_URGENT else 8.0) if chat >= 2 else (8.0 if ev in self.BARK_URGENT else 18.0))
         self.fx('bark', ship.pos, sid=ship.sid, text=text, teams=teams)
 
     # ---- fog of war (one TeamFog per human team; allies share sight)
@@ -677,6 +962,8 @@ class World(WorldBase):
                     if t.id not in fog.known:
                         fog.known.add(t.id); changed = True
                         if not silent: self.discovered(t, tid)
+            for st in self.structs:
+                if st.hex in vis and fog.seen_st.get(st.id) != st.owner: fog.seen_st[st.id] = st.owner; changed = True
         self.fog_ver += 1
         if changed: self.vis_ver += 1
     def discovered(self, t, tid):
@@ -837,6 +1124,7 @@ class World(WorldBase):
         if not cand:
             self.res[faction]['gold'] += 40; self.log("A faded map - but you already know every hoard. +40 gold", (255, 225, 120), team=tid); return False
         m = self.rng.choice(cand); m.known.add(tid)
+        self.alert(tid, m.pos, 'map', "Treasure map: %s" % m.name, (255, 225, 120), True)
         self.log("Treasure map from %s! Right-click the red X to dig it up" % src, (255, 225, 120), team=tid)
         self.floaty(m.pos, "TREASURE!", (255, 225, 120)); self.snd('discover'); return True
     def update_missions(self, dt):
@@ -858,6 +1146,7 @@ class World(WorldBase):
             if human: self.give_map(f, "a message in a bottle"); self.bark(ship, 'map', True)
             else: p['gold'] += 25
         elif m.kind == 'treasure':
+            self.dug[tid] = self.dug.get(tid, 0) + 1
             g = 260 if m.big else rng.randint(120, 200); w = 120 if m.big else rng.randint(60, 100)
             p['gold'] += g; p['wood'] += w; self.fx('shake', m.pos, amt=10); self.snd('upgrade', m.pos)
             msg = "%s unearthed %s: +%dg +%dw" % (ship.name, m.name, g, w)
@@ -874,7 +1163,7 @@ class World(WorldBase):
                 used_i = {x.idx for x in mine}; idx = next((i for i in range(MAX_SHIPS + 1) if i not in used_i), len(mine))
                 ns = self.add_ship(Ship(self, f, idx, None, start_hex=m.hex, captain=m.cap, name=m.ship_name))
                 tr = rng.choice(('sails', 'cannons', 'hull')); setattr(ns, tr, 1); ns.hp = ns.max_hp
-                self.rescued += 1; self.snd('hammer', m.pos); self.snd('capture', m.pos)
+                self.rescued += 1; self.rescues[tid] = self.rescues.get(tid, 0) + 1; self.snd('hammer', m.pos); self.snd('capture', m.pos)
                 self.log("Rescued! Captain %s and the %s join your fleet" % (m.cap.name, m.ship_name), FCOL[f], team=tid)
                 self.floaty(m.pos, "RESCUED!", FCOL[f]); self.bark(ship, 'rescue', True); ns.bark_t = 0; self.bark(ns, 'idle', True)
 
@@ -923,10 +1212,29 @@ class World(WorldBase):
                     if t.owner in self.ais: g, w = int(g * self.dp['income']), int(w * self.dp['income'])
                     self.res[t.owner]['gold'] += g; self.res[t.owner]['wood'] += w
                     if t.owner in self.human_f: self.floaty(t.pos, "+%dg +%dw" % (g, w), (255, 228, 120))
+        for st in self.structs:
+            st.flash = max(0, st.flash - dt); st.under_fire = max(0, st.under_fire - dt)
+            if st.hp < st.max_hp and st.under_fire <= 0: st.hp = min(st.max_hp, st.hp + 2 * dt)
+            if st.range <= 0: continue
+            st.cd -= dt
+            if st.cd <= 0:
+                foes = [x for x in self.ships if x.alive and self.hostile(x.faction, st.owner) and hdist(x.hex, st.hex) <= st.range]
+                if foes: st.cd = STRUCTS[st.kind]['reload']; self.struct_salvo(st, min(foes, key=lambda x: (hdist(x.hex, st.hex), x.hp)))
+        if self.cfg.get('weather', 0):                                # deterministic lightning somewhere in a storm cell every ~3.2 s
+            lk = int(self.time / 3.2)
+            if lk != self._light_k:
+                self._light_k = lk; cells_ = self.storm_cells()
+                if cells_:
+                    cx, cy, rr = cells_[lk % len(cells_)]
+                    la = (lk * 2.399) % TAU; ld = rr * (.2 + .5 * ((lk * .618) % 1))
+                    lp = (cx + math.cos(la) * ld, cy + math.sin(la) * ld)
+                    self.fx('lightning', lp); self.snd('thunder', lp, vol=.75)
         for p in self.projectiles: p.update(dt, self)
         self.projectiles = [p for p in self.projectiles if not p.done]
         self.update_missions(dt)
         self.update_gifts(dt)
+        if self.scenario is not None:
+            self.update_scenario(dt); return
         c = self.counts()
         for tid in sorted({self.team[f] for f in self.factions}):
             mem = self.team_members(tid); n = sum(c[f] for f in mem)
@@ -939,6 +1247,57 @@ class World(WorldBase):
                     self.snd('victory' if any(f in self.human_f for f in mem) else 'defeat'); self.fx('won', None, team=tid)
             elif tid in self.dom:
                 self.log("%s lost its grip - domination broken!" % self.team_name(tid), FCOL[tid]); del self.dom[tid]
+
+    # ---- 0.15 scenario / campaign engine (objectives + story lines + victory / defeat)
+    def update_scenario(self, dt):
+        tid = self.team[self.human_f[0]]; sc = self.scenario
+        fog = self.fogs.get(tid); mem = self.team_members(tid)
+        homes = [t for t in self.towns if t.kind == 'home' and t.orig_owner in self.human_f]
+        all_ok = True
+        for o in self.objectives:
+            typ = o['type']; need = o.get('need', 1); prog = o.get('prog', 0)
+            if typ == 'capture': prog = self.caps.get(tid, 0)
+            elif typ == 'hold': prog = int(self.team_tally(tid))
+            elif typ == 'dig': prog = self.dug.get(tid, 0)
+            elif typ == 'rescue': prog = self.rescues.get(tid, 0)
+            elif typ == 'sink': prog = self.sunk_by.get(tid, 0)
+            elif typ == 'discover': prog = len(fog.known) if fog else 0
+            elif typ == 'defend':
+                held = all(t.owner in mem for t in homes)
+                o['_t'] = (o.get('_t', 0.0) + dt) if held else 0.0
+                prog = int(o['_t'])
+            done = prog >= need
+            if prog != o.get('prog', -1) or done != o.get('done', False):
+                o['prog'] = prog; o['done'] = done
+                self.fx('obj', None, id=o['id'], prog=min(prog, need), need=need, done=1 if done else 0, team=tid)
+                if done and not o.get('_said'):
+                    o['_said'] = True; self.log("Objective complete: %s" % o.get('text', o['id']), (170, 240, 170), team=tid)
+                    self.snd('chime', team=tid, vol=.7)
+            if not done and not o.get('optional'): all_ok = False
+        self.story_tick(tid)
+        if self.winner is None and self.objectives and all_ok:
+            self.winner = tid; self.win_fs = mem; self.snd('victory'); self.fx('won', None, team=tid)
+            self.log("Chapter complete!", (255, 235, 170)); return
+        if self.winner is None and sc.get('lose', 'no_towns') == 'no_towns' and self.time > 3.0 and self.team_tally(tid) == 0:
+            foe = next((f for f in sorted(self.ais) if any(t.owner in self.team_members(self.team[f]) for t in self.towns)), None)
+            if foe is None: foe = min(self.ais) if self.ais else self.factions[-1]
+            self.winner = self.team[foe]; self.win_fs = self.team_members(self.winner); self.snd('defeat'); self.fx('won', None, team=self.winner)
+
+    def story_tick(self, tid):
+        for i, ln in enumerate(self.scenario.get('lines') or []):
+            if i in self.story_done: continue
+            ok = False
+            if 'at' in ln: ok = self.time >= float(ln['at'])
+            elif ln.get('on') == 'start': ok = self.time >= .3
+            elif ln.get('on') == 'capture': ok = self.caps.get(tid, 0) >= ln.get('n', 1)
+            elif ln.get('on') == 'dig': ok = self.dug.get(tid, 0) >= ln.get('n', 1)
+            elif ln.get('on') == 'rescue': ok = self.rescues.get(tid, 0) >= ln.get('n', 1)
+            elif ln.get('on') == 'sink': ok = self.sunk_by.get(tid, 0) >= ln.get('n', 1)
+            elif ln.get('on') == 'obj': ok = any(o['id'] == ln.get('id') and o.get('done') for o in self.objectives)
+            if not ok: continue
+            self.story_done.add(i)
+            self.fx('story', ln.get('pos'), who=ln.get('who', ''), text=ln.get('text', ''), col=ln.get('col') or (255, 236, 170), team=tid)
+            self.snd('chime', team=tid, vol=.6)
 
     # ---- COMMANDS: the only way players change the world --------------------------------
     # A command is a tuple: (name, faction, ...args). Ships are referred to by sid (int), towns by town id.
@@ -977,9 +1336,10 @@ class World(WorldBase):
         h = pixel_to_hex(w)
         foes = [s for s in self.ships if s.alive and self.hostile(s.faction, f) and s.hex in fog.vis and math.dist(s.pos, w) < 36]
         tn = self.town_at(h); tn = tn if tn and tn.hex in fog.expl else None
-        if foes or (tn and self.hostile(tn.owner, f)):
-            tgt = min(foes, key=lambda s: math.dist(s.pos, w)) if foes else tn
-            for s in ships: s.mode = 'attack'; s.atk = tgt; s.retarget = 0; s.order(self.pick_slot(s, tgt.hex))
+        stn = self.struct_at(h); stn = stn if stn and stn.hex in fog.expl else None
+        if foes or (tn and self.hostile(tn.owner, f)) or (stn and self.hostile(stn.owner, f)):
+            tgt = min(foes, key=lambda s: math.dist(s.pos, w)) if foes else (tn if tn and self.hostile(tn.owner, f) else stn)
+            for s in ships: s.mode = 'attack'; s.atk = tgt; s.retarget = 0; s.order(self.pick_slot(s, tgt.hex, 3 if (s.ammo == 'mortar' and isinstance(tgt, Town)) else 1))
             self.fx('order', tgt.pos, col=(255, 110, 100), team=tid)
             self.log("%d ship(s) attacking %s" % (len(ships), tgt.name), (255, 150, 130), team=tid)
             self.snd('order', team=tid); self.bark(self.rng.choice(ships), 'attack', True)
@@ -1023,12 +1383,22 @@ class World(WorldBase):
             if not s.alive or not mine: continue
             t = min(mine, key=lambda t: hdist(t.hex, s.hex)); s.mode = None; s.order(self.pick_slot(s, t.hex))
 
-    def cmd_build(self, f, town_id=None):
+    def cmd_build(self, f, town_id=None, kind=None):
         town = self.town_by_id.get(town_id)
         town = town if town is not None and town.owner == f else None
-        if not self.commission(f, town):
-            self.snd('error', team=self.team[f]); self.log("Need %dg %dw and fewer than %d ships" % (SHIP_COST[0], SHIP_COST[1], MAX_SHIPS), (255, 180, 120), team=self.team[f]); return False
+        if kind not in CLASSES or not self.cfg.get('shipcls', 1): kind = 'brig'
+        if not self.commission(f, town, kind):
+            c = CLASSES[kind]['cost']
+            self.snd('error', team=self.team[f]); self.log("Need %dg %dw and fewer than %d ships" % (c[0], c[1], MAX_SHIPS), (255, 180, 120), team=self.team[f]); return False
         return True
+
+    def cmd_ammo(self, f, sids, kind):
+        if not self.cfg.get('ammo', 1) or kind not in AMMO: return 0
+        n = 0
+        for s in self.ships_of(f, sids):
+            if s.alive and s.ammo != kind: s.ammo = kind; n += 1
+        if n: self.snd('select', team=self.team[f], vol=.6)
+        return n
 
     def cmd_upgrade(self, f, sids, kind):
         n = sum(1 for s in self.ships_of(f, sids) if s.buy(kind))
@@ -1040,6 +1410,12 @@ class World(WorldBase):
         if not t or t.owner != f: return False
         if not self.upgrade_town(t):
             self.snd('error', team=self.team[f]); self.log('Cannot fortify (max tier or not enough Gold/Wood)', (255, 180, 120), team=self.team[f]); return False
+        return True
+
+    def cmd_build_struct(self, f, kind, hx):
+        if not self.build_struct(f, kind, hx):
+            cost = STRUCTS.get(kind, STRUCTS['fort'])['cost']
+            self.snd('error', team=self.team[f]); self.log("Need %dg %dw and an empty island next to one of your ships" % (cost[0], cost[1]), (255, 180, 120), team=self.team[f]); return False
         return True
 
     def cmd_hail(self, f, sid):

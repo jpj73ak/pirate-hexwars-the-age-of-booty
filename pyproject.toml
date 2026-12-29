@@ -1,6 +1,26 @@
 [project]
 name = "pirate-hexwars"
-version = "0.12.28"
+version = "0.15.0"
 description = "Pirate Hexwars: The Age of Booty - a pirate hex-grid RTS (browser client + game server)"
 requires-python = ">=3.9"
 dependencies = ["websockets>=13"]
+
+[tool.ruff]
+target-version = "py39"
+line-length = 220
+extend-exclude = ["deploy", ".venv", "web"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = [
+  "E401",   # compact one-line imports (house style)
+  "E402",   # tests and server.py set sys.path before importing booty
+  "E701",   # dense one-liners: if cond: action
+  "E702",   # dense one-liners: a; b
+]
+
+# booty.core/data are re-exported into the game modules on purpose (sim/net/data share one flat namespace)
+[tool.ruff.lint.per-file-ignores]
+"booty/sim.py" = ["F403", "F405"]
+"booty/net.py" = ["F403", "F405"]
+"booty/data.py" = ["F403", "F405"]

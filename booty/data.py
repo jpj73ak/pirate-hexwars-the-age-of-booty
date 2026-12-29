@@ -123,7 +123,8 @@ HOLIDAY_LINES = {
                    'hold': ["I'll guard it till midnight!", "Nothing gets past the New Year!"],
                    'idle': ["Happy New Year, everyone!", "This year is going to be grand!"]}}
 _EXTRA = {
- 'bold': {'map': ["A map! Treasure, here I come!", "X marks my next fortune!"], 'treasure': ["HA! Gold by the chestful!", "Bigger than I dreamed!"], 'rescue': ["Welcome aboard, ye lucky souls!", "Saved! Now ye fight for me!"]},
+ 'bold': {'map': ["A map! Treasure, here I come!", "X marks my next fortune!"], 'treasure': ["HA! Gold by the chestful!", "Bigger than I dreamed!"],
+          'rescue': ["Welcome aboard, ye lucky souls!", "Saved! Now ye fight for me!"]},
  'salt': {'map': ["Hmph. A map. Could be real.", "Old paper, old secrets."], 'treasure': ["Well I'll be. Real gold.", "Forty years and finally!"], 'rescue': ["Climb aboard, don't drip.", "Thought the sea'd keep ye."]},
  'scholar': {'map': ["Cartographically exquisite!", "A chart! Delightful!"], 'treasure': ["Hypothesis confirmed: gold!", "Excavation successful!"], 'rescue': ["Fascinating survivors!", "Rescue logged. Welcome!"]},
  'merchant': {'map': ["A map means profit!", "Buried assets, at last!"], 'treasure': ["Jackpot! Write it down!", "Return on investment: huge!"], 'rescue': ["More crew, more profit!", "Free labor! I mean, hello!"]},

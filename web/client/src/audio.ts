@@ -1,10 +1,12 @@
 // Web Audio playback of the synthesised sounds (src/synth.ts). Browsers keep audio locked until the player taps or presses a key,
 // so the engine starts "locked" and unlocks itself on the first gesture. Buffers are built a few at a time so the page never freezes.
-import { RATE, synthAmbience, synthAngels, synthEffects, synthHymn, synthIntro, synthMusic, type Clip, type Stereo } from './synth';
+import { RATE, synthAmbience, synthAngels, synthBattle, synthEffects, synthHymn, synthIntro, synthMusic, synthStorm, type Clip, type Stereo } from './synth';
 import { clamp } from './core';
 
 export type SoundMode = 0 | 1 | 2;                    // 0 music + effects, 1 effects only, 2 muted
 export const MODE_NAMES = ['Sound: music + effects', 'Sound: effects only', 'Sound: muted'];
+export type Volumes = { master: number; music: number; sfx: number };
+const VOL_KEYS = ['master', 'music', 'sfx'] as const;
 
 /** A soft limiter: a big battle (many loud sounds at once) is squeezed instead of distorting. */
 function limiter(ctx: BaseAudioContext): DynamicsCompressorNode {
@@ -16,10 +18,13 @@ function limiter(ctx: BaseAudioContext): DynamicsCompressorNode {
 export class AudioEngine {
   state: 'locked' | 'running' | 'unsupported' = 'locked';
   mode: SoundMode = 0; ready = false; plays = 0; generated = 0; lastError = '';
+  volumes: Volumes = { master: .9, music: 1, sfx: 1 };   // 0..1 per bus: master gain, background (music + ambience + battle), effects
   private ctx: AudioContext | null = null; private master: GainNode | null = null; private fxBus: GainNode | null = null; private bgBus: GainNode | null = null;
   private buffers = new Map<string, { buf: AudioBuffer; vol: number }>();
-  private bg: { music?: AudioBuffer; musicVol: number; intro?: AudioBuffer; introVol: number; hymn?: AudioBuffer; hymnVol: number; angels?: AudioBuffer; angelsVol: number; amb?: AudioBuffer; ambVol: number } = { musicVol: .45, introVol: .52, hymnVol: .52, angelsVol: .55, ambVol: .32 };
+  private bg: { music?: AudioBuffer; musicVol: number; intro?: AudioBuffer; introVol: number; hymn?: AudioBuffer; hymnVol: number; angels?: AudioBuffer; angelsVol: number; amb?: AudioBuffer; ambVol: number; battle?: AudioBuffer; battleVol: number; storm?: AudioBuffer; stormVol: number } = { musicVol: .45, introVol: .52, hymnVol: .52, angelsVol: .55, ambVol: .32, battleVol: .45, stormVol: .38 };
   private musicMode: 'normal' | 'intro' | 'hymn' | 'angels' = 'normal';
+  private battleOn = false; private battleNode: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private stormOn = false; private stormNode: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
   private bgNodes: AudioBufferSourceNode[] = []; private voices = 0; private queue: Array<{ at: number; voice: number; pos?: [number, number] }> = [];
   private gen: Promise<void> | null = null; private unlockBound = () => this.unlock();
 
@@ -27,7 +32,20 @@ export class AudioEngine {
     const AC = (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext);
     if (!AC) { this.state = 'unsupported'; return; }
     try { const saved = localStorage.getItem('booty.sound'); if (saved === '0' || saved === '1' || saved === '2') this.mode = Number(saved) as SoundMode; } catch { /* no storage */ }
+    try {
+      const raw = localStorage.getItem('booty.vol'), v = raw ? JSON.parse(raw) as Record<string, unknown> : null;
+      if (v && typeof v === 'object') for (const k of VOL_KEYS) { const x = v[k]; if (typeof x === 'number' && Number.isFinite(x)) this.volumes[k] = clamp(x, 0, 1); }
+    } catch { /* no storage */ }
     for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, this.unlockBound, { passive: true });
+  }
+
+  /** Set one or more volume buses (0..1). Ramps in at once and is remembered in localStorage. */
+  setVolumes(v: Partial<Volumes>) {
+    for (const k of VOL_KEYS) { const x = v[k]; if (typeof x === 'number' && Number.isFinite(x)) this.volumes[k] = clamp(x, 0, 1); }
+    try { localStorage.setItem('booty.vol', JSON.stringify(this.volumes)); } catch { /* ignore */ }
+    const c = this.ctx; if (!c || !this.master || !this.fxBus || !this.bgBus) return;
+    const t = c.currentTime, ramp = (g: GainNode, val: number) => { try { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(val, t, .02); } catch { g.gain.value = val; } };
+    ramp(this.master, this.volumes.master); ramp(this.bgBus, this.volumes.music); ramp(this.fxBus, this.volumes.sfx);
   }
 
   get bgPlaying(): number { return this.bgNodes.length; }
@@ -41,6 +59,57 @@ export class AudioEngine {
   setAngels(on: boolean) { if (on) this.setMode('angels'); else if (this.musicMode === 'angels') this.setMode('normal'); }
   /** Play the New Year intro tune on the start/lobby screens. */
   setIntro(on: boolean) { if (on) this.setMode('intro'); else if (this.musicMode === 'intro') this.setMode('normal'); }
+  /** Battle music layer (war drums + low horn) for fights: fades in over the match music, fades out afterwards. */
+  setBattle(on: boolean) {
+    const want = !!on; if (want === this.battleOn) return;
+    this.battleOn = want;
+    if (!want) { this.stopBattle(true); return; }
+    if (this.musicMode !== 'normal') { this.musicMode = 'normal'; this.applyBackground(); return; }
+    if (this.ctx && this.bgBus && this.mode === 0 && this.bg.music) this.startBattle(1.2);
+    // else: muted / effects-only, or the buffers are still building - applyBackground() picks the battle state up later
+  }
+  private startBattle(fade: number) {
+    const c = this.ctx; if (!c || !this.bgBus || !this.bg.battle || this.battleNode) return;
+    const src = c.createBufferSource(), g = c.createGain(), t = c.currentTime;
+    src.buffer = this.bg.battle; src.loop = true;
+    if (fade > 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(this.bg.battleVol, t + fade); } else g.gain.value = this.bg.battleVol;
+    src.connect(g); g.connect(this.bgBus);
+    src.onended = () => { try { src.disconnect(); g.disconnect(); } catch { /* done */ } };
+    src.start(); this.battleNode = { src, gain: g };
+  }
+  private stopBattle(fade: boolean) {
+    const b = this.battleNode; if (!b || !this.ctx) return; this.battleNode = null;
+    try {
+      const t = this.ctx.currentTime, g = b.gain.gain;
+      if (fade) { g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 1.5); b.src.stop(t + 1.6); }
+      else b.src.stop();
+    } catch { /* already stopped */ }
+  }
+  /** Storm ambience layer (rain, wind, rumble) for stormy weather: fades in over the background, fades out afterwards.
+   *  Only sounds in normal music mode with sound mode 0; applyBackground() restores it after mode switches. */
+  setStorm(on: boolean) {
+    const want = !!on; if (want === this.stormOn) return;
+    this.stormOn = want;
+    if (!want) { this.stopStorm(true); return; }
+    if (this.musicMode === 'normal' && this.ctx && this.bgBus && this.mode === 0 && this.bg.storm) this.startStorm(1.2);
+  }
+  private startStorm(fade: number) {
+    const c = this.ctx; if (!c || !this.bgBus || !this.bg.storm || this.stormNode) return;
+    const src = c.createBufferSource(), g = c.createGain(), t = c.currentTime;
+    src.buffer = this.bg.storm; src.loop = true;
+    if (fade > 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(this.bg.stormVol, t + fade); } else g.gain.value = this.bg.stormVol;
+    src.connect(g); g.connect(this.bgBus);
+    src.onended = () => { try { src.disconnect(); g.disconnect(); } catch { /* done */ } };
+    src.start(); this.stormNode = { src, gain: g };
+  }
+  private stopStorm(fade: boolean) {
+    const b = this.stormNode; if (!b || !this.ctx) return; this.stormNode = null;
+    try {
+      const t = this.ctx.currentTime, g = b.gain.gain;
+      if (fade) { g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + 1.2); b.src.stop(t + 1.3); }
+      else b.src.stop();
+    } catch { /* already stopped */ }
+  }
   get activeVoices(): number { return this.voices; }
 
   /** Called from a user gesture. Creates the audio context and starts building the sounds. */
@@ -51,7 +120,8 @@ export class AudioEngine {
         const AC = (window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext);
         this.ctx = new AC({ latencyHint: 'interactive' });
         this.master = this.ctx.createGain(); this.fxBus = this.ctx.createGain(); this.bgBus = this.ctx.createGain();
-        this.fxBus.connect(this.master); this.bgBus.connect(this.master); this.master.gain.value = .9;
+        this.fxBus.connect(this.master); this.bgBus.connect(this.master);
+        this.master.gain.value = this.volumes.master; this.bgBus.gain.value = this.volumes.music; this.fxBus.gain.value = this.volumes.sfx;
         this.master.connect(limiter(this.ctx)).connect(this.ctx.destination);
       }
       void this.ctx.resume().then(() => {
@@ -75,12 +145,15 @@ export class AudioEngine {
       this.bg.music = this.toStereo(synthMusic()); await this.tick();
       this.bg.intro = this.toStereo(synthIntro()); await this.tick();
       this.bg.hymn = this.toStereo(synthHymn()); await this.tick();
-      this.bg.angels = this.toStereo(synthAngels()); this.applyBackground();
+      this.bg.angels = this.toStereo(synthAngels()); await this.tick();
+      this.bg.battle = this.toStereo(synthBattle()); await this.tick();
+      this.bg.storm = this.toStereo(synthStorm()); await this.tick(); this.applyBackground();
     } catch (e) { this.lastError = String(e); }
   }
 
   private applyBackground() {
     if (!this.ctx || !this.bgBus) return;
+    this.stopBattle(false); this.stopStorm(false);
     for (const n of this.bgNodes) { try { n.stop(); } catch { /* already stopped */ } } this.bgNodes = [];
     if (this.mode !== 0) return;
     const start = (buf: AudioBuffer | undefined, vol: number) => {
@@ -90,7 +163,7 @@ export class AudioEngine {
     if (this.musicMode === 'angels') start(this.bg.angels, this.bg.angelsVol);
     else if (this.musicMode === 'hymn') start(this.bg.hymn, this.bg.hymnVol);
     else if (this.musicMode === 'intro') start(this.bg.intro, this.bg.introVol);
-    else { start(this.bg.amb, this.bg.ambVol); start(this.bg.music, this.bg.musicVol); }
+    else { start(this.bg.amb, this.bg.ambVol); start(this.bg.music, this.bg.musicVol); if (this.battleOn) this.startBattle(1.2); if (this.stormOn) this.startStorm(1.2); }
   }
 
   /** Cycle music+effects -> effects only -> muted. Returns the message to show. */

@@ -49,6 +49,96 @@ export function synthEffects(seed = 7): Map<string, Clip> {
     const fr = 92 * Math.pow(1.105, i);
     out.set('v' + i, make(.075, t => (sn(TAU * fr * t) + .45 * sn(TAU * fr * 2 * t) + .25 * sn(TAU * fr * 3.1 * t)) * Math.pow(Math.max(0, sn(Math.PI * t / .075)), .7) * (1 + .25 * sn(TAU * 34 * t)) * .5, .3));
   }
+  // UI cues added later: each uses its own Rng stream so the effects above keep their exact waveforms.
+  out.set('alert', make(.7, t => {                                     // alert: urgent two-tone brass warning horn
+    const seg = Math.floor(t / .175), fr = seg % 2 === 0 ? 466.16 : 349.23, tt = t - seg * .175; let s = 0;
+    for (let k = 1; k <= 6; k++) s += sn(TAU * fr * k * t) / k * (k <= 3 ? 1 : .55);
+    return s * Math.min(1, tt * 45) * ex(-tt * 2.6) * .5 * (t > .62 ? Math.max(0, 1 - (t - .62) / .08) : 1);
+  }, .4));
+  { const r = new Rng(seed + 29), nz = nlp(r, .35), a = Math.log(4) / .55;  // whistle: incoming cannonball, pitch falling
+    out.set('whistle', make(.55, t => {
+      const u = t / .55, ph = TAU * 1500 * (1 - ex(-a * t)) / a + .25 * sn(TAU * 11 * t);
+      const env = Math.min(1, t * 6) * (.3 + .7 * u * u) * Math.min(1, (.55 - t) / .04);
+      return sn(ph) * env * .8 + nz() * env * .3;
+    }, .34)); }
+  { const r = new Rng(seed + 37), nz = nlp(r, .5); let crack = 0;        // crackle: firework pop, fizz and sparkle tail
+    out.set('crackle', make(.9, t => {
+      if (r.random() < .006) crack = r.uniform(.3, .9);
+      crack *= .8;
+      const pop = sn(TAU * (150 - 70 * Math.min(t, .12)) * t) * ex(-t * 42) * .95;
+      const body = nz() * ex(-t * 4.5) * .85 * (.6 + .4 * sn(TAU * 70 * t));
+      const tail = (1 - ex(-t * 6)) * ex(-t * 2.2) * .32 * (sn(TAU * 2093 * t) + .6 * sn(TAU * 2793 * t));
+      const spark = crack * sn(TAU * r.uniform(1600, 3400) * t);
+      return pop + body + tail + spark * .5;
+    }, .42)); }
+  { const r = new Rng(seed + 43); let ph = 0;                           // creak: slow wooden hull / plank groan
+    out.set('creak', make(.5, t => {
+      const u = Math.min(1, t / .5), f = 150 - 45 * u + 22 * sn(TAU * 3.5 * t); ph += TAU * f / RATE;
+      const env = Math.pow(Math.max(0, sn(Math.PI * u)), 1.4) * (.55 + .45 * sn(TAU * 21 * t));
+      return (sn(ph) + .5 * sn(ph * 2.3) + .28 * sn(ph * 3.7) + r.uniform(-1, 1) * .3 * Math.abs(sn(TAU * 15 * t))) * env * .55;
+    }, .26)); }
+  { const r = new Rng(seed + 47), nz = nlp(r, .6), nz2 = nlp(r, .18);   // dig: shovel scrape, thud, then a coin chime
+    out.set('dig', make(.6, t => {
+      const scrape = t < .2 ? nz() * Math.min(1, t * 30) * ex(-t * 6) * .8 : 0;
+      const tt = t - .19, thud = tt >= 0 ? sn(TAU * (72 - 26 * Math.min(tt, .2)) * tt) * ex(-tt * 16) + nz2() * ex(-tt * 24) * .5 : 0;
+      const tc = t - .38, chime = tc >= 0 ? (sn(TAU * 1568 * tc) + .5 * sn(TAU * 1568 * 2.76 * tc)) * ex(-tc * 7) * .3 * Math.min(1, tc * 200) : 0;
+      return scrape + thud + chime;
+    }, .4)); }
+  { const r = new Rng(seed + 53); let h1 = 0, h2 = 0;                   // unwrap: wrapping-paper rustle + bright gift chime
+    out.set('unwrap', make(.7, t => {
+      const x = r.uniform(-1, 1); h1 += .7 * (x - h1); h2 += .06 * (x - h2);
+      const rust = t < .42 ? (h1 - h2) * Math.min(1, t * 25) * (1 - t / .42) * (.62 + .38 * Math.abs(sn(TAU * 17 * t))) * 1.1 : 0;
+      const tc = t - .3, chime = tc >= 0 ? (sn(TAU * 1760 * tc) + .55 * sn(TAU * 2637 * tc) + .3 * sn(TAU * 3520 * tc)) * ex(-tc * 6) * .55 * Math.min(1, tc * 120) : 0;
+      return rust + chime;
+    }, .42)); }
+  // 0.14 'Deep Water' gun & mortar effects, appended at the end with their own Rng streams so every effect above keeps its waveform.
+  { const r = new Rng(seed + 59), nz = nlp(r, .7); let lp = 0;     // chain: sharp metallic whirr/whizz + brief chain-link rattle
+    out.set('chain', make(.38, t => {
+      const u = t / .38, env = Math.min(1, t * 45) * (t > .3 ? Math.max(0, 1 - (t - .3) / .08) : 1);
+      const whirr = (sn(TAU * (1900 + 1500 * u) * t + 3 * sn(TAU * 42 * t)) + .5 * sn(TAU * (2850 + 2200 * u) * t)) * env * .38;
+      const ph = t % .042, link = t < .25 ? Math.max(0, 1 - ph / .022) : 0;
+      const x = r.uniform(-1, 1); lp += .55 * (x - lp);
+      const rattle = link * ((x - lp) * 1.05 + sn(TAU * r.uniform(1800, 3400) * ph) * .45) * Math.max(0, 1 - t / .27) * .62;
+      return whirr + rattle;
+    }, .45)); }
+  { const r = new Rng(seed + 61), nz = nlp(r, .6); const pops: Array<[number, number]> = [];  // grape: burst of many small crisp cannon pops
+    for (let i = 0; i < 12; i++) pops.push([i * .023 + r.uniform(0, .015), r.uniform(.55, 1)]);
+    out.set('grape', make(.42, t => {
+      const x = nz(); let v = 0;
+      for (const [t0, amp] of pops) { const tt = t - t0; if (tt >= 0 && tt < .1) v += amp * (sn(TAU * (190 - 110 * tt) * tt) * ex(-tt * 40) * .85 + x * ex(-tt * 52) * .6); }
+      return v * .52 + x * ex(-t * 7) * .22 * Math.min(1, t * 30);
+    }, .5)); }
+  { const r = new Rng(seed + 67), nz = nlp(r, .1), air = nlp(r, .45);   // mortar: heavy deep thump + airy launch whoosh (lower and rounder than boom)
+    out.set('mortar', make(.58, t => {
+      const f = 46 - 22 * Math.min(t, .5);
+      const thump = sn(TAU * f * t) * .74 * (1 - ex(-t * 120)) * ex(-t * 4.2);
+      const rumble = nz() * 1.3 * (1 - ex(-t * 80)) * ex(-t * 5.4);
+      const whoosh = air() * Math.min(1, t * 9) * (t < .12 ? t / .12 : ex(-(t - .12) * 7)) * (.55 + .45 * sn(TAU * 18 * t)) * .8;
+      return thump + rumble + whoosh;
+    }, .6)); }
+  { const r = new Rng(seed + 71), nz = nlp(r, .12), air = nlp(r, .5); let crack = 0;  // blast: mortar shell impact, big deep explosion with noise tail and crackle
+    out.set('blast', make(1.1, t => {
+      if (r.random() < .004) crack = r.uniform(.22, .62);
+      crack *= .92;
+      const sub = sn(TAU * (52 - 26 * Math.min(t, .6)) * t) * .7 * ex(-t * 3.4);
+      const body = nz() * 1.2 * ex(-t * 4.0);
+      const tail = air() * .85 * (1 - ex(-t * 5)) * ex(-t * 2.6) * (.7 + .3 * sn(TAU * 9 * t));
+      const instant = r.uniform(-1, 1) * .45 * ex(-t * 30);
+      const flick = crack * r.uniform(-1, 1) * (sn(TAU * r.uniform(700, 2200) * t) * .5 + .5);
+      return (sub + body + tail + instant + flick) * .92;
+    }, .7)); }
+  // 0.15 'Forts & Stories' effects, appended at the end with their own Rng streams so every effect above keeps its waveform.
+  { const r = new Rng(seed + 73), bed = nlp(r, .03), mid = nlp(r, .11);       // thunder: sharp crack then rolling low rumble swells and a long tail
+    const swells: Array<[number, number, number]> = [[.3, .36, 1], [1.02, .52, .74], [1.78, .6, .5]];
+    out.set('thunder', make(2.9, t => {
+      let roll = 0; for (const [t0, w, a] of swells) { const u = (t - t0) / w; if (u > -3 && u < 3) roll += a * ex(-u * u); }
+      const crack = r.uniform(-1, 1) * ex(-t * 42) * 1.25 + sn(TAU * (98 - 52 * Math.min(t, .25)) * t) * ex(-t * 15) * .85;
+      const gather = Math.min(1, t * 30 + .02), tail = ex(-t * 1.05);
+      return crack + (bed() * 4.4 * roll + mid() * 1.3 * roll * (.6 + .4 * sn(TAU * 13 * t)) + bed() * 2.6 * tail * (.5 + .5 * roll)) * gather;
+    }, .6)); }
+  { const r = new Rng(seed + 79);                                         // chime: gentle two-note story bell (880 Hz then 1175 Hz)
+    const note = (fr: number, tt: number) => (sn(TAU * fr * tt) + .42 * sn(TAU * fr * 2 * tt) * ex(-tt * 1.5) + .22 * sn(TAU * fr * 2.76 * tt) * ex(-tt * 3)) * ex(-tt * 4.6) * Math.min(1, tt * 80);
+    out.set('chime', make(.74, t => (note(880, t) * .52 + (t >= .24 ? note(1175, t - .24) * .66 : 0) + r.uniform(-1, 1) * .012 * ex(-t * 16)), .3)); }
   return out;
 }
 
@@ -426,4 +516,89 @@ export function synthMusic(seed = 11): Stereo {
   let pk = 1e-9; for (let i = 0; i < N; i++) pk = Math.max(pk, Math.abs(L[i]!), Math.abs(R[i]!));
   for (let i = 0; i < N; i++) { L[i] = L[i]! / pk * .85; R[i] = R[i]! / pk * .85; }
   return { l: L, r: R, vol: .45 };
+}
+
+/** Battle layer: war drums and a low-horn ostinato in D minor, 8 bars of 6/8 (9.12 s) at synthMusic's tempo.
+ *  Meant to loop on top of synthMusic() during a fight; every event wraps, so the loop has no seam. */
+export function synthBattle(seed = 23): Stereo {
+  const rng = new Rng(seed), e8 = .19, bar = 6, nb = 8, N = Math.trunc(e8 * bar * nb * RATE);
+  const L = new Float32Array(N), R = new Float32Array(N);
+  const add = (buf: Float32Array, sig: Float32Array, start: number, gain = 1) => {
+    const st = ((Math.trunc(start * RATE) % N) + N) % N;
+    for (let i = 0; i < sig.length; i++) buf[(st + i) % N]! += sig[i]! * gain;
+  };
+  const mf = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
+  const drum = (f0: number, f1: number, dur: number, dec: number, noise: number): Float32Array => {
+    const n = Math.trunc(dur * RATE), w = new Float32Array(n); let ph = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / RATE; ph += TAU * (f1 + (f0 - f1) * ex(-t * 30)) / RATE;
+      w[i] = (sn(ph) + noise * rng.uniform(-1, 1) * ex(-t * dec * 1.3)) * Math.min(1, t / .0025) * ex(-t * dec);
+    }
+    return w;
+  };
+  const horn = (m: number, dur: number, amp: number, det: number): Float32Array => {
+    const n = Math.trunc(dur * RATE), w = new Float32Array(n), f = mf(m) * (1 + det), rr = Math.min(Math.trunc(.04 * RATE), n);
+    for (let i = 0; i < n; i++) {
+      const t = i / RATE, ph = TAU * f * t + .15 * sn(TAU * 5.4 * t); let s = 0;
+      for (let k = 1; k <= 8; k++) s += sn(ph * k) / k * (k <= 4 ? 1 : .5);
+      let env = Math.min(1, t / .022) * ex(-t * 2.2); if (i >= n - rr) env *= (n - 1 - i) / Math.max(1, rr - 1);
+      w[i] = s * env * amp;
+    }
+    return w;
+  };
+  const tick = (amp: number): Float32Array => {                          // bright shaker tick (noise difference)
+    const n = Math.trunc(.05 * RATE), w = new Float32Array(n); let prev = 0;
+    for (let i = 0; i < n; i++) { const x = rng.uniform(-1, 1); w[i] = (x - prev) * ex(-(i / RATE) / .009) * amp; prev = x; }
+    return w;
+  };
+  const big = drum(120, 46, .38, 11, .25), mid = drum(190, 84, .26, 16, .35), snr = drum(300, 170, .16, 26, 1.1), hat = tick(.05);
+  const ost: number[][] = [                                             // low horn ostinato, one row per bar (6 eighths)
+    [38, 38, 41, 38, 45, 43], [38, 38, 41, 38, 45, 43], [38, 38, 41, 38, 48, 45], [38, 38, 41, 38, 45, 43],
+    [38, 38, 41, 38, 45, 43], [38, 38, 41, 38, 48, 45], [41, 41, 43, 45, 48, 45], [50, 48, 45, 43, 41, 45]];
+  const acc = [1, .5, .74, .88, .5, .72];
+  for (let b = 0; b < nb; b++) {
+    const t0 = b * bar * e8;
+    for (let e = 0; e < bar; e++) {
+      const m = ost[b]![e]!, g = .34 * acc[e]!, st = t0 + e * e8, d = e8 * 1.15;
+      add(L, horn(m, d, g, 0), st); add(R, horn(m, d, g, .0035), st + .006, .95);
+      if (e === 1 || e === 2 || e === 4 || e === 5) { add(L, hat, st, .9); add(R, hat, st + .004, .55); }
+    }
+    add(L, big, t0); add(R, big, t0, .92); add(L, big, t0 + 3 * e8, .85); add(R, big, t0 + 3 * e8, .8);
+    add(L, mid, t0 + 2 * e8, .45); add(R, mid, t0 + 2 * e8 + .004, .55); add(L, mid, t0 + 5 * e8, .5); add(R, mid, t0 + 5 * e8 + .003, .38);
+    if (b % 2 === 1) for (const [e, g] of [[4, .3], [4.5, .34], [5, .38], [5.5, .5]] as Array<[number, number]>) { add(L, snr, t0 + e * e8, g); add(R, snr, t0 + e * e8 + .005, g * .75); }
+    if (b >= 6) for (const [e, g] of [[0, .22], [2, .26], [3, .28]] as Array<[number, number]>) add(R, snr, t0 + e * e8 + .004, g);
+  }
+  let pk = 1e-9; for (let i = 0; i < N; i++) pk = Math.max(pk, Math.abs(L[i]!), Math.abs(R[i]!));
+  for (let i = 0; i < N; i++) { L[i] = L[i]! / pk * .82; R[i] = R[i]! / pk * .82; }
+  return { l: L, r: R, vol: .45 };
+}
+
+/** Storm ambience: rain hiss, gusting wind and a deep low rumble. 8-second stereo loop; every filter and
+ *  envelope wraps around, so the end joins the start with no seam. */
+export function synthStorm(seed = 41): Stereo {
+  const T = 8, N = Math.trunc(T * RATE), L = new Float32Array(N), R = new Float32Array(N);
+  const circ = (src: Float32Array, a: number): Float32Array => {
+    const o = new Float32Array(N); let st = 0;
+    for (let i = 0; i < N * 2; i++) { st += a * (src[i % N]! - st); if (i >= N) o[i - N] = st; }
+    return o;
+  };
+  const ch = (buf: Float32Array, sd: number, ph: number) => {
+    const r = new Rng(sd), w1 = new Float32Array(N), w2 = new Float32Array(N), w3 = new Float32Array(N);
+    for (let i = 0; i < N; i++) { w1[i] = r.uniform(-1, 1); w2[i] = r.uniform(-1, 1); w3[i] = r.uniform(-1, 1); }
+    const hissBase = circ(w1, .55), w2a = circ(w2, .035), w2b = circ(w2, .11), deep = circ(w3, .012);
+    for (let i = 0; i < N; i++) {
+      const t = i / RATE, u = TAU * t / T;
+      const rainEnv = .74 + .18 * Math.sin(3 * u + ph) + .08 * Math.sin(7 * u + ph * 2);
+      const rain = (w1[i]! - hissBase[i]!) * rainEnv * .2;
+      const g1 = Math.max(0, Math.sin(u + ph)), g2 = Math.max(0, Math.sin(2 * u + ph * 1.7 + 1.2));
+      const gust = g1 * g1 * .85 + g2 * g2 * g2 * .55;
+      const wind = (w2a[i]! - w2b[i]!) * (.22 + gust * 1.55) * 1.15;
+      const rumble = deep[i]! * (.72 + .28 * Math.sin(2 * u + ph * .5 + 2)) * 5.6;
+      buf[i] = rain + wind + rumble;
+    }
+  };
+  ch(L, seed, 0); ch(R, seed + 101, 1.37);
+  let pk = 1e-9; for (let i = 0; i < N; i++) pk = Math.max(pk, Math.abs(L[i]!), Math.abs(R[i]!));
+  for (let i = 0; i < N; i++) { L[i] = L[i]! / pk * .78; R[i] = R[i]! / pk * .78; }
+  return { l: L, r: R, vol: .38 };
 }

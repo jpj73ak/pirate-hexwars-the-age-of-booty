@@ -1,12 +1,41 @@
 # Pirate Hexwars: The Age of Booty — handoff for the next session
 
 Read this first. It says what exists, how it fits together, how to check it still works, and what is known to be untested.
-All paths are relative to the repository root. Last updated at version **0.12.28** after:
-- retiring the legacy Python desktop client (the TypeScript web client is the sole client),
-- adding **“Emmanuel: The Captain Steps Down”** (`web/client/src/cutsceneEmmanuel.ts`),
-- turning the Christmas edition into the **Winter / New Year edition** and making all cut scenes URL-only,
-- renaming the game to **Pirate Hexwars: The Age of Booty**, and
-- adding TruffleHog pre-commit/pre-push secret scanning and the public GitHub repository.
+All paths are relative to the repository root. Last updated at version **0.15.0** (“Forts & Stories”) after:
+- the **0.15 Forts & Stories** update (quick map directly below): island structures (fort / watchtower / harbour) both neutral and buildable, whirlpools, weather (storm cells + lightning) and trade wind as lobby toggles (on in some chapters), and the 8-chapter story campaign *The Age of Booty* (solo or co-op up to 6, fixed-seed scenarios, objectives, story dialogue, briefing card, objective tracker, chapter-complete card, browser progress);
+- the earlier **0.14 Deep Water** and **0.13** passes (kept below).
+
+### What's new in 0.15 “Forts & Stories” (quick map)
+- Rules (`booty/core.py` `STRUCTS`{fort,tower,dock} / `STRUCT_ORDER` / `WHIRL_SLOW` / `STORM_N,STORM_R,STORM_SLOW,STORM_RELOAD` / `WIND_BONUS,WIND_TURN`, mirrored in `core.ts`; `DEFAULT_CFG` adds `weather=0, wind=0, chapter=''`): island forts (2 guns, 6 dmg, range 3, reload 2.2 s, sight 4, cost 120g/80w, hp 260), watchtowers (sight 6, no guns, 60g/40w, hp 160), harbours (repair adjacent anchored friendly ships 8 hp/s, sight 4, 90g/70w, hp 200); 2 neutral forts, 2 towers and 1 dock per map; 10 whirlpool sea hexes (ships there move at 55 %). Storm cells: 3 drifting deterministic discs (radius 210 px) — inside: speed 80 %, reload 1.2x, harmless lightning fx (`lightning` + `snd thunder`) every ~3.2 s. Trade wind: turning angle, speed factor 1 +- 15 % by heading vs wind.
+- Server (`booty/sim.py`): class `Structure`, `World.structs/struct_at/add_struct/make_structures/make_whirls/storm_cells/in_storm/wind_angle/wind_factor/env_speed/build_struct/capture_struct/struct_alert/struct_salvo`; `Ship.find_target(rng)` includes structures after towns, `Ship.orders` attack supports Structure targets, movement multiplies `env_speed * wind_factor`, `reload_time` includes `STORM_RELOAD`, harbours repair, fort loop in `World.update`, lightning; commands `('build_struct', f, kind, hex)` / `cmd_build_struct`; counters `caps/dug/rescues/sunk_by`; scenario engine `World(cfg, seed, scenario)` (`World.chap`, `World.objectives`, `update_scenario`, `story_tick`, objective types capture/hold/dig/rescue/sink/discover/defend, lose `no_towns`/`never`, story/obj events team-filtered, domination win disabled in scenario); `EnemyAI.maybe_build` (one fort + one tower per fleet, site within 4 hexes of an own town and beside a ship) and structure attack candidates.
+- Campaign (`booty/campaign.py`): `CHAPTERS` (ch1..ch8: The First Watch, Bearing One Another's Burdens, Where Your Treasure Is, The Least of These, A Strong Tower, Blessed Are the Peacemakers, The Old Has Gone, Grace Abounds), `CHAPTER_ORDER`, `chapter_meta()`, `catalog()`; schema documented at the top of the file; `tests/test_campaign.py`.
+- Wire (`booty/net.py`, `server.py`, `docs/PROTOCOL.md`, `protocol.ts`, `world.ts`): `build_struct` command; `welcome.whirls`, `welcome.chap`, cfg `weather/wind/chapter`; state `st` (structure rows on explored hexes), `wx` (storm cells + wind angle when on), `obj` (objective progress in a chapter); events `story`, `obj`, `lightning`; sounds `thunder`, `chime`; `GET /campaign`; chapter lobbies force ai/diff/weather/wind/shipcls/ammo and clamp humans to min(6, 8-ai).
+- Desktop bottom card is compact: **600×118** base (+36 ammo row, +42 build row; was 690×264 max) with low upgrade cards whose next-tier details moved to hover tooltips, small order buttons and tighter gaps for the hint bar / tutorial strip / story ribbon; the lobby Voyage row shows `Chapter N of 8` between the arrows (the chapter title is on the line below) so it never collides with the arrow buttons.
+- Client: `art/structs.ts` (winter fort/tower/dock sprites + icons); `render.ts` (whirls, structures with owner/hp rings + stale dimming + fort range ring in highContrast, storm discs + rain + cloud shadows, lightning bolts + flash, wind-aligned streaks, minimap structures/whirls/storms); `synth.ts` effects `thunder`, `chime` + `synthStorm()` loop + `AudioEngine.setStorm(on)`; `hud.ts/input.ts/main.ts/menu.ts` (island click -> structure/build panel, tooltips, wind compass, objective tracker, story dialogue ribbon, briefing card, chapter win screen with Next chapter, lobby `Voyage` row + Weather/Wind rows, Story button wired via `storyHooks`); `campaign.ts` (StoryScreen chapter select, `loadChapters`/`cachedChapters`/`loadProgress`/`markCleared`/`nextChapterKey`, localStorage `booty.campaign`).
+
+### What was new in 0.14 “Deep Water” (quick map)
+- the **0.14 Deep Water** update (quick map directly below): three ship classes, four ammunition types, lobby toggles for classic rules, big art/renderer/audio pass, and the two fixes found in the 0.13 playtest (no respawn/buy from a captured town; every gun port now flashes and booms);
+- the earlier **0.13** polish pass (kept below).
+
+### What's new in 0.14 "Deep Water" (quick map)
+- Rules (`booty/core.py` `CLASSES`/`AMMO`/`CLASS_ORDER`/`AMMO_ORDER`, mirrored in `web/client/src/core.ts`): Sloop (60g/30w, hull x.72, speed x1.28, 1 port, +1 vision, dmg x.85) / Brig (classic 90g/60w) / Galleon (160g/110w, hull x1.55, speed x.74, 3+/n ports, +.08 armour, dmg x1.10). Father Time = galleon, Baby New Year = sloop. Ammo: round (reload x1.0, rng 1); chain (x.95, ship .6, town .2, slow 6 s via `chill_t` which also x1.3 reload); grape (x.9, ship .55, town .3, splash .45 within 1 hex); mortar (x2.2, rng 3 hexes, cannot fire while moving, ship .7, town 2.0, splash .5 within 1 hex, impact fixed at launch).
+- Server (`booty/sim.py`): `Ship.kind`, `Ship.ammo`, `Ship.reload_time()`, class-scaled stats, `find_target(rng)`, `pick_slot(..., ring)` (mortar stand-off at 3 hexes vs towns), `Projectile(..., ammo)` with per-ammo flight time/speed, splash, slow, fixed mortar aim and per-ammo muzzle/impact fx (`ammo` field, mortar impact `big:1`); `commission(f, town, kind)`, `cmd_build(..., kind)`, `cmd_ammo(f, sids, kind)`; `EnemyAI.pick_kind` / `pick_ammo` / `slot_ring` (AI buys sloops when poor, galleons when rich; mortar vs towns from range, grape into clusters, chain on fast runners); AI town attacks use `mode='attack'`; `cfg.shipcls` / `cfg.ammo` (1 default, 0 = classic).
+- Wire (`booty/net.py`, `server.py`, `docs/PROTOCOL.md`, `protocol.ts`, `world.ts`): every ship row carries `cl`; own ships carry `am`; `build` takes an optional class; new `ammo` command; `welcome.cfg` echoes `shipcls`/`ammo`; `muzzle`/`impact`/`splash` events carry `ammo` (mortar impact `big:1`). Client `ShipView.kind/.ammo/.ports/.reloadMax`, `ClientWorld.cfg/.classesOn/.ammoOn`, `ShotView.ammo`, per-ammo `shotPos` arc height.
+- Art (`art/ship.ts`, `town.ts`, `terrain.ts`): distinct class silhouettes (sloop single lateen mast, brig two masts, galleon stern castle + 3 masts), `shipIcon(kind, col, size)` for HUD buttons; Winter / New Year theme kept (snow islands, pines, ice floes, clocks, snow-dusted ships with gold star); towns grow tier 0 palisade -> stone wall -> towers -> gold-trimmed keep with faction roofs/banners; snowy islets, icy reefs, wrecks with barrels.
+- Renderer (`render.ts`, `minimap.ts`): per-ammo muzzle/shot/impact effects (mortar shockwave + fireball + smoke column + scorch decal, chain sail shreds, grape pellets), fire per gun port, ships bob/heel, frost glints + chain links when slowed, one ammo reach ring per distinct ammo among selected ships (3-hex dashed gold for mortar), facing arrow / reload arc on selected ships, town hp/capture ring, fires/smoke on damaged towns, capture burst + flag pulse, cloud shadows + wind streaks, outlined damage numbers, class glyphs on ships/minimap, `renderer.highContrast` (localStorage `booty.contrast`), `classGlyph()` export in `minimap.ts`.
+- HUD/input/menu (`hud.ts`, `input.ts`, `main.ts`, `menu.ts`): ship card with captain portrait, class, tier pips, reload bar (`s.reloadMax`), Slowed line, ammo row (4 coloured buttons, hidden when `!ammoOn`); Build class row with icons/prices (single Build button in classic mode); hold `Tab` scoreboard; keys 1-4 ammo (or 1/2/3 upgrades when `!ammoOn`), Ctrl/Shift+1-4 groups kept; pause-menu "High contrast" toggle; lobby rows `Ships: classes / classic` and `Ammo: all types / round only`. The ship-preview sprite was removed from the card (it collided with text).
+- Sound (`synth.ts`, `tests/synth.test.ts`): appended `chain`, `grape`, `mortar`, `blast` (own `Rng(seed + 59/61/67/71)` streams; existing effects byte-identical); 54 Vitest tests.
+- Fixes: `Ship.reset()` returns `False` with no friendly port (AI ships stay sunk; `commission`/`tick`/`safe_town`/retreat handle `None`; marooned humans regroup off their old home hex); `Projectile.fired` flag so a delay-0 shot emits its muzzle fx/sound (port 0 used to be silent) without changing impact timing.
+
+### What was new in 0.13 (quick map)
+- the **0.13 polish pass** (see “What's new in 0.13” below): alerts, order/reload visuals, hover tooltips, mission tracker, screen shake, wakes / sinking / fog polish, volume buses + battle music layer + new effects, chatty-captain lobby option, smarter AI, map-size-scaled win rule, first-match hints, post-match summary + Rematch, pause-menu settings, control groups and idle-ship key;
+- **dependencies & tooling:** npm lockfile refreshed (typescript 7.1.2, vite 8.4.6, vitest 5.1.2, @types/node 26.6.12; `npm audit` clean), **Ruff** configured in `pyproject.toml` + pre-commit hook, Docker images bumped to `node:26-slim` / `python:3.14-slim` / `caddy:2.11` with `websockets==17.1` (see `deploy/`, local-only).
+
+### What's new in 0.13 (quick map)
+- Server (`booty/sim.py`): `alert` events (`town`/`low`/`sunk`/`map`, rate limited, team-only); `bark()` honours `cfg['chat']` (0 quiet / 1 normal = old behaviour / 2 chatty = every written line incl. holiday bosses); `EnemyAI` defends threatened towns, collects nearby gifts/wrecks, avoids hopeless fights, retreats to the nearest own town, coordinates by difficulty; win need scales with map size; own-ship state carries `cd` (reload) and `goal` (target point).
+- Client renderer (`render.ts`, `fogpaint.ts`): screen shake (`addShake`, `reduceMotion`), dotted routes + goal reticles + reload crescent, `ping()` minimap/world pings, wake foam, town fire puffs, capture bursts, ships sink into the water, drifting water highlights, feathered fog, HP-bar declutter when zoomed out, adaptive quality via drawMs.
+- Client HUD/flows (`hud.ts`, `input.ts`, `menu.ts`, `main.ts`): alert banners + edge arrows, hover tooltips, mission tracker chip, reload readout, tutorial hints (`booty.tut`), post-match stats + Rematch, pause-menu volume sliders / reduce-motion / hints toggles, lobby “Chatter” row, control groups (Ctrl+1..4 / Shift+1..4), `G` next idle ship, double-click select class, UI + event sounds, combat music detection.
+- Sound (`synth.ts`, `audio.ts`): `volumes`/`setVolumes` (localStorage `booty.vol`), `setBattle()`, `synthBattle()` loop, new effects `alert`, `whistle`, `crackle`, `creak`, `dig`, `unwrap` (appended, existing waveforms unchanged).
 
 The shareable bundle is built beside this folder (`../Pirate-Hexwars.zip`) by `bash make-zip.sh`.
 
@@ -16,7 +45,7 @@ The shareable bundle is built beside this folder (`../Pirate-Hexwars.zip`) by `b
 
 A family-friendly pirate strategy game in the spirit of the 2008 RTS **Age of Booty**: flat-top hex sea map (54 x 32 hexes), up to 8 factions, towns and lairs with cannons,
 Gold/Wood income, Tier 1-3 upgrades (Sails / Cannons / Hull), fog of war, captains with personalities, treasure/bottle/castaway missions,
-alliances (“Right of Parley”), and victory by holding 7 towns for 20 seconds. Winter / New Year edition: snowy terrain, floating sea ice, falling snow,
+alliances (“Right of Parley”), and victory by holding ~55 % of the map's towns for 20 seconds (`floor((n_towns*55+50)/100) + team_members - 1`, i.e. 6 of 11 in 1 v 1, 7 of 13 at four fleets, 9 of 17 at eight). Winter / New Year edition: snowy terrain, floating sea ice, falling snow,
 gold-star ships, coloured town lights and midnight clocks, collectable New Year gifts, midnight fireworks fly-bys, a decorated intro screen, procedural celebration music (Auld Lang Syne intro), and computer
 holiday bosses Father Time and Baby New Year. Everything is drawn and synthesised procedurally in the browser (no art or audio files).
 
@@ -42,11 +71,11 @@ The game is played in a **browser** on a laptop, phone or tablet. A small Python
 | Path | What it is |
 |---|---|
 | `server.py` | Game server: rooms, lobby, static web serving (`safe_static`), security headers, `/health`, `/games`, rate limits, WebSocket protocol. |
-| `booty/core.py` | Server constants, hex math, colours, cutscene schedule constants. No pygame/numpy. |
+| `booty/core.py` | Server constants, hex math, colours, cutscene schedule constants, 0.14 `CLASSES` / `AMMO` tables (mirrored in `web/client/src/core.ts`). No pygame/numpy. |
 | `booty/sim.py` | **Rules engine:** `World`, `Ship`, `Town`, `HexGrid`, AI, missions, New Year gifts/fireworks, legacy manual cut-scene scheduling. |
 | `booty/data.py` | Captains, ship names, speech lines, holiday captains (shared data used by server + tests). |
 | `booty/net.py` | Wire layer: `sanitize`, `encode_cmd`, `build_welcome`, `build_state`, `filter_events`, `ConnState`. |
-| `booty/__init__.py` | Package version (`0.12.28`). |
+| `booty/__init__.py` | Package version (`0.13.0`). |
 | `web/client/` | **The web client** (TypeScript + Vite + Vitest). See `web/client/README.md`. |
 | `web/dist/` | Built web client, served by `server.py --web-dir web/dist`. Rebuild with `npm run build`. |
 | `web/client/src/cutscene.ts` | The Nicaea / true-Gift Christmas cut scene (`?cutscene=1`, URL-only) + shared Canvas helpers and sound-gate drawing. |
@@ -72,6 +101,7 @@ Full detail in `docs/PROTOCOL.md`; TypeScript types in `web/client/src/protocol.
 * Server → client: `hi`, `err`, `left`, `over`, `pong`, `lobby`, `joined`, `welcome`, `s` (state).
 * Client → server: `hello`, `create`, `join`, `rejoin`, `cfg`, `start`, `leave`, `ping`, `cmd`.
 * Commands: `smart`, `move`, `patrol`, `stop`, `dock`, `upgrade`, `build`, `fortify`, `parley`, `parley_answer`, `break`, `hail`, `cutscene_next`.
+* New in 0.13: own-ship fields `cd` (seconds to next salvo) and `goal: [x, y]` (attack/guard/quest target); `alert` events `{k:'alert', a:'town'|'low'|'sunk'|'map', text, col, pos}` filtered to the affected team; lobby/welcome `cfg.chat` (0/1/2); win need = `floor((n_towns*55+50)/100) + team_members - 1` (mirrored in `ClientWorld.winNeed`).
 * State `cut: [elapsed, dur, kind]` is legacy/manual-only: gameplay scheduling is off by default (`ANGELS_AT`/`CUTSCENE_AT = -1`).
 * `welcome.cells` is one char per hex in sorted `(q, r)` order; `buildCellOrder()` in `core.ts` matches the server. Static terrain is public by design.
 * HTTP: `GET /health`, `GET /games` (open, non-listed-hidden lobbies). Hosts can mark a lobby private with `cfg {listed: 0}`.
@@ -84,14 +114,14 @@ Full detail in `docs/PROTOCOL.md`; TypeScript types in `web/client/src/protocol.
 | `src/main.ts` | Wiring: menu → lobby → match, reconnect, saved ticket, service worker, wake lock, rotate hint, `/games` polling, UI size, cut-scene viewers, `window.__booty` hooks. |
 | `src/net.ts` | WebSocket wrapper + `serverUrl()` (same host as page; `?server=host:port` override). |
 | `src/world.ts` | `ClientWorld` mirror + ship smoothing; ingests snapshots/events/cut state. |
-| `src/render.ts`, `src/art/*` | Map, ships, towns, particles, fog, minimap, festive decorations; sprite caching. |
-| `src/hud.ts` | In-game panels (desktop and compact phone layout with thumb-sized buttons). |
+| `src/render.ts`, `src/art/*` | Map, ships, towns, particles, fog, minimap, festive decorations; sprite caching. 0.14: class silhouettes (`shipSprites(..., kind)`, `shipIcon`), per-ammo projectiles/impacts/muzzles, `highContrast`, capture rings, cloud shadows, bob/heel, single per-ammo reach ring (`classGlyph` in `minimap.ts`). 0.13: screen shake (`addShake`/`reduceMotion`), order routes + goal reticles + reload crescent, `ping()`, wakes, town fires, capture bursts, sinking, water highlights, adaptive quality (`drawMs` EMA). |
+| `src/hud.ts` | In-game panels (desktop and compact phone layout with thumb-sized buttons). 0.13: alert banners + edge arrows, hover tooltips, mission tracker, reload readout, tutorial hints, post-match stats + Rematch, pause-menu volume sliders / toggles. |
 | `src/menu.ts` | Start screen, games-waiting list, lobby. |
 | `src/input.ts` | Mouse, keyboard, touch, touchpad/wheel heuristics, gamepad; `blocked` pauses input during a local overlay. |
 | `src/minimap.ts` | Movable/hideable minimap (position saved in localStorage `booty.minimap`). |
-| `src/core.ts`, `camera.ts`, `draw.ts`, `rng.ts`, `fogpaint.ts` | Constants/hex math, camera, Canvas helpers, seeded RNG, fog painting. |
+| `src/core.ts`, `camera.ts`, `draw.ts`, `rng.ts`, `fogpaint.ts` | Constants/hex math, camera, Canvas helpers, seeded RNG, fog painting. 0.14: `CLASSES`, `AMMO`, `CLASS_ORDER`, `AMMO_ORDER`, `classInfo()`, `ammoInfo()` (must match `booty/core.py`). |
 | `src/cutscene.ts`, `cutsceneAngels.ts`, `cutsceneEmmanuel.ts` | The three full-screen cut scenes current in the browser. |
-| `src/synth.ts`, `audio.ts` | Pure-number synthesis + Web Audio engine, limiter, unlock-on-first-gesture, music modes. |
+| `src/synth.ts`, `audio.ts` | Pure-number synthesis + Web Audio engine, limiter, unlock-on-first-gesture, music modes. 0.14: effects `chain`, `grape`, `mortar`, `blast` appended with own Rng streams. 0.13: volume buses (`volumes`/`setVolumes`, `booty.vol`), battle layer (`synthBattle`/`setBattle`), effects `alert`, `whistle`, `crackle`, `creak`, `dig`, `unwrap`. |
 | `public/` | PWA manifest, service worker (`pirate-hexwars-sw-1`), icons. |
 
 ## 6. Cut scenes in the web client
@@ -122,7 +152,8 @@ Legacy manual/test scheduling constants remain in `booty/core.py` (`ANGELS_CHAPT
 ## 7. How to run and check everything
 
 ```bash
-# Python backend tests (rules, protocol, server, static safety)
+# Python lint + backend tests (rules, protocol, server, static safety)
+ruff check booty server.py tests
 uv run --with websockets python -m unittest discover -s tests
 
 # Web client
@@ -160,28 +191,32 @@ Standalone cut scenes (URL-only): `/?cutscene=emmanuel`, `/?cutscene=angels`, `/
 ## 8. Decisions / preferences (do not relitigate without asking)
 
 * Web browser client only (TypeScript + Vite + Canvas 2D); the server also serves the page. **Python desktop client is deprecated/removed.**
-* **No screen shake.**
+* **0.14 rules:** ship classes and ammo are on by default; `cfg.shipcls=0` / `cfg.ammo=0` restore the classic game exactly (always Brig / Round shot; digits 1-3 upgrade again). Mortar's balance: slower than round shot vs towns (2.0x dmg at 2.2x reload) in exchange for 3-hex range beyond town guns (town range is 2) and a fixed, dodgeable landing point. The Winter / New Year theme stays in 0.14 art (snow, pines, ice floes, clocks, festive ship touches) — do not switch the look to tropical.
+* **Screen shake exists** since 0.13 (draw-time camera offset only; `renderer.reduceMotion` — the pause-menu “Reduce motion” toggle, localStorage `booty.motion` — turns it off).
 * The user wants to be asked questions and makes go/no-go calls at phase gates.
 * Keep `README.md` and `START HERE - Read Me.html` in sync.
-* Easier AI; win = hold 7 towns 20 s (allies need +1 each); map 54×32; up to 8 fleets.
+* AI is tuned family-friendly (Easy stays beatable); **win = hold `floor((n_towns*55+50)/100)` towns (+1 per ally) for 20 s**; map 54×32; up to 8 fleets.
 * Winter / New Year edition: snowy terrain, New Year gifts, Father Time & Baby New Year bosses/fireworks, midnight fireworks fly-bys, celebration music; intro/lobby plays Auld Lang Syne arrangement; matches play the 6/8 chime tune.
 * Cut scenes: **no longer play during gameplay** (server schedule defaults off, no in-match Emmanuel trigger/overlay). All three remain owner-private standalone URL viewers (`?cutscene=angels`, `?cutscene=1`, `?cutscene=emmanuel`), behind the Play-with-Sound gate.
 * **Emmanuel cut scene:** client-side interactive 5-beat story, O Come O Come Emmanuel hymn, Beat III prompt required, URL-only at `?cutscene=emmanuel`. The narrative explicitly makes the captain a broken sinner pointing to Christ, not a Christ figure.
-* Captains are quiet (speech rationed; tests cover); no accounts/chat/database — all state lives in server memory.
+* Captains have three chatter levels via lobby `cfg.chat`: 0 quiet, **1 normal (default — exactly the old rationed behaviour)**, 2 chatty (all written lines, shorter gaps). No accounts/chat/database — all state lives in server memory.
 * **No saved games:** restarting the server ends rooms; backups are just the source/zip and `.env`.
 * **Public repo policy:** no personal info, tokens, `.env` files, virtual environments, dependency folders or container/deploy files on GitHub; TruffleHog gates commits and pushes.
 
 ## 9. Current verified status
 
-Verified on the dev machine (Linux, Node 26, Python 3.15 / venv websockets 17, headless Chromium via Playwright):
-* Python backend suite: **43 tests pass** (`test_sim`, `test_net`, `test_server`, `test_static`); `pyproject.toml`/`uv.lock` pruned to `websockets>=13`.
-* Web: `tsc --noEmit` clean; **42 Vitest tests pass** (synth tracks + core + protocol + emmanuel); Vite production build succeeds.
-* Browser: `e2e_emmanuel.py` all pass (standalone gate/hymn, typewriter, prompt-vs-pause, Finish teardown, and gameplay no longer triggering any cut scene); `e2e_flow`, `e2e_audio`, `e2e_view`, `e2e_polish`, `e2e_render`, `e2e_games` pass. (See pre-existing notes above for `e2e_input` stale minimap assertion and `e2e_touch_pad` flake.)
-* **TruffleHog:** full git-history scan clean (0 findings); pre-commit and pre-push hooks configured; commit/push performed after fresh single-commit history.
-* **Not verified here:** real phones/Safari/Firefox, real audio output.
+Verified on the dev machine (Linux, Node 22.24 / npm, Python 3.14, websockets 17.1 pure-python wheel on PYTHONPATH or `/tmp/wslib`):
+* Python (0.15): `ruff check booty server.py tests` clean; **91 tests pass** (incl. `tests/test_campaign.py` 7, 0.15 structure/weather/wind/scenario/AI tests in `test_sim.py` and net tests).
+* Web (0.15): `tsc --noEmit` clean; **63 Vitest tests pass** (core, protocol, emmanuel, synth 42); `npm run build` OK; real headless Chromium checks by the lead: Story screen -> ch1 briefing -> dialogue ribbon -> objective tracker -> chapter-complete + Next chapter (lobby ch2 forced rules); free play with Weather+Wind (3 storms, compass, storm ambience); island click -> build panel -> Fort built (structure panel + log); zero page errors.
+* Python (0.14 baseline): `ruff check booty server.py tests` clean; **61 tests pass** (`test_sim` 32 incl. the 0.14 class/ammo/AI tests, `test_net`, `test_server`, `test_static`) — websockets-dependent tests need websockets importable (otherwise they skip).
+* Web: `tsc --noEmit` clean; **54 Vitest tests pass** (core 7, protocol 8, emmanuel 6, synth 33); `npm run build` succeeds (writes `web/dist`).
+* Real headless Chromium in 0.14 (Playwright-core + headless-shell with libs/fonts extracted to `/tmp`, driven by throwaway node scripts): menu -> lobby (Ships/Ammo rows toggle to classic) -> match with real mouse clicks; HUD class button bought a Sloop; keys 1-4 changed ammo; mortar fired; scoreboard, high-contrast toggle and classic mode verified; **zero page errors**. The Python Playwright e2e scripts were still not run (no python playwright package).
+* **TruffleHog:** full git-history scan and working-tree scan clean (0 findings); pre-commit hooks: ruff + trufflehog pre-commit, trufflehog pre-push.
+* **Not verified in 0.15:** the Python Playwright e2e scripts, real phones/Safari/Firefox, real audio output (synthesis tested numerically only); Docker images were not rebuilt (no daemon). Browser look/feel was verified with the lead's ad-hoc headless Chromium scripts, not the committed e2e suite. The ch1..ch8 stories were validated by engine tests, not played start-to-finish in a browser.
 
 ## 10. Next ideas
 
+0. Run the Playwright e2e scripts (`e2e_*.py`) and a `deploy/` container build on a machine that has Chromium / a Docker daemon; the 0.13 UI (alerts, tooltips, hints, sliders, lobby Chatter row) has not been exercised in a real browser yet.
 1. Test on real phones/tablets, Safari/iPhone audio unlock and add-to-home-screen.
 2. Fix the two stale `e2e_input.py` / `e2e_touch_pad.py` test issues noted above.
 3. If the owner ever wants a cut scene back in matches, re-enable it explicitly via `World` config / `BOOTY_*_AT` env and add a deliberate client trigger (do not restore the old automatic schedule by accident).

@@ -31,6 +31,38 @@ export const DIRS: Hex[] = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
 export const UPGRADES: ReadonlyArray<['sails' | 'cannons' | 'hull', string, string]> = [['sails', 'Sails', 'Speed'], ['cannons', 'Cannons', 'Damage'], ['hull', 'Hull', 'Armor']];
 export const DIFFS = ['Easy', 'Normal', 'Hard'] as const;
 
+// 0.14 Deep Water: ship classes and ammunition. MUST equal booty/core.py (tests/protocol.test.ts checks).
+export type ShipClass = 'sloop' | 'brig' | 'galleon';
+export type Ammo = 'round' | 'chain' | 'grape' | 'mortar';
+export interface ClassInfo { name: string; hull: number; speed: number; ports: number; arm: number; vis: number; dmg: number; cost: [number, number]; blurb: string }
+export const CLASSES: Record<ShipClass, ClassInfo> = {
+  sloop: { name: 'Sloop', hull: .72, speed: 1.28, ports: -1, arm: 0, vis: 1, dmg: .85, cost: [60, 30], blurb: 'Fast, cheap scout · 1 gun port' },
+  brig: { name: 'Brig', hull: 1, speed: 1, ports: 0, arm: 0, vis: 0, dmg: 1, cost: [90, 60], blurb: 'All-rounder · 2 gun ports' },
+  galleon: { name: 'Galleon', hull: 1.55, speed: .74, ports: 1, arm: .08, vis: 0, dmg: 1.1, cost: [160, 110], blurb: 'Heavy siege ship · 3 gun ports, slower' },
+};
+export const CLASS_ORDER: ShipClass[] = ['sloop', 'brig', 'galleon'];
+export interface AmmoInfo { name: string; reload: number; rng: number; ship: number; town: number; slow: number; splash: number; splash_r: number; moving: 0 | 1; dur: number; col: RGB; blurb: string }
+export const AMMO: Record<Ammo, AmmoInfo> = {
+  round:  { name: 'Round shot', reload: 1, rng: 1, ship: 1, town: 1, slow: 0, splash: 0, splash_r: 0, moving: 1, dur: .55, col: [60, 60, 66], blurb: 'Reliable iron ball · balanced vs ships and towns' },
+  chain:  { name: 'Chain shot', reload: .95, rng: 1, ship: .6, town: .2, slow: 6, splash: 0, splash_r: 0, moving: 1, dur: .5, col: [176, 186, 200], blurb: 'Slashes rigging: slows the target for 6 s · weak vs towns' },
+  grape:  { name: 'Grape shot', reload: .9, rng: 1, ship: .55, town: .3, slow: 0, splash: .45, splash_r: 1, moving: 1, dur: .45, col: [255, 170, 70], blurb: 'A hail of small balls: hits every enemy ship beside the target' },
+  mortar: { name: 'Mortar', reload: 2.2, rng: 3, ship: .7, town: 2, slow: 0, splash: .5, splash_r: 1, moving: 0, dur: 1.25, col: [90, 84, 80], blurb: 'Long lob (3 hexes) · cannot fire while moving · smashes towns, dodged by ships' },
+};
+export const AMMO_ORDER: Ammo[] = ['round', 'chain', 'grape', 'mortar'];
+// 0.15 Forts & Stories: island structures, weather and wind. MUST equal booty/core.py.
+export type StructKind = 'fort' | 'tower' | 'dock';
+export interface StructInfo { name: string; cost: [number, number]; hp: number; range: number; balls: number; dmg: number; reload: number; vision: number; blurb: string }
+export const STRUCTS: Record<StructKind, StructInfo> = {
+  fort: { name: 'Island fort', cost: [120, 80], hp: 260, range: 3, balls: 2, dmg: 6, reload: 2.2, vision: 4, blurb: 'Gun battery: fires at hostile ships within 3 hexes' },
+  tower: { name: 'Watchtower', cost: [60, 40], hp: 160, range: 0, balls: 0, dmg: 0, reload: 0, vision: 6, blurb: 'No guns: reveals a wide area around it' },
+  dock: { name: 'Harbour', cost: [90, 70], hp: 200, range: 0, balls: 0, dmg: 0, reload: 0, vision: 4, blurb: 'Repairs your ships anchored beside it' },
+};
+export const STRUCT_ORDER: StructKind[] = ['fort', 'tower', 'dock'];
+export const structInfo = (k: string): StructInfo => STRUCTS[k as StructKind] ?? STRUCTS.fort;
+export const WHIRL_SLOW = .55, STORM_SLOW = .8, STORM_RELOAD = 1.2, WIND_BONUS = .15;
+export const classInfo = (k: string): ClassInfo => CLASSES[k as ShipClass] ?? CLASSES.brig;
+export const ammoInfo = (k: string): AmmoInfo => AMMO[k as Ammo] ?? AMMO.round;
+
 export const K = 3;   // sprite supersampling (same as booty/core.py)
 export const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

@@ -11,7 +11,7 @@
 
 Needs no pygame, no display. Health check:  GET /health  ->  {"ok": true, "rooms": N, "players": M}
 """
-import asyncio, signal, argparse, json, logging, mimetypes, os, random, re, secrets, sys, time
+import asyncio, signal, argparse, json, logging, os, random, re, secrets, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from websockets.asyncio.server import serve
 from websockets.datastructures import Headers
@@ -19,7 +19,9 @@ from websockets.http11 import Response
 from websockets.exceptions import ConnectionClosed
 from booty.core import DEFAULT_CFG, MAX_PLAYERS
 from booty.sim import World
+from booty.campaign import CHAPTERS, catalog as campaign_catalog
 from booty import net, __version__
+LOBBY_CFG_KEYS = ('humans', 'ai', 'allies', 'aiteam', 'diff', 'listed', 'chat', 'shipcls', 'ammo', 'weather', 'wind', 'chapter')
 
 log = logging.getLogger('booty.server')
 SIM_HZ = 30
@@ -46,7 +48,10 @@ def clean_cfg(c):
     def iv(k, lo, hi):
         v = c.get(k)
         if isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi: out[k] = v
-    iv('humans', 1, MAX_PLAYERS); iv('ai', 0, MAX_PLAYERS - 1); iv('allies', 0, 1); iv('aiteam', 0, 1); iv('diff', 0, 2); iv('listed', 0, 1)
+    iv('humans', 1, MAX_PLAYERS); iv('ai', 0, MAX_PLAYERS - 1); iv('allies', 0, 1); iv('aiteam', 0, 1); iv('diff', 0, 2); iv('listed', 0, 1); iv('chat', 0, 2); iv('shipcls', 0, 1); iv('ammo', 0, 1)
+    iv('weather', 0, 1); iv('wind', 0, 1)
+    ch = c.get('chapter')
+    if isinstance(ch, str) and (ch == '' or ch in CHAPTERS): out['chapter'] = ch
     return out
 
 
@@ -117,7 +122,7 @@ class Room:
         self.stat = {'ticks': 0, 'slow': 0, 'max_ms': 0.0}
 
     def lobby_msg(self, p):
-        return {'t': 'lobby', 'room': self.code, 'cfg': {k: self.cfg[k] for k in ('humans', 'ai', 'allies', 'aiteam', 'diff', 'listed')},
+        return {'t': 'lobby', 'room': self.code, 'cfg': {k: self.cfg.get(k, ('' if k == 'chapter' else 0)) for k in LOBBY_CFG_KEYS},
                 'players': [pl.name for pl in self.players], 'host': self.players.index(self.host) if self.host in self.players else 0,
                 'you': self.players.index(p) if p in self.players else -1, 'state': self.state, 'need': self.cfg['humans']}
 
@@ -174,6 +179,9 @@ class Server:
         if route == '/health':
             return self.reply(200, 'OK', json.dumps(self.health()).encode(), 'application/json', [('Cache-Control', 'no-store')])
         method = getattr(request, 'method', 'GET')
+        if route == '/campaign':
+            if method not in ('GET', 'HEAD'): return self.reply(405, 'Method Not Allowed', b'Method not allowed\n', 'text/plain', [('Allow', 'GET, HEAD')])
+            return self.reply(200, 'OK', json.dumps({'chapters': campaign_catalog()}).encode(), 'application/json', [('Cache-Control', 'no-store')], head=(method == 'HEAD'))
         if route == '/games':
             if method not in ('GET', 'HEAD'): return self.reply(405, 'Method Not Allowed', b'Method not allowed\n', 'text/plain', [('Allow', 'GET, HEAD')])
             return self.reply(200, 'OK', json.dumps(self.games()).encode(), 'application/json', [('Cache-Control', 'no-store')], head=(method == 'HEAD'))
@@ -317,7 +325,14 @@ class Server:
             p.send({'t': 'left'}); return
 
     def fix_cfg(self, r):
-        c = r.cfg; c['humans'] = max(1, min(MAX_PLAYERS, c['humans'])); c['ai'] = max(1 if c['humans'] == 1 else 0, min(c['ai'], MAX_PLAYERS - c['humans']))
+        c = r.cfg; ch = CHAPTERS.get(c.get('chapter') or '')
+        if ch:
+            # campaign chapter: rules come from the story (co-op up to 6 captains; the rest of the seats are computer fleets)
+            c['ai'] = ch.get('ai', 1); c['diff'] = ch.get('diff', 1); c['weather'] = ch.get('weather', 0); c['wind'] = ch.get('wind', 0)
+            c['shipcls'] = ch.get('shipcls', 1); c['ammo'] = ch.get('ammo', 1)
+            c['allies'] = 0; c['aiteam'] = 0; c['humans'] = max(1, min(c['humans'], 6, MAX_PLAYERS - c['ai']))
+            return
+        c['humans'] = max(1, min(MAX_PLAYERS, c['humans'])); c['ai'] = max(1 if c['humans'] == 1 else 0, min(c['ai'], MAX_PLAYERS - c['humans']))
         if c['humans'] + c['ai'] < 2: c['ai'] = 1
 
     def adopt(self, old, p):
@@ -338,7 +353,8 @@ class Server:
 
     # ---------------------------------------------------------------- games
     def start(self, r):
-        r.world = World(r.cfg, seed=random.SystemRandom().randrange(1 << 30)); r.state = 'play'; self.games_started += 1
+        chap = CHAPTERS.get(r.cfg.get('chapter') or '')
+        r.world = World(r.cfg, seed=(None if chap else random.SystemRandom().randrange(1 << 30)), scenario=chap); r.state = 'play'; self.games_started += 1
         names = {}
         for i, pl in enumerate(r.players):
             pl.slot = i; pl.faction = r.world.human_f[i]; names[pl.faction] = pl.name
@@ -417,8 +433,12 @@ def main(argv=None):
     ap.add_argument('--host', default=os.environ.get('BOOTY_HOST', '127.0.0.1'), help='address to listen on (default 127.0.0.1; use 0.0.0.0 behind a reverse proxy)')
     ap.add_argument('--port', type=int, default=int(os.environ.get('BOOTY_PORT', '8770')))
     ap.add_argument('--web-dir', default=os.environ.get('BOOTY_WEB_DIR'), help='serve the browser version of the game from this folder (the built web/dist)')
-    ap.add_argument('--allow-origin', action='append', default=[], metavar='URL', help='only accept browser WebSocket connections from this page origin, e.g. https://play.example.com (repeatable; non-browser clients are unaffected)')
-    ap.add_argument('--max-per-ip', type=int, default=None, metavar='N', help='connections allowed per visitor address (default 8, env BOOTY_MAX_PER_IP). Reverse proxies may hide real visitor addresses, so a family server behind one may need a higher number, e.g. 40')
+    ap.add_argument('--allow-origin', action='append', default=[], metavar='URL',
+                    help='only accept browser WebSocket connections from this page origin, e.g. https://play.example.com '
+                         '(repeatable; non-browser clients are unaffected)')
+    ap.add_argument('--max-per-ip', type=int, default=None, metavar='N',
+                    help='connections allowed per visitor address (default 8, env BOOTY_MAX_PER_IP). Reverse proxies may hide real visitor addresses, '
+                         'so a family server behind one may need a higher number, e.g. 40')
     ap.add_argument('--debug', action='store_true')
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.DEBUG if a.debug else logging.INFO, format='%(asctime)s %(levelname)s %(message)s')

@@ -37,11 +37,12 @@
   <ol>
     <li>Open the address in Chrome, Safari, Firefox or Edge.</li>
     <li>Type your captain name, then press <b>Create a new game</b> (or type a friend's 4-letter code and press <b>Join</b>). The start page also lists <b>games waiting for captains</b> with a Join button.</li>
-    <li>The host chooses captains, computer fleets and difficulty, then presses <b>Start the game!</b></li>
+    <li>The host chooses captains, computer fleets, difficulty, captain chatter (Quiet / Normal / Chatty), the fleet rules (<b>Ships: classes / classic</b>, <b>Ammo: all types / round only</b>), <b>Weather</b> (storms) and <b>Wind</b> (trade wind) &mdash; or picks a <b>Voyage</b> story chapter &mdash; then presses <b>Start the game!</b></li>
+    <li>For the story, press <b>Story: The Age of Booty</b> on the start screen: pick a chapter and press <b>Set sail</b> (solo) or <b>Crew</b> (co-op for up to 6 captains; friends join with the game code). Your progress is saved in this browser.</li>
   </ol>
 </div>
 
-<div class="tip"><b>Sound:</b> browsers keep sound off until you tap or press a key. Tap the screen (or press any key) once. <kbd>M</kbd> switches between music + effects, effects only, and muted.</div>
+<div class="tip"><b>Sound:</b> browsers keep sound off until you tap or press a key. Tap the screen (or press any key) once. <kbd>M</kbd> switches between music + effects, effects only, and muted. The pause menu (<kbd>Esc</kbd>) has Master / Music / SFX volume sliders and <b>Reduce motion</b>, <b>Hints</b> and <b>High contrast</b> toggles.</div>
 
 <h2>On a phone or tablet</h2>
 <ul>
@@ -52,7 +53,7 @@
 </ul>
 
 <h2>How to play</h2>
-<p>Explore the fog, capture ports, and hold <b>7 towns for 20 seconds</b> to win. Press <kbd>H</kbd> in the game at any time to see the controls. Look for New Year gifts on the waves and fireworks overhead!</p>
+<p>Explore the fog, capture ports, and hold <b>most of the towns (about 55 % of them, +1 for each ally) for 20 seconds</b> to win &mdash; 1 v 1 means 6 of 11 towns. Press <kbd>H</kbd> in the game at any time to see the controls. Look for New Year gifts on the waves and fireworks overhead!</p>
 <table>
   <tr><th>Mouse / keyboard</th><th>What it does</th></tr>
   <tr><td>Click a ship (drag a box for several)</td><td>Select</td></tr>
@@ -60,13 +61,55 @@
   <tr><td>Right-click an enemy ship or town</td><td>Attack it</td></tr>
   <tr><td>Right-click your own town</td><td>Guard it</td></tr>
   <tr><td>Right-click a red <b>X</b>, a bottle or a raft</td><td>Go on a mission: dig up treasure or rescue castaways for a free ship</td></tr>
-  <tr><td>Sail next to your own town, then <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Upgrade Sails, Cannons or Hull</td></tr>
-  <tr><td><kbd>B</kbd></td><td>Build a new ship</td></tr>
+  <tr><td>Sail next to your own town, then click the green cards</td><td>Upgrade Sails, Cannons or Hull (keys <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> do this only when Ammo is round only)</td></tr>
+  <tr><td><kbd>B</kbd> / the Build row</td><td>Build a Brig (<kbd>B</kbd>) &mdash; or click <b>Sloop / Brig / Galleon</b> in the Build row</td></tr>
+  <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> / the Ammo row</td><td>Ammunition for the selected ships: Round / Chain / Grape / Mortar</td></tr>
+  <tr><td>Hold <kbd>Tab</kbd></td><td>Scoreboard: every team's towns held / needed, ships and losses</td></tr>
+  <tr><td>Click an island next to one of your ships</td><td>Build an <b>Island fort</b> (120g/80w), <b>Watchtower</b> (60g/40w) or <b>Harbour</b> (90g/70w) &mdash; or inspect an existing structure</td></tr>
   <tr><td>Mouse wheel / <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>Zoom / scroll the map</td></tr>
   <tr><td><kbd>Esc</kbd></td><td>Menu</td></tr>
   <tr><td><kbd>Q</kbd> / <kbd>Tab</kbd> / <kbd>Space</kbd></td><td>Select whole fleet / cycle ships / focus selection</td></tr>
   <tr><td><kbd>C</kbd> <kbd>T</kbd> <kbd>P</kbd> <kbd>U</kbd> <kbd>L</kbd> <kbd>K</kbd> <kbd>N</kbd></td><td>Stop / dock / patrol / fortify / parley / break alliance / minimap</td></tr>
+  <tr><td><kbd>G</kbd></td><td>Jump to the next idle ship</td></tr>
+  <tr><td>Ctrl+<kbd>1</kbd>&ndash;<kbd>4</kbd> / Shift+<kbd>1</kbd>&ndash;<kbd>4</kbd></td><td>Save a control group / recall it</td></tr>
+  <tr><td>Double-click a ship</td><td>Select all your ships of the same class</td></tr>
+  <tr><td>Hover the sea, a ship or a town</td><td>Tooltip: name, captain, class, HP, owner</td></tr>
 </table>
+<p>Selected ships show their <b>dotted route</b>, a <b>destination ring</b>, a <b>facing arrow</b>, the <b>attack / guard / mission reticle</b> on the target, a <b>reload ring</b> that fills as the next broadside is ready, and a <b>reach ring</b> for the chosen ammunition (one hex for round / chain / grape, a wide dashed gold ring for the mortar).</p>
+
+<h2>What's new in 0.15 &mdash; &ldquo;Forts &amp; Stories&rdquo;</h2>
+<ul>
+  <li><b>Island structures</b> (neutral ones on every map, and ones you build): <b>Island fort</b> (120 gold, 80 wood &mdash; 2 guns firing at hostile ships within 3 hexes, sight 4), <b>Watchtower</b> (60 gold, 40 wood &mdash; wide sight 6, no guns), <b>Harbour</b> (90 gold, 70 wood &mdash; repairs your ships anchored beside it). Click an empty island beside one of your ships to build; bombard a neutral or enemy structure with ships beside it to capture it. Neutral forts fire at every ship that comes close!</li>
+  <li><b>Whirlpools</b> &mdash; ten swirling whirlpools per map: ships on them sail at 55 % speed.</li>
+  <li><b>Weather and trade wind</b> (lobby toggles; on in some story chapters): drifting <b>storm cells</b> slow ships (80 %) and reloads (1.2&times;) with rain, cloud shadows and harmless lightning and thunder; a turning <b>trade wind</b> gives +15 % speed with it and &minus;15 % against it, with a compass arrow top-right.</li>
+  <li><b>Story campaign &mdash; &ldquo;The Age of Booty&rdquo;</b>: 8 chapters for 1&ndash;6 captains (solo or co-op), each a fixed map with its own objectives, briefing card, captain dialogue with portraits, objective tracker and a chapter-complete card. Progress is saved in the browser. From <i>The First Watch</i> and <i>Bearing One Another's Burdens</i> through <i>A Strong Tower</i>, <i>Blessed Are the Peacemakers</i>, <i>The Old Has Gone</i> to <i>Grace Abounds</i> &mdash; stories of survival, repentance, absolution and friendship.</li>
+  <li>The lobby&rsquo;s <b>Voyage</b> row lets the host play any chapter together with friends.</li>
+</ul>
+
+<h2>What's new in 0.14 &mdash; &ldquo;Deep Water&rdquo;</h2>
+<ul>
+  <li><b>Three ship classes</b> in the Build row: <b>Sloop</b> (60 gold, 30 wood &mdash; fast, cheap scout, 1 gun port, +1 sight), <b>Brig</b> (90 gold, 60 wood &mdash; the classic all-rounder), <b>Galleon</b> (160 gold, 110 wood &mdash; slow heavy siege ship, 3 gun ports, tough hull). Father Time now sails a galleon and Baby New Year a sloop; each class has its own artwork.</li>
+  <li><b>Four kinds of ammunition</b> (keys <kbd>1</kbd>&ndash;<kbd>4</kbd> or the coloured Ammo row): <b>Round shot</b> (balanced); <b>Chain shot</b> (slows the struck ship for 6 seconds, weak against towns); <b>Grape shot</b> (hits every enemy ship beside the target); <b>Mortar</b> (lobs a shell 3 hexes &mdash; out-ranges town guns, smashes towns, cannot fire while moving, and lands where the target <i>was</i> so moving ships can dodge).</li>
+  <li><b>Classic rules in the lobby:</b> <b>Ships: classes / classic</b> and <b>Ammo: all types / round only</b>.</li>
+  <li><b>Visual detail pass:</b> per-ammo muzzle flashes and projectiles, mortar shockwave/fireball/smoke/scorch, sail shreds for chain shot, frost on slowed ships, ships that bob and heel into turns, towns that grow from palisade to snowy towers with faction banners, a capture ring and battle damage, cloud shadows and wind streaks on the sea, outlined damage numbers, class shapes on the minimap and a <b>High contrast</b> mode.</li>
+  <li><b>HUD:</b> captain portrait, class, upgrade pips, reload bar and Slowed readout on the ship card; Build buttons with class icons and prices; hold <b>Tab</b> for the scoreboard.</li>
+  <li><b>Sound:</b> new chain-shot, grape-shot, mortar and blast effects. Every gun port now flashes and booms (the first one used to fire silently).</li>
+  <li><b>Smarter AI:</b> buys sloops when poor and galleons when rich, and picks the right ammunition for the fight.</li>
+</ul>
+
+<h2>What's new in 0.13</h2>
+<ul>
+  <li><b>Alerts that find you:</b> when one of your towns is under attack, a ship is taking on water or is sunk, or you gain a treasure map, a banner appears at the top, a pulsing arrow points to it from the screen edge, the minimap pings and a warning horn sounds.</li>
+  <li><b>Hover tooltips</b> for ships, towns, missions and gifts, and a <b>mission tracker</b> chip (top right) showing the nearest maps, castaways and bottles with direction and distance.</li>
+  <li><b>Screen shake</b> on heavy hits, sinkings, captures and treasure digs (turn it off with <b>Reduce motion</b>).</li>
+  <li><b>Livelier seas:</b> wake foam and bow spray, town fires and capture bursts, ships that sink into the water, drifting highlights on the waves, softer fog edges, decluttered health bars when zoomed out, and an adaptive quality mode for slow devices.</li>
+  <li><b>Richer sound:</b> Master / Music / SFX volume sliders, a <b>battle layer</b> (war drums and low horn) that fades in during fights, new effects (alarm, incoming fireworks, sinking ship, treasure dig, gift opening), and clicking menu / HUD buttons.</li>
+  <li><b>Chatty captains (lobby option):</b> <b>Captains: Quiet / Normal / Chatty</b> &mdash; Chatty unlocks all the written lines (orders, attacks, hits, loot, upgrades, idle banter and every Father Time / Baby New Year line).</li>
+  <li><b>Smarter computer fleets:</b> they defend threatened towns, collect gifts and wrecks, avoid hopeless fights, retreat to the nearest friendly port and coordinate better on Hard.</li>
+  <li><b>Fair win rule for any number of fleets:</b> about 55 % of the map's towns (rounded, +1 per ally) for 20 seconds.</li>
+  <li><b>First-match hints:</b> a short, skippable tutorial strip (select and sail &rarr; upgrade or fortify &rarr; attack and capture &rarr; hold towns to win).</li>
+  <li><b>Post-match summary and Rematch:</b> time, castaways rescued, enemy ships sunk vs your losses, every team's towns held / needed, and a <b>Rematch</b> button with the same settings.</li>
+</ul>
 
 <h2>New Year on the seas</h2>
 <ul>

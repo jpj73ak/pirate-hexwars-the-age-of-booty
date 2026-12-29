@@ -7,10 +7,29 @@ import { shipSprites } from './art/ship';
 import { drawFireworks, drawSnow, giftBox, midnightClock, pine } from './art/festive';
 import { portrait } from './art/portrait';
 import { Rng } from './rng';
+import { serverUrl } from './net';
 
 export interface MenuActions {
-  create(name: string): void; join(name: string, code: string): void; start(): void; setCfg(c: Partial<LobbyCfg>): void; leave(): void; uiSize(delta: number): void;
+  create(name: string): void; join(name: string, code: string): void; start(): void; setCfg(c: Partial<LobbyCfg>): void; leave(): void; uiSize(delta: number): void; sound(name: string, vol?: number): void;
+  /** 0.15 story campaign screen (only drawn when provided by main.ts). */
+  story?: () => void;
 }
+/** One entry of GET /campaign: the public description of a story chapter. */
+export interface ChapEntry { key: string; order?: number; title: string; sub?: string; blurb?: string; brief?: string; objectives?: Array<[string, string, 0 | 1]>; unlocks?: string; ai?: number; humans_max?: number }
+
+/** Story chapters from GET /campaign, fetched once and cached for the page's lifetime (null = not available). */
+let chaps: ChapEntry[] | null = null, chapsAsked = false;
+function loadChapters() {
+  if (chapsAsked) return; chapsAsked = true;
+  try {
+    const q = new URLSearchParams(location.search).get('server');
+    const base = serverUrl(q).replace(/^ws/, 'http');
+    void fetch(`${base}/campaign`, { cache: 'no-store' }).then(r => r.ok ? r.json() as Promise<{ chapters?: ChapEntry[] }> : Promise.reject(new Error(String(r.status))))
+      .then(d => { chaps = Array.isArray(d.chapters) ? d.chapters.filter(c => !!c && typeof c.key === 'string' && typeof c.title === 'string') : null; })
+      .catch(() => { chaps = null; });
+  } catch { chaps = null; }
+}
+const chapKey = (c: Partial<LobbyCfg> | null | undefined) => (c?.chapter ?? '') || '';
 interface Hit { x: number; y: number; w: number; h: number; fn: () => void; label: string }
 
 export class Menu {
@@ -38,6 +57,7 @@ export class Menu {
     this.codeEl.addEventListener('input', () => { this.codeEl.value = this.codeEl.value.toUpperCase().replace(/[^A-Z]/g, ''); });
     this.nameEl.addEventListener('input', () => { this.nameEl.value = this.nameEl.value.replace(/[^A-Za-z0-9 _\-.']/g, ''); });
     document.body.appendChild(this.root);
+    loadChapters();
   }
   get name(): string { return (this.nameEl.value.trim() || 'Captain').slice(0, 16); }
   get code(): string { return this.codeEl.value.trim().toUpperCase(); }
@@ -51,7 +71,7 @@ export class Menu {
   }
   click(x: number, y: number): boolean {
     const px = x / this.u, py = y / this.u;
-    for (let i = this.hits.length - 1; i >= 0; i--) { const h = this.hits[i]!; if (px >= h.x && px <= h.x + h.w && py >= h.y && py <= h.y + h.h) { h.fn(); return true; } }
+    for (let i = this.hits.length - 1; i >= 0; i--) { const h = this.hits[i]!; if (px >= h.x && px <= h.x + h.w && py >= h.y && py <= h.y + h.h) { this.actions.sound('click', .55); h.fn(); return true; } }
     return false;
   }
   private btn(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, label: string, fn: () => void, o: { col?: RGB; big?: boolean; off?: boolean } = {}) {
@@ -66,7 +86,8 @@ export class Menu {
 
   draw(ctx: CanvasRenderingContext2D, vw: number, vh: number, dt: number) {
     this.t += dt; this.hits = [];
-    const need = this.screen === 'lobby' ? (this.lobby ? 422 + this.lobby.cfg.humans * 34 + (this.lobby.cfg.humans >= 2 ? 5 : 4) * 38 : 520) : 490 + this.listH();
+    const storyDy = this.actions.story ? 54 : 0;
+    const need = this.screen === 'lobby' ? (this.lobby ? this.lobbyNeed() : 520) : 490 + storyDy + this.listH();
     const u = clamp(clamp(Math.min(vw / 760, vh / need), .5, 1.15) * this.scale, .4, 2); this.u = u; const lw = vw / u, lh = vh / u; this.lw = lw; this.lh = lh;
     // animated sea backdrop with sailing ships
     const g = ctx.createLinearGradient(0, 0, 0, vh); g.addColorStop(0, '#1b5e8c'); g.addColorStop(1, '#082a4a'); ctx.fillStyle = g; ctx.fillRect(0, 0, vw, vh);
@@ -109,26 +130,27 @@ export class Menu {
   private placeInputs() {
     const show = this.screen === 'main'; this.nameEl.style.display = this.codeEl.style.display = show ? 'block' : 'none';
     if (!show) return;
-    const u = this.u, lw = this.lw, px = (lw / 2 - 220) * u, py = this.rowY * u;
+    const u = this.u, lw = this.lw, px = (lw / 2 - 220) * u, py = this.rowY * u, dy = this.actions.story ? 54 : 0;
     Object.assign(this.nameEl.style, { left: `${px}px`, top: `${py}px`, width: `${440 * u}px`, height: `${44 * u}px`, fontSize: `${Math.max(15, 20 * u)}px` });
-    Object.assign(this.codeEl.style, { left: `${(lw / 2 - 112) * u}px`, top: `${332 * u}px`, width: `${124 * u}px`, height: `${44 * u}px`, fontSize: `${Math.max(15, 22 * u)}px`, textAlign: 'center' });
+    Object.assign(this.codeEl.style, { left: `${(lw / 2 - 112) * u}px`, top: `${(332 + dy) * u}px`, width: `${124 * u}px`, height: `${44 * u}px`, fontSize: `${Math.max(15, 22 * u)}px`, textAlign: 'center' });
   }
   private rowY = 150;
   private drawMain(ctx: CanvasRenderingContext2D) {
-    const lw = this.lw, x = lw / 2 - 230, w = 460;
-    const ph = 322 + this.listH();
+    const lw = this.lw, x = lw / 2 - 230, w = 460, story = this.actions.story, dy = story ? 54 : 0;
+    const ph = 322 + dy + this.listH();
     rect(ctx, [8, 22, 38, 225], x - 20, 140, w + 40, ph, 0, 16); rect(ctx, [90, 150, 200], x - 20, 140, w + 40, ph, 2, 16);
     this.rowY = 178; this.txt(ctx, 'Your captain name', lw / 2 - 220, 170, { size: 14, col: [190, 210, 230] });
     this.btn(ctx, x, 242, w, 52, this.busy ? 'Connecting...' : 'Create a new game', () => this.actions.create(this.name), { col: [120, 230, 140], big: true, off: this.busy });
-    this.txt(ctx, 'or join a friend:', lw / 2, 326, { size: 14, col: [190, 210, 230], align: 'center' });
-    this.txt(ctx, 'Game code', lw / 2 - 220, 360, { size: 17, bold: true });
+    if (story) this.btn(ctx, x, 300, w, 46, 'Story: The Age of Booty', () => this.actions.story?.(), { col: [255, 190, 90], big: true });
+    this.txt(ctx, 'or join a friend:', lw / 2, 326 + dy, { size: 14, col: [190, 210, 230], align: 'center' });
+    this.txt(ctx, 'Game code', lw / 2 - 220, 360 + dy, { size: 17, bold: true });
     const codeOk = this.code.length === 4;
-    this.btn(ctx, x + 250, 328, 210, 52, 'Join', () => this.actions.join(this.name, this.code), { col: [255, 214, 90], off: this.busy || !codeOk });
-    if (this.status) { const lines = wrap(ctx, this.status, w); lines.forEach((l, i) => this.txt(ctx, l, lw / 2, 420 + i * 20, { size: 15, col: [255, 200, 140], align: 'center' })); }
-    else if (!this.games || this.games.length === 0) this.txt(ctx, this.games === null ? 'Ask the host for their 4-letter game code.' : 'No games waiting right now. Create one, or type a friend\'s code.', lw / 2, 424, { size: 14, col: [150, 175, 200], align: 'center' });
+    this.btn(ctx, x + 250, 328 + dy, 210, 52, 'Join', () => this.actions.join(this.name, this.code), { col: [255, 214, 90], off: this.busy || !codeOk });
+    if (this.status) { const lines = wrap(ctx, this.status, w); lines.forEach((l, i) => this.txt(ctx, l, lw / 2, 420 + dy + i * 20, { size: 15, col: [255, 200, 140], align: 'center' })); }
+    else if (!this.games || this.games.length === 0) this.txt(ctx, this.games === null ? 'Ask the host for their 4-letter game code.' : 'No games waiting right now. Create one, or type a friend\'s code.', lw / 2, 424 + dy, { size: 14, col: [150, 175, 200], align: 'center' });
     // Cut scenes are private to the owner: no menu buttons or share links here, and they no longer play in a match.
     // Standalone access is only via the direct ?cutscene=angels / ?cutscene=1 / ?cutscene=emmanuel URLs.
-    this.drawGames(ctx, x, w);
+    this.drawGames(ctx, x, w, 448 + dy);
     this.btn(ctx, lw - 214, this.lh - 52, 96, 34, 'Smaller', () => this.actions.uiSize(-.1)); this.btn(ctx, lw - 110, this.lh - 52, 96, 34, 'Larger', () => this.actions.uiSize(.1));
     this.txt(ctx, this.soundLocked ? 'Tap or press any key to turn the sound on   |   H in a game = controls   |   M = sound' : 'Press H in a game for the controls   |   M = sound on / off', lw / 2, this.lh - 20, { size: 13, col: this.soundLocked ? [255, 224, 130] : [130, 160, 190], align: 'center' });
   }
@@ -136,9 +158,9 @@ export class Menu {
   listH(): number { const n = this.games ? Math.min(this.games.length, 5) : 0; return n === 0 ? 0 : 28 + n * 50 + 8; }
 
   /** "Games waiting for captains": one row per open lobby, each with its own Join button. */
-  private drawGames(ctx: CanvasRenderingContext2D, x: number, w: number) {
+  private drawGames(ctx: CanvasRenderingContext2D, x: number, w: number, y0 = 448) {
     const g = this.games; if (!g || g.length === 0) return;
-    const shown = g.slice(0, 5); let y = 448;
+    const shown = g.slice(0, 5); let y = y0;
     this.txt(ctx, `GAMES WAITING FOR CAPTAINS${g.length > shown.length ? `  (${g.length} open)` : ''}`, x, y, { size: 13, bold: true, col: [130, 210, 255] });
     y += 12;
     for (const r of shown) {
@@ -156,10 +178,23 @@ export class Menu {
     this.txt(ctx, this.status || 'Connecting...', this.lw / 2, 280, { size: 24, bold: true, col: [255, 233, 160], align: 'center' });
     this.btn(ctx, this.lw / 2 - 110, 320, 220, 48, 'Cancel', () => this.actions.leave());
   }
+  private chapList(): ChapEntry[] | null { loadChapters(); return chaps && chaps.length ? chaps : null; }
+  /** Rows the lobby list draws (for panel height / auto-scale). */
+  private lobbyRowCount(cfg: LobbyCfg, host: boolean): number {
+    const chapOn = !!chapKey(cfg);
+    let n = host && this.chapList() ? 1 : 0;                       // Voyage row (host, chapters loaded)
+    if (chapOn) n += 4;                                              // Captains, chapter line, Chatter, Shown
+    else n += 9 + (cfg.humans >= 2 ? 1 : 0);                         // Captains, Computer, (Captains are), Shown, Difficulty, Chatter, Ships, Ammo, Weather, Wind
+    return n;
+  }
+  private lobbyNeed(): number {
+    const lb = this.lobby; if (!lb) return 520;
+    return 422 + lb.cfg.humans * 34 + this.lobbyRowCount(lb.cfg, lb.host === lb.you) * 38;
+  }
   private drawLobby(ctx: CanvasRenderingContext2D) {
     const lb = this.lobby, lw = this.lw; if (!lb) return;
     const x = lw / 2 - 260, w = 520, host = lb.host === lb.you, cfg = lb.cfg;
-    const rows = cfg.humans >= 2 ? 5 : 4, panelH = (256 + cfg.humans * 34 + 10 + rows * 38 + 6 + 50 + 30) - 128;
+    const rows = this.lobbyRowCount(cfg, host), panelH = 224 + cfg.humans * 34 + rows * 38;
     rect(ctx, [8, 22, 38, 225], x - 20, 128, w + 40, panelH, 0, 16); rect(ctx, [90, 150, 200], x - 20, 128, w + 40, panelH, 2, 16);
     this.txt(ctx, 'GAME CODE', lw / 2, 160, { size: 14, col: [190, 210, 230], align: 'center' });
     this.txt(ctx, lb.room.split('').join(' '), lw / 2, 214, { size: 56, bold: true, col: [255, 224, 130], align: 'center' });
@@ -173,20 +208,51 @@ export class Menu {
     const row = (label: string, value: string, minus: () => void, plus: () => void) => {
       this.txt(ctx, label, x, y + 22, { size: 15, col: [200, 215, 230] });
       if (host) { this.btn(ctx, x + w - 250, y, 36, 32, '<', minus); this.btn(ctx, x + w - 36, y, 36, 32, '>', plus); }
-      this.txt(ctx, value, x + w - (host ? 143 : 0), y + 22, { size: 15, bold: true, col: [255, 224, 130], align: host ? 'center' : 'right' }); y += 38;
+      this.txt(ctx, fit(ctx, value, 15, 170, true), x + w - (host ? 125 : 0), y + 22, { size: 15, bold: true, col: [255, 224, 130], align: host ? 'center' : 'right' }); y += 38;
     };
-    row('Captains (max)', `${cfg.humans}`, () => this.actions.setCfg({ humans: Math.max(1, cfg.humans - 1) }), () => this.actions.setCfg({ humans: Math.min(MAX_PLAYERS, cfg.humans + 1) }));
-    const minAi = cfg.humans === 1 ? 1 : 0, maxAi = MAX_PLAYERS - cfg.humans;
-    row('Computer fleets', cfg.ai === 0 ? 'none' : `${cfg.ai}`, () => this.actions.setCfg({ ai: Math.max(minAi, cfg.ai - 1) }), () => this.actions.setCfg({ ai: Math.min(maxAi, cfg.ai + 1) }));
-    if (cfg.humans >= 2) row('Captains are', cfg.allies ? 'allied (co-op)' : 'rivals', () => this.actions.setCfg({ allies: cfg.allies ? 0 : 1 }), () => this.actions.setCfg({ allies: cfg.allies ? 0 : 1 }));
-    row('Shown on the start page', cfg.listed === 0 ? 'private' : 'listed', () => this.actions.setCfg({ listed: cfg.listed === 0 ? 1 : 0 }), () => this.actions.setCfg({ listed: cfg.listed === 0 ? 1 : 0 }));
-    row('Difficulty', DIFFS[cfg.diff] ?? 'Easy', () => this.actions.setCfg({ diff: (cfg.diff + 2) % 3 }), () => this.actions.setCfg({ diff: (cfg.diff + 1) % 3 }));
+    const list = this.chapList(), chap = chapKey(cfg), chapRow = chap && list ? list.find(c => c.key === chap) ?? null : null, chapOn = !!chap;
+    if (host && list) {
+      const idx = list.findIndex(c => c.key === chap), cur = idx >= 0 ? idx + 1 : 0;
+      const pick = (i: number) => { const n = ((i % (list.length + 1)) + (list.length + 1)) % (list.length + 1); this.actions.setCfg({ chapter: n === 0 ? '' : list[n - 1]!.key }); };
+      row('Voyage', cur > 0 ? `Chapter ${cur} of ${list.length}` : (chap || 'Free play'), () => pick(cur - 1), () => pick(cur + 1));
+    }
+    const hmax = chapOn ? Math.max(1, Math.min(6, chapRow?.humans_max ?? Math.min(6, 8 - (chapRow?.ai ?? cfg.ai)))) : MAX_PLAYERS;
+    row('Captains (max)', `${cfg.humans}`, () => this.actions.setCfg({ humans: Math.max(1, cfg.humans - 1) }), () => this.actions.setCfg({ humans: Math.min(hmax, cfg.humans + 1) }));
+    const chat = cfg.chat ?? 1, chatName = chat === 0 ? 'Quiet' : chat === 2 ? 'Chatty' : 'Normal', chatRow = () => row('Chatter', `Captains: ${chatName}`, () => this.actions.setCfg({ chat: (chat + 2) % 3 }), () => this.actions.setCfg({ chat: (chat + 1) % 3 }));
+    const shownRow = () => row('Shown on the start page', cfg.listed === 0 ? 'private' : 'listed', () => this.actions.setCfg({ listed: cfg.listed === 0 ? 1 : 0 }), () => this.actions.setCfg({ listed: cfg.listed === 0 ? 1 : 0 }));
+    if (chapOn) {
+      // the chapter fixes fleets, difficulty, ships, ammo and weather: show its title/sub line instead of those rows
+      const title = chapRow?.title ?? chap, sub = chapRow?.sub ?? '';
+      this.txt(ctx, fit(ctx, title, 15, w, true), x, y + 16, { size: 15, bold: true, col: [255, 224, 130] });
+      if (sub) this.txt(ctx, fit(ctx, sub, 12, w), x, y + 32, { size: 12, col: [170, 195, 220] }); y += 38;
+      chatRow(); shownRow();
+    } else {
+      const minAi = cfg.humans === 1 ? 1 : 0, maxAi = MAX_PLAYERS - cfg.humans;
+      row('Computer fleets', cfg.ai === 0 ? 'none' : `${cfg.ai}`, () => this.actions.setCfg({ ai: Math.max(minAi, cfg.ai - 1) }), () => this.actions.setCfg({ ai: Math.min(maxAi, cfg.ai + 1) }));
+      if (cfg.humans >= 2) row('Captains are', cfg.allies ? 'allied (co-op)' : 'rivals', () => this.actions.setCfg({ allies: cfg.allies ? 0 : 1 }), () => this.actions.setCfg({ allies: cfg.allies ? 0 : 1 }));
+      shownRow();
+      row('Difficulty', DIFFS[cfg.diff] ?? 'Easy', () => this.actions.setCfg({ diff: (cfg.diff + 2) % 3 }), () => this.actions.setCfg({ diff: (cfg.diff + 1) % 3 }));
+      chatRow();
+      const shipcls = (cfg.shipcls ?? 1) === 0 ? 0 : 1, ammo = (cfg.ammo ?? 1) === 0 ? 0 : 1;
+      row('Ships', shipcls ? 'classes' : 'classic', () => this.actions.setCfg({ shipcls: shipcls ? 0 : 1 }), () => this.actions.setCfg({ shipcls: shipcls ? 0 : 1 }));
+      row('Ammo', ammo ? 'all types' : 'round only', () => this.actions.setCfg({ ammo: ammo ? 0 : 1 }), () => this.actions.setCfg({ ammo: ammo ? 0 : 1 }));
+      const wea = (cfg.weather ?? 0) ? 1 : 0, wnd = (cfg.wind ?? 0) ? 1 : 0;
+      row('Weather', wea ? 'on' : 'off', () => this.actions.setCfg({ weather: wea ? 0 : 1 }), () => this.actions.setCfg({ weather: wea ? 0 : 1 }));
+      row('Wind', wnd ? 'on' : 'off', () => this.actions.setCfg({ wind: wnd ? 0 : 1 }), () => this.actions.setCfg({ wind: wnd ? 0 : 1 }));
+    }
     if (host) this.btn(ctx, x, y + 6, w - 190, 50, 'Start the game!', () => this.actions.start(), { col: [120, 230, 140], big: true });
     else this.txt(ctx, 'Waiting for the host to start...', x + (w - 190) / 2, y + 38, { size: 17, bold: true, col: [255, 224, 130], align: 'center' });
     this.btn(ctx, x + w - 170, y + 6, 170, 50, 'Leave', () => this.actions.leave());
     if (this.status) this.txt(ctx, this.status, lw / 2, 128 + panelH + 46, { size: 14, col: [255, 200, 140], align: 'center' });
-    this.txt(ctx, `${cfg.ai} computer fleet${cfg.ai === 1 ? '' : 's'} will join; empty captain seats become computer fleets.`, lw / 2, 128 + panelH + 24, { size: 13, col: [130, 160, 190], align: 'center' });
+    this.txt(ctx, chapOn ? `The chapter sets the fleets, rules and weather (${cfg.ai} computer fleet${cfg.ai === 1 ? '' : 's'}).` : `${cfg.ai} computer fleet${cfg.ai === 1 ? '' : 's'} will join; empty captain seats become computer fleets.`, lw / 2, 128 + panelH + 24, { size: 13, col: [130, 160, 190], align: 'center' });
   }
+}
+
+function fit(ctx: CanvasRenderingContext2D, s: string, size: number, maxW: number, bold = false): string {
+  ctx.font = `${bold ? 'bold ' : ''}${size}px system-ui, -apple-system, 'Segoe UI', sans-serif`;
+  if (ctx.measureText(s).width <= maxW) return s;
+  let t = s; while (t.length > 2 && ctx.measureText(`${t}..`).width > maxW) t = t.slice(0, -1);
+  return `${t}..`;
 }
 
 function wrap(ctx: CanvasRenderingContext2D, s: string, maxW: number): string[] {
