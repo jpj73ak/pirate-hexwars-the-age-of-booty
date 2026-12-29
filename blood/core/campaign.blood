@@ -1,0 +1,457 @@
+namespace booty.core
+
+// Story campaign data ported from booty/campaign.py (0.15 "Forts & Stories").
+// Static chapter data only: sim owns runtime Objective/Scenario progress.
+
+/// The play order of the campaign.
+pub const CHAPTER_ORDER: [str; 8] = ["ch1", "ch2", "ch3", "ch4", "ch5", "ch6", "ch7", "ch8"]
+
+/// One chapter objective (Python dict id/type/need/text/optional). `kind` is the Python `type`:
+/// capture, hold, dig, rescue, sink, discover or defend.
+@derive(Eq, Show)
+pub struct ChapterObjective {
+    pub id: str
+    pub kind: str
+    pub need: u32
+    pub text: str
+    pub optional: bool
+}
+
+/// One story line. Exactly one of `at` (timed, seconds) or `on` (trigger: start, capture, dig,
+/// rescue, sink or obj) is set. `n` is the count for capture/dig/rescue/sink triggers; `id` is
+/// the objective id for `on == Some("obj")`.
+@derive(Eq, Show)
+pub struct ChapterLine {
+    pub at: Option<f64>
+    pub on: Option<str>
+    pub n: Option<u32>
+    pub id: Option<str>
+    pub who: str
+    pub text: str
+}
+
+/// A full campaign chapter (booty/campaign.py CHAPTERS[key]).
+@derive(Eq, Show)
+pub struct Chapter {
+    pub key: str
+    pub title: str
+    pub sub: str
+    pub blurb: str
+    pub brief: str
+    pub seed: u64
+    pub ai: u32
+    pub diff: u32
+    pub weather: u32
+    pub wind: u32
+    pub shipcls: u32
+    pub ammo: u32
+    pub gold: u32
+    pub wood: u32
+    pub ships: Vec<ShipClass>
+    pub objectives: Vec<ChapterObjective>
+    pub lose: str
+    pub lines: Vec<ChapterLine>
+    pub unlocks: str
+}
+
+/// One public objective row of chapter_meta: [id, text, optional] (optional is 0 or 1).
+@derive(Eq, Show)
+pub struct MetaObjective {
+    pub id: str
+    pub text: str
+    pub optional: u32
+}
+
+/// The public description of a chapter (safe to send to clients: no story lines, no seed).
+/// `order` is None from chapter_meta() and Some(1..8) in catalog().
+@derive(Eq, Show)
+pub struct ChapterMeta {
+    pub key: str
+    pub title: str
+    pub sub: str
+    pub blurb: str
+    pub brief: str
+    pub objectives: Vec<MetaObjective>
+    pub unlocks: str
+    pub ai: u32
+    pub humans_max: u32
+    pub order: Option<u32>
+}
+
+priv fn build_ch1() -> Chapter {
+    let ships = Vec.with_capacity<ShipClass>(3)
+    ships.push(ShipClass.Brig)
+    ships.push(ShipClass.Brig)
+    ships.push(ShipClass.Brig)
+    let objectives = Vec.with_capacity<ChapterObjective>(1)
+    objectives.push(ChapterObjective { id: "watch", kind: "capture", need: 2, text: "Capture 2 towns", optional: false })
+    let lines = Vec.with_capacity<ChapterLine>(6)
+    lines.push(ChapterLine { at: .Some(0.5), on: .None, n: .None, id: .None, who: "Old Maggie Flint", text: "Easy now, captain. Calm sea and a kind dawn. Let's keep a good watch together." })
+    lines.push(ChapterLine { at: .Some(1.6), on: .None, n: .None, id: .None, who: "Old Maggie Flint", text: "Sail your ships close to a port and fire till she strikes her colors, then move in to raise your flag." })
+    lines.push(ChapterLine { at: .Some(2.8), on: .None, n: .None, id: .None, who: "Blackheart Dredge", text: "Blue sails on my horizon? Come and take a harbor if ye've the nerve, young captain!" })
+    lines.push(ChapterLine { at: .None, on: .Some("capture"), n: .Some(1), id: .None, who: "Old Maggie Flint", text: "Ha! One harbor flies your colors. A steady hand on the wheel already." })
+    lines.push(ChapterLine { at: .None, on: .Some("capture"), n: .Some(2), id: .None, who: "Old Maggie Flint", text: "Two ports! Well kept, captain. A faithful watch blesses every ship in the fleet." })
+    lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("watch"), who: "Old Maggie Flint", text: "That's the watch kept. Rest easy tonight - tomorrow we sail into rougher weather." })
+    Chapter {
+        key: "ch1", title: "The First Watch", sub: "Learn the helm with Old Maggie Flint",
+        blurb: "A calm dawn, a wise old mentor, and two harbors waiting for a steady hand. Every voyage of faith begins with a faithful first watch.",
+        brief: "Welcome aboard, captain! Old Maggie Flint has sailed these waters for forty years, and today she is teaching you the ropes. Sail your three brigs out and capture two towns for the fleet: fire on a port until she strikes her colors, then move in close to raise your flag. Stay near your ships, keep a weather eye on the horizon, and remember that a good watch is a gift to the whole crew. 'Unless the Lord watches over the city, the watchmen stand guard in vain.' (Psalm 127:1)",
+        seed: 1501, ai: 1, diff: 0, weather: 0, wind: 0, shipcls: 0, ammo: 0,
+        gold: 120, wood: 80,
+        ships: ships, objectives: objectives, lose: "no_towns", lines: lines,
+        unlocks: "Unlocks: Chapter 2 - Bearing One Another's Burdens",
+    }
+}
+
+priv fn build_ch2() -> Chapter {
+    let ships = Vec.with_capacity<ShipClass>(3)
+    ships.push(ShipClass.Brig)
+    ships.push(ShipClass.Brig)
+    ships.push(ShipClass.Sloop)
+    let objectives = Vec.with_capacity<ChapterObjective>(2)
+    objectives.push(ChapterObjective { id: "stand", kind: "defend", need: 75, text: "Keep every home port for 75 seconds", optional: false })
+    objectives.push(ChapterObjective { id: "relief", kind: "capture", need: 1, text: "Capture 1 town", optional: false })
+    let lines = Vec.with_capacity<ChapterLine>(6)
+    lines.push(ChapterLine { at: .Some(0.6), on: .None, n: .None, id: .None, who: "Old Maggie Flint", text: "Storm's coming fast, captain! Keep the home harbor ours and stand by one another." })
+    lines.push(ChapterLine { at: .Some(1.8), on: .None, n: .None, id: .None, who: "Old Maggie Flint", text: "Dark clouds slow a ship and foul her reload. Slip around the squall if ye can, and mind your shot!" })
+    lines.push(ChapterLine { at: .Some(2.9), on: .None, n: .None, id: .None, who: "Blackheart Dredge", text: "Hide behind the weather all ye like. Red sails will be at yer door by supper!" })
+    lines.push(ChapterLine { at: .None, on: .Some("capture"), n: .Some(1), id: .None, who: "Old Maggie Flint", text: "A new port for the fleet! That'll teach 'em to plague honest sailors." })
+    lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("stand"), who: "Old Maggie Flint", text: "The home harbor held! Seventy-five seconds and not a plank lost." })
+    lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("relief"), who: "Old Maggie Flint", text: "Relief has come, and it came on our sails. Bear one another's burdens - that's the whole of it." })
+    Chapter {
+        key: "ch2", title: "Bearing One Another's Burdens", sub: "Hold the home harbor through the storm",
+        blurb: "A squall has swept in over the bay, and a raider fleet means to starve the home harbor out. Stand fast together until the weather breaks.",
+        brief: "Storm clouds are rolling across the bay and the enemy means to cut us off. Keep every home port in friendly hands for a full 75 seconds, and take one town for the fleet while you are at it. Inside a storm your ships slow down and their guns reload more slowly, so give the black clouds a wide berth when you can. No sailor stands this watch alone: bear one another's burdens, and so fulfill the law of Christ. (Galatians 6:2)",
+        seed: 1502, ai: 1, diff: 1, weather: 1, wind: 0, shipcls: 1, ammo: 1,
+        gold: 110, wood: 80,
+        ships: ships, objectives: objectives, lose: "no_towns", lines: lines,
+        unlocks: "Unlocks: Chapter 3 - Where Your Treasure Is",
+    }
+}
+
+priv fn build_ch3() -> Chapter {
+    let ships = Vec.with_capacity<ShipClass>(3)
+    ships.push(ShipClass.Brig)
+    ships.push(ShipClass.Brig)
+    ships.push(ShipClass.Sloop)
+    let objectives = Vec.with_capacity<ChapterObjective>(2)
+    objectives.push(ChapterObjective { id: "hoards", kind: "dig", need: 2, text: "Dig up 2 treasure hoards", optional: false })
+    objectives.push(ChapterObjective { id: "port", kind: "capture", need: 1, text: "Capture 1 town", optional: false })
+    let lines = Vec.with_capacity<ChapterLine>(8)
+    lines.push(ChapterLine { at: .Some(0.6), on: .None, n: .None, id: .None, who: "Lucky Pim", text: "Ha! Treasure, captain! Old maps never lie... well, hardly ever. Let's dig two hoards before the others wake up." })
+    lines.push(ChapterLine { at: .Some(1.9), on: .None, n: .None, id: .None, who: "Lucky Pim", text: "Feel that wind? Run with it and yer sails sing. Fight it and ye may as well row." })
+    lines.push(ChapterLine { at: .Some(3.0), on: .None, n: .None, id: .None, who: "One-Eye Gruff", text: "Gold's a cruel master, friends. Best leave the digging to them as can fight for it!" })
+    lines.push(ChapterLine { at: .None, on: .Some("dig"), n: .Some(1), id: .None, who: "Lucky Pim", text: "A chest! Shiny and honest. One more, captain!" })
+    lines.push(ChapterLine { at: .None, on: .Some("dig"), n: .Some(2), id: .None, who: "Lucky Pim", text: "Two hoards! Now that's a fair wage for a day's sail." })
+    lines.push(ChapterLine { at: .None, on: .Some("capture"), n: .Some(1), id: .None, who: "Old Maggie Flint", text: "A town for the fleet too! Wealth is a fine servant and a poor master, captain." })
+    lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("hoards"), who: "Lucky Pim", text: "The hoards are ours! Still, the best treasure is the crew that shares the sailing." })
+    lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("port"), who: "Old Maggie Flint", text: "Town and treasure both. Keep your heart set on what lasts, captain." })
+    Chapter {
+        key: "ch3", title: "Where Your Treasure Is", sub: "Race for buried treasure on the turning wind",
+        blurb: "Rumors of buried chests are flying across the bay, and every fleet wants the lion's share. Follow the maps, dig two hoards, and take a town while you are at it.",
+        brief: "Buried chests are turning up on these islands, and every fleet wants the lion's share. Follow the treasure map markers to dig up two hoards, and capture one town for the fleet on your way. The trade wind turns slowly across the bay - run before it and your ships fly, fight against it and they crawl. So mind where your heart is set: where your treasure is, there your heart will be also. (Matthew 6:21)",
+        seed: 1503, ai: 1, diff: 1, weather: 0, wind: 1, shipcls: 1, ammo: 1,
+        gold: 100, wood: 70,
+        ships: ships, objectives: objectives, lose: "no_towns", lines: lines,
+        unlocks: "Unlocks: Chapter 4 - The Least of These",
+    }
+}
+
+priv fn build_ch4() -> Chapter {
+    let ships = Vec.with_capacity<ShipClass>(3)
+    ships.push(ShipClass.Brig)
+    ships.push(ShipClass.Brig)
+    ships.push(ShipClass.Sloop)
+    let objectives = Vec.with_capacity<ChapterObjective>(2)
+    objectives.push(ChapterObjective { id: "castaways", kind: "rescue", need: 3, text: "Rescue 3 castaways", optional: false })
+    objectives.push(ChapterObjective { id: "shelter", kind: "hold", need: 2, text: "Hold 2 towns at once", optional: false })
+    let lines = Vec.with_capacity<ChapterLine>(7)
+    lines.push(ChapterLine { at: .Some(0.6), on: .None, n: .None, id: .None, who: "Dr. Ines Vale", text: "Captain! Wreckage in the swells and crews on the rocks. Sail close and we'll haul them aboard!" })
+    lines.push(ChapterLine { at: .Some(1.8), on: .None, n: .None, id: .None, who: "Dr. Ines Vale", text: "Every soul ye pull from the sea joins yer fleet with a ship of her own. Three, if the storm allows." })
+    lines.push(ChapterLine { at: .Some(3.0), on: .None, n: .None, id: .None, who: "Scarlett Vex", text: "Castaways? Let the sea keep what it's taken, sweetheart. There's towns to win!" })
+    lines.push(ChapterLine { at: .None, on: .Some("rescue"), n: .Some(1), id: .None, who: "Dr. Ines Vale", text: "There - warm blankets and dry powder. One soul safe. Two more, captain!" })
+    lines.push(ChapterLine { at: .None, on: .Some("rescue"), n: .Some(3), id: .None, who: "Dr. Ines Vale", text: "Three crews saved! They'll speak your name kindly in every port on this coast." })
+    lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("shelter"), who: "Old Maggie Flint", text: "Two towns in friendly hands. Now every rescued sailor has a roof and a fire." })
+    lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("castaways"), who: "Dr. Ines Vale", text: "All three safe. Whatever ye do for the least of these, captain, ye do for the One who made the sea." })
+    Chapter {
+        key: "ch4", title: "The Least of These", sub: "Rescue storm castaways and shelter them well",
+        blurb: "A storm has scattered three friendly crews onto the rocks. Pull them from the water, bring them home, and hold two towns together.",
+        brief: "A squall has wrecked three friendly ships along the coast, and their crews are clinging to the rocks. Sail close to a castaway to pull them aboard - every rescued captain joins your fleet with a ship of their own. Rescue three castaways, and hold two towns at once so there is a safe harbor to bring them home to. The storm still slows ships and reloads alike, and the wind is turning, so choose your course with care. Whatever you did for one of the least of these, you did for me. (Matthew 25:40)",
+        seed: 1504, ai: 1, diff: 1, weather: 1, wind: 1, shipcls: 1, ammo: 1,
+        gold: 110, wood: 80,
+        ships: ships, objectives: objectives, lose: "no_towns", lines: lines,
+        unlocks: "Unlocks: Chapter 5 - A Strong Tower",
+    }
+}
+
+priv fn build_ch5() -> Chapter {
+    let ships = Vec.with_capacity<ShipClass>(3)
+    ships.push(ShipClass.Brig)
+    ships.push(ShipClass.Galleon)
+    ships.push(ShipClass.Sloop)
+    let objectives = Vec.with_capacity<ChapterObjective>(2)
+    objectives.push(ChapterObjective { id: "ports", kind: "capture", need: 2, text: "Capture 2 towns", optional: false })
+    objectives.push(ChapterObjective { id: "raiders", kind: "sink", need: 2, text: "Sink 2 enemy ships", optional: false })
+    let lines = Vec.with_capacity<ChapterLine>(8)
+    lines.push(ChapterLine { at: .Some(0.6), on: .None, n: .None, id: .None, who: "Barnaby Crook", text: "Raiders comin', captain. Time we put some stone between them and our harbor." })
+    lines.push(ChapterLine { at: .Some(1.8), on: .None, n: .None, id: .None, who: "Cutter Bramwell", text: "Build on the home island: a fort to fight, a watchtower to watch, a harbour to mend. Costs coin, saves hulls." })
+    lines.push(ChapterLine { at: .Some(3.0), on: .None, n: .None, id: .None, who: "Blackheart Dredge", text: "Hide behind yer walls if it comforts ye! We'll see how they hold in a gale of iron!" })
+    lines.push(ChapterLine { at: .None, on: .Some("capture"), n: .Some(1), id: .None, who: "Barnaby Crook", text: "One port down. Good timber, good stone, and nobody got hurt that needn't." })
+    lines.push(ChapterLine { at: .None, on: .Some("sink"), n: .Some(1), id: .None, who: "Cutter Bramwell", text: "Struck her colors and sent her down. That's one raider fewer." })
+    lines.push(ChapterLine { at: .None, on: .Some("sink"), n: .Some(2), id: .None, who: "Barnaby Crook", text: "Two sunk! The raiders are pulling back. A strong tower holds when the storm is loudest." })
+    lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("ports"), who: "Old Maggie Flint", text: "Two towns flying our flag, and now a stout wall beside the home harbor. Run to the Lord, captain, and ye shall be safe." })
+    lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("raiders"), who: "Barnaby Crook", text: "The raid is broken! Proverbs was right - a strong tower is a mighty good neighbor." })
+    Chapter {
+        key: "ch5", title: "A Strong Tower", sub: "Raise a fort beside the home island",
+        blurb: "Raiders are prowling the coast of the home island. Raise an island fort or watchtower of your own, take two towns, and send two enemy ships to the bottom.",
+        brief: "Word has come that the raiders are coming for our islands, so it is time to raise some stone. On your home island, build an island fort (120 gold, 80 wood) to keep the raiders off your harbor, or a watchtower (60 gold, 40 wood) to spot them early and a harbour (90 gold, 70 wood) to patch your ships. Capture two towns and sink two enemy ships to break the raid. The name of the Lord is a strong tower; the righteous run to it and are safe. (Proverbs 18:10)",
+        seed: 1505, ai: 1, diff: 1, weather: 0, wind: 1, shipcls: 1, ammo: 1,
+        gold: 160, wood: 120,
+        ships: ships, objectives: objectives, lose: "no_towns", lines: lines,
+        unlocks: "Unlocks: Chapter 6 - Blessed Are the Peacemakers",
+    }
+}
+
+priv fn build_ch6() -> Chapter {
+    let ships = Vec.with_capacity<ShipClass>(3)
+    ships.push(ShipClass.Brig)
+    ships.push(ShipClass.Brig)
+    ships.push(ShipClass.Sloop)
+    let objectives = Vec.with_capacity<ChapterObjective>(2)
+    objectives.push(ChapterObjective { id: "anchorage", kind: "hold", need: 3, text: "Hold 3 towns at once", optional: false })
+    objectives.push(ChapterObjective { id: "treaty", kind: "capture", need: 3, text: "Capture 3 towns", optional: false })
+    let lines = Vec.with_capacity<ChapterLine>(7)
+    lines.push(ChapterLine { at: .Some(0.6), on: .None, n: .None, id: .None, who: "Old Maggie Flint", text: "Look at 'em squabble - Red and Violet at each other's throats over a few harbors." })
+    lines.push(ChapterLine { at: .Some(1.5), on: .None, n: .None, id: .None, who: "Blackheart Dredge", text: "Those violet dogs think these waters are theirs! Stand aside, Blue, and watch us settle it!" })
+    lines.push(ChapterLine { at: .Some(2.3), on: .None, n: .None, id: .None, who: "Lady Amethyst", text: "Settle it? You can barely steer, Dredge. The bay belongs to whoever holds three towns!" })
+    lines.push(ChapterLine { at: .Some(3.0), on: .None, n: .None, id: .None, who: "Old Maggie Flint", text: "Hold three towns at once and capture three, captain. And if friends sail with ye, hail them and make peace - a team of friends beats two lonely crews." })
+    lines.push(ChapterLine { at: .None, on: .Some("capture"), n: .Some(3), id: .None, who: "Old Maggie Flint", text: "Three towns taken, and the quarrelling crews are running low on powder and words." })
+    lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("anchorage"), who: "Lady Amethyst", text: "Three harbors held at once, and Blue still sails straight. Perhaps there's a better way to settle a bay." })
+    lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("treaty"), who: "Blackheart Dredge", text: "Peace, then, Lady Amethyst - and peace with you, Blue. Blessed are the peacemakers, for they shall be called children of God." })
+    Chapter {
+        key: "ch6", title: "Blessed Are the Peacemakers", sub: "Make peace between two quarrelling fleets",
+        blurb: "Red and violet fleets are fighting over the same bay, and both are spoiling for a fight. Hold three towns at once, capture three, and prove there is a better way.",
+        brief: "Two rival fleets are quarrelling over these waters, and both are spoiling for a fight. Hold three towns at once and capture three in all to steady the bay and bring the quarrel to an end. If friends sail with you, send them a hail and make peace with the Right of Parley - one team of friends is stronger than two lonely crews. Storms are drifting through as well, so keep clear of the clouds when you can. Blessed are the peacemakers, for they will be called children of God. (Matthew 5:9)",
+        seed: 1506, ai: 2, diff: 1, weather: 1, wind: 0, shipcls: 1, ammo: 1,
+        gold: 120, wood: 90,
+        ships: ships, objectives: objectives, lose: "no_towns", lines: lines,
+        unlocks: "Unlocks: Chapter 7 - The Old Has Gone",
+    }
+}
+
+priv fn build_ch7() -> Chapter {
+    let ships = Vec.with_capacity<ShipClass>(3)
+    ships.push(ShipClass.Brig)
+    ships.push(ShipClass.Brig)
+    ships.push(ShipClass.Galleon)
+    let objectives = Vec.with_capacity<ChapterObjective>(3)
+    objectives.push(ChapterObjective { id: "home", kind: "defend", need: 60, text: "Keep every home port for 60 seconds", optional: false })
+    objectives.push(ChapterObjective { id: "towns", kind: "capture", need: 2, text: "Capture 2 towns", optional: false })
+    objectives.push(ChapterObjective { id: "sunk", kind: "sink", need: 3, text: "Sink 3 enemy ships", optional: false })
+    let lines = Vec.with_capacity<ChapterLine>(8)
+    lines.push(ChapterLine { at: .Some(0.6), on: .None, n: .None, id: .None, who: "Old Maggie Flint", text: "New Year's Eve, captain! Father Time and the baby year have each raised a fleet to race us across the bay." })
+    lines.push(ChapterLine { at: .Some(1.6), on: .None, n: .None, id: .None, who: "Father Time", text: "Tick-tock, captain! Keep your harbor sixty seconds and prove the old year can't rush you." })
+    lines.push(ChapterLine { at: .Some(2.4), on: .None, n: .None, id: .None, who: "Baby New Year", text: "And sink three ships! Out with the old, out with the old!" })
+    lines.push(ChapterLine { at: .Some(3.0), on: .None, n: .None, id: .None, who: "Old Maggie Flint", text: "Mind the winter squall and the turning wind. Let the old year go, captain - the new one is already coming." })
+    lines.push(ChapterLine { at: .None, on: .Some("capture"), n: .Some(2), id: .None, who: "Old Maggie Flint", text: "Two towns! The new year's looking brighter all the time." })
+    lines.push(ChapterLine { at: .None, on: .Some("sink"), n: .Some(3), id: .None, who: "Father Time", text: "Three of mine down... aye, my hour is nearly spent. Well sailed, captain!" })
+    lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("home"), who: "Baby New Year", text: "Sixty seconds safe! The new year's off to a good start!" })
+    lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("sunk"), who: "Old Maggie Flint", text: "The old has gone and the new has come! Happy New Year, captain - sail on in hope." })
+    Chapter {
+        key: "ch7", title: "The Old Has Gone", sub: "Outlast Father Time and Baby New Year in the winter storm",
+        blurb: "New Year's Eve, and Father Time and Baby New Year have each raised a fleet to race you across the winter bay. Keep the home harbor, take two towns, and outlast the old year.",
+        brief: "It is New Year's Eve on the bay, and Father Time and Baby New Year are each leading a fleet against you. Keep every home port in friendly hands for 60 seconds, capture two towns, and sink three enemy ships to see the new year in. Winter storms drift across the water and the wind is turning, so mind the clouds and run before the tempest. If anyone is in Christ, the new creation has come: the old has gone, the new is here! (2 Corinthians 5:17)",
+        seed: 1507, ai: 2, diff: 1, weather: 1, wind: 1, shipcls: 1, ammo: 1,
+        gold: 130, wood: 100,
+        ships: ships, objectives: objectives, lose: "no_towns", lines: lines,
+        unlocks: "Unlocks: Chapter 8 - Grace Abounds",
+    }
+}
+
+priv fn build_ch8() -> Chapter {
+    let ships = Vec.with_capacity<ShipClass>(3)
+    ships.push(ShipClass.Galleon)
+    ships.push(ShipClass.Brig)
+    ships.push(ShipClass.Brig)
+    let objectives = Vec.with_capacity<ChapterObjective>(2)
+    objectives.push(ChapterObjective { id: "crown", kind: "hold", need: 5, text: "Hold 5 towns at once", optional: false })
+    objectives.push(ChapterObjective { id: "keep", kind: "defend", need: 90, text: "Keep every home port for 90 seconds", optional: false })
+    let lines = Vec.with_capacity<ChapterLine>(8)
+    lines.push(ChapterLine { at: .Some(0.6), on: .None, n: .None, id: .None, who: "Old Maggie Flint", text: "Here it is, captain - one last free-for-all for the whole bay. Every sail, every fort, every squall." })
+    lines.push(ChapterLine { at: .Some(1.6), on: .None, n: .None, id: .None, who: "Blackheart Dredge", text: "I've chased ye across half the sea, Blue... and ye never once answered hate with hate." })
+    lines.push(ChapterLine { at: .Some(2.4), on: .None, n: .None, id: .None, who: "Lucky Pim", text: "Hold five towns and keep the home harbor ninety seconds! And raise a fort or two while ye're at it - they're worth their weight in gold." })
+    lines.push(ChapterLine { at: .Some(3.0), on: .None, n: .None, id: .None, who: "Father Time", text: "Time for one more round before the bells! Give it everything ye've got, sailors!" })
+    lines.push(ChapterLine { at: .None, on: .Some("capture"), n: .Some(3), id: .None, who: "Old Maggie Flint", text: "Three towns! Keep sailing steady, captain - grace carries a fleet further than fury." })
+    lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("keep"), who: "Old Maggie Flint", text: "The home harbor stands! Ninety seconds of storms and still our flag flies." })
+    lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("crown"), who: "Blackheart Dredge", text: "Five towns... I've done dark deeds in these waters, captain, and ye answered with kindness. Forgive me, and I'll sail a better course." })
+    lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("crown"), who: "Old Maggie Flint", text: "Neither do I condemn ye, old friend - go, and sail a new one. Grace abounds! Thank ye for playing The Age of Booty!" })
+    Chapter {
+        key: "ch8", title: "Grace Abounds", sub: "One last free-for-all for the whole bay",
+        blurb: "Every fleet, every fort, every squall and wind in the bay, all at once for one last race. Hold five towns and keep the home harbor ninety seconds - and hear good news before the bells ring.",
+        brief: "This is it, captain: every fleet in the bay, every fort and tower, storms and turning winds, all at once for one last free-for-all. Hold five towns at once and keep every home port in friendly hands for 90 seconds to win the day. Raise forts and watchtowers where they will do the most good, choose your shot from round, chain, grape and mortar, and keep friends close. Here is a trustworthy saying, worthy of full acceptance: Christ Jesus came into the world to save sinners - of whom I am the foremost. (1 Timothy 1:15)",
+        seed: 1508, ai: 2, diff: 2, weather: 1, wind: 1, shipcls: 1, ammo: 1,
+        gold: 160, wood: 120,
+        ships: ships, objectives: objectives, lose: "no_towns", lines: lines,
+        unlocks: "Unlocks: The Age of Booty - thank you for playing!",
+    }
+}
+
+
+priv fn meta_ch1(order: Option<u32>) -> ChapterMeta {
+    let objectives = Vec.with_capacity<MetaObjective>(1)
+    objectives.push(MetaObjective { id: "watch", text: "Capture 2 towns", optional: 0 })
+    ChapterMeta {
+        key: "ch1", title: "The First Watch", sub: "Learn the helm with Old Maggie Flint",
+        blurb: "A calm dawn, a wise old mentor, and two harbors waiting for a steady hand. Every voyage of faith begins with a faithful first watch.",
+        brief: "Welcome aboard, captain! Old Maggie Flint has sailed these waters for forty years, and today she is teaching you the ropes. Sail your three brigs out and capture two towns for the fleet: fire on a port until she strikes her colors, then move in close to raise your flag. Stay near your ships, keep a weather eye on the horizon, and remember that a good watch is a gift to the whole crew. 'Unless the Lord watches over the city, the watchmen stand guard in vain.' (Psalm 127:1)",
+        objectives: objectives, unlocks: "Unlocks: Chapter 2 - Bearing One Another's Burdens", ai: 1, humans_max: 6, order: order,
+    }
+}
+
+priv fn meta_ch2(order: Option<u32>) -> ChapterMeta {
+    let objectives = Vec.with_capacity<MetaObjective>(2)
+    objectives.push(MetaObjective { id: "stand", text: "Keep every home port for 75 seconds", optional: 0 })
+    objectives.push(MetaObjective { id: "relief", text: "Capture 1 town", optional: 0 })
+    ChapterMeta {
+        key: "ch2", title: "Bearing One Another's Burdens", sub: "Hold the home harbor through the storm",
+        blurb: "A squall has swept in over the bay, and a raider fleet means to starve the home harbor out. Stand fast together until the weather breaks.",
+        brief: "Storm clouds are rolling across the bay and the enemy means to cut us off. Keep every home port in friendly hands for a full 75 seconds, and take one town for the fleet while you are at it. Inside a storm your ships slow down and their guns reload more slowly, so give the black clouds a wide berth when you can. No sailor stands this watch alone: bear one another's burdens, and so fulfill the law of Christ. (Galatians 6:2)",
+        objectives: objectives, unlocks: "Unlocks: Chapter 3 - Where Your Treasure Is", ai: 1, humans_max: 6, order: order,
+    }
+}
+
+priv fn meta_ch3(order: Option<u32>) -> ChapterMeta {
+    let objectives = Vec.with_capacity<MetaObjective>(2)
+    objectives.push(MetaObjective { id: "hoards", text: "Dig up 2 treasure hoards", optional: 0 })
+    objectives.push(MetaObjective { id: "port", text: "Capture 1 town", optional: 0 })
+    ChapterMeta {
+        key: "ch3", title: "Where Your Treasure Is", sub: "Race for buried treasure on the turning wind",
+        blurb: "Rumors of buried chests are flying across the bay, and every fleet wants the lion's share. Follow the maps, dig two hoards, and take a town while you are at it.",
+        brief: "Buried chests are turning up on these islands, and every fleet wants the lion's share. Follow the treasure map markers to dig up two hoards, and capture one town for the fleet on your way. The trade wind turns slowly across the bay - run before it and your ships fly, fight against it and they crawl. So mind where your heart is set: where your treasure is, there your heart will be also. (Matthew 6:21)",
+        objectives: objectives, unlocks: "Unlocks: Chapter 4 - The Least of These", ai: 1, humans_max: 6, order: order,
+    }
+}
+
+priv fn meta_ch4(order: Option<u32>) -> ChapterMeta {
+    let objectives = Vec.with_capacity<MetaObjective>(2)
+    objectives.push(MetaObjective { id: "castaways", text: "Rescue 3 castaways", optional: 0 })
+    objectives.push(MetaObjective { id: "shelter", text: "Hold 2 towns at once", optional: 0 })
+    ChapterMeta {
+        key: "ch4", title: "The Least of These", sub: "Rescue storm castaways and shelter them well",
+        blurb: "A storm has scattered three friendly crews onto the rocks. Pull them from the water, bring them home, and hold two towns together.",
+        brief: "A squall has wrecked three friendly ships along the coast, and their crews are clinging to the rocks. Sail close to a castaway to pull them aboard - every rescued captain joins your fleet with a ship of their own. Rescue three castaways, and hold two towns at once so there is a safe harbor to bring them home to. The storm still slows ships and reloads alike, and the wind is turning, so choose your course with care. Whatever you did for one of the least of these, you did for me. (Matthew 25:40)",
+        objectives: objectives, unlocks: "Unlocks: Chapter 5 - A Strong Tower", ai: 1, humans_max: 6, order: order,
+    }
+}
+
+priv fn meta_ch5(order: Option<u32>) -> ChapterMeta {
+    let objectives = Vec.with_capacity<MetaObjective>(2)
+    objectives.push(MetaObjective { id: "ports", text: "Capture 2 towns", optional: 0 })
+    objectives.push(MetaObjective { id: "raiders", text: "Sink 2 enemy ships", optional: 0 })
+    ChapterMeta {
+        key: "ch5", title: "A Strong Tower", sub: "Raise a fort beside the home island",
+        blurb: "Raiders are prowling the coast of the home island. Raise an island fort or watchtower of your own, take two towns, and send two enemy ships to the bottom.",
+        brief: "Word has come that the raiders are coming for our islands, so it is time to raise some stone. On your home island, build an island fort (120 gold, 80 wood) to keep the raiders off your harbor, or a watchtower (60 gold, 40 wood) to spot them early and a harbour (90 gold, 70 wood) to patch your ships. Capture two towns and sink two enemy ships to break the raid. The name of the Lord is a strong tower; the righteous run to it and are safe. (Proverbs 18:10)",
+        objectives: objectives, unlocks: "Unlocks: Chapter 6 - Blessed Are the Peacemakers", ai: 1, humans_max: 6, order: order,
+    }
+}
+
+priv fn meta_ch6(order: Option<u32>) -> ChapterMeta {
+    let objectives = Vec.with_capacity<MetaObjective>(2)
+    objectives.push(MetaObjective { id: "anchorage", text: "Hold 3 towns at once", optional: 0 })
+    objectives.push(MetaObjective { id: "treaty", text: "Capture 3 towns", optional: 0 })
+    ChapterMeta {
+        key: "ch6", title: "Blessed Are the Peacemakers", sub: "Make peace between two quarrelling fleets",
+        blurb: "Red and violet fleets are fighting over the same bay, and both are spoiling for a fight. Hold three towns at once, capture three, and prove there is a better way.",
+        brief: "Two rival fleets are quarrelling over these waters, and both are spoiling for a fight. Hold three towns at once and capture three in all to steady the bay and bring the quarrel to an end. If friends sail with you, send them a hail and make peace with the Right of Parley - one team of friends is stronger than two lonely crews. Storms are drifting through as well, so keep clear of the clouds when you can. Blessed are the peacemakers, for they will be called children of God. (Matthew 5:9)",
+        objectives: objectives, unlocks: "Unlocks: Chapter 7 - The Old Has Gone", ai: 2, humans_max: 6, order: order,
+    }
+}
+
+priv fn meta_ch7(order: Option<u32>) -> ChapterMeta {
+    let objectives = Vec.with_capacity<MetaObjective>(3)
+    objectives.push(MetaObjective { id: "home", text: "Keep every home port for 60 seconds", optional: 0 })
+    objectives.push(MetaObjective { id: "towns", text: "Capture 2 towns", optional: 0 })
+    objectives.push(MetaObjective { id: "sunk", text: "Sink 3 enemy ships", optional: 0 })
+    ChapterMeta {
+        key: "ch7", title: "The Old Has Gone", sub: "Outlast Father Time and Baby New Year in the winter storm",
+        blurb: "New Year's Eve, and Father Time and Baby New Year have each raised a fleet to race you across the winter bay. Keep the home harbor, take two towns, and outlast the old year.",
+        brief: "It is New Year's Eve on the bay, and Father Time and Baby New Year are each leading a fleet against you. Keep every home port in friendly hands for 60 seconds, capture two towns, and sink three enemy ships to see the new year in. Winter storms drift across the water and the wind is turning, so mind the clouds and run before the tempest. If anyone is in Christ, the new creation has come: the old has gone, the new is here! (2 Corinthians 5:17)",
+        objectives: objectives, unlocks: "Unlocks: Chapter 8 - Grace Abounds", ai: 2, humans_max: 6, order: order,
+    }
+}
+
+priv fn meta_ch8(order: Option<u32>) -> ChapterMeta {
+    let objectives = Vec.with_capacity<MetaObjective>(2)
+    objectives.push(MetaObjective { id: "crown", text: "Hold 5 towns at once", optional: 0 })
+    objectives.push(MetaObjective { id: "keep", text: "Keep every home port for 90 seconds", optional: 0 })
+    ChapterMeta {
+        key: "ch8", title: "Grace Abounds", sub: "One last free-for-all for the whole bay",
+        blurb: "Every fleet, every fort, every squall and wind in the bay, all at once for one last race. Hold five towns and keep the home harbor ninety seconds - and hear good news before the bells ring.",
+        brief: "This is it, captain: every fleet in the bay, every fort and tower, storms and turning winds, all at once for one last free-for-all. Hold five towns at once and keep every home port in friendly hands for 90 seconds to win the day. Raise forts and watchtowers where they will do the most good, choose your shot from round, chain, grape and mortar, and keep friends close. Here is a trustworthy saying, worthy of full acceptance: Christ Jesus came into the world to save sinners - of whom I am the foremost. (1 Timothy 1:15)",
+        objectives: objectives, unlocks: "Unlocks: The Age of Booty - thank you for playing!", ai: 2, humans_max: 6, order: order,
+    }
+}
+
+/// CHAPTERS[key]: the full chapter data (seed, rules, objectives, lines). None for unknown keys.
+pub fn chapter(key: str) -> Option<Chapter> {
+    match key {
+        "ch1" => .Some(build_ch1()),
+        "ch2" => .Some(build_ch2()),
+        "ch3" => .Some(build_ch3()),
+        "ch4" => .Some(build_ch4()),
+        "ch5" => .Some(build_ch5()),
+        "ch6" => .Some(build_ch6()),
+        "ch7" => .Some(build_ch7()),
+        "ch8" => .Some(build_ch8()),
+        _ => .None,
+    }
+}
+
+/// chapter_meta(key): the public chapter description (no seed, no lines), order = None.
+pub fn chapter_meta(key: str) -> Option<ChapterMeta> {
+    match key {
+        "ch1" => .Some(meta_ch1(.None)),
+        "ch2" => .Some(meta_ch2(.None)),
+        "ch3" => .Some(meta_ch3(.None)),
+        "ch4" => .Some(meta_ch4(.None)),
+        "ch5" => .Some(meta_ch5(.None)),
+        "ch6" => .Some(meta_ch6(.None)),
+        "ch7" => .Some(meta_ch7(.None)),
+        "ch8" => .Some(meta_ch8(.None)),
+        _ => .None,
+    }
+}
+
+/// catalog(): every chapter in play order, each with order = Some(1..8).
+pub fn catalog() -> Vec<ChapterMeta> {
+    let out = Vec.with_capacity<ChapterMeta>(8)
+    let i: u64 = 0
+    while i < 8 {
+        match chapter_meta(CHAPTER_ORDER[i].clone()) {
+            .Some(m) => out.push(ChapterMeta { order: .Some(i.to_u32() + 1), ..m }),
+            .None => {}
+        }
+        i += 1
+    }
+    out
+}
+
+/// CHAPTER_ORDER[i] cloned, or "" past the end.
+pub fn chapter_key_at(i: u64) -> str {
+    if i < 8 { CHAPTER_ORDER[i].clone() } else { "" }
+}
+
+pub fn chapter_exists(key: str) -> bool {
+    match key {
+        "ch1" => true,
+        "ch2" => true,
+        "ch3" => true,
+        "ch4" => true,
+        "ch5" => true,
+        "ch6" => true,
+        "ch7" => true,
+        "ch8" => true,
+        _ => false,
+    }
+}

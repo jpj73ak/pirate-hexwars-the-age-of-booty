@@ -1,0 +1,263 @@
+namespace booty.sim
+
+test "commands_with_extreme_values_do_not_trap" {
+    let cfg = booty.core.Cfg { humans: 2, ai: 2, diff: 1, ..booty.core.Cfg.new() }
+    let w = World.new(cfg, 5, 999, .None)
+    let f = w.human_f[0]
+    let foe: u32 = w.ais.keys()[0]
+    let sid0 = if w.ships.len() > 0 { w.ships[0].sid } else { 1 }
+    let bad_hex = booty.core.Hex { q: -9999, r: 9999 }
+    let big_hex = booty.core.Hex { q: 2147483647, r: -2147483647 }
+    let nan = 0.0 / 0.0
+    let inf = 1.0 / 0.0
+    // non-human faction: every command is ignored
+    let ship_count = w.ships.len()
+    let town_count = w.towns.len()
+    assert w.apply(Cmd.Smart { f: foe, sids: [sid0], x: 10.0, y: 10.0 }) == CmdOutcome.None
+    assert w.apply(Cmd.Move { f: foe, sids: [sid0], h: big_hex }) == CmdOutcome.None
+    assert w.apply(Cmd.Patrol { f: foe, sids: [sid0], x: 1.0, y: 1.0 }) == CmdOutcome.None
+    assert w.apply(Cmd.Stop { f: foe, sids: [sid0] }) == CmdOutcome.None
+    assert w.apply(Cmd.Dock { f: foe, sids: [sid0] }) == CmdOutcome.None
+    assert w.apply(Cmd.Upgrade { f: foe, sids: [sid0], kind: .Sails }) == CmdOutcome.None
+    assert w.apply(Cmd.Build { f: foe, town: .Some(99999), kind: .Galleon }) == CmdOutcome.None
+    assert w.apply(Cmd.Ammo { f: foe, sids: [sid0], kind: .Mortar }) == CmdOutcome.None
+    assert w.apply(Cmd.BuildStruct { f: foe, kind: .Fort, h: bad_hex }) == CmdOutcome.None
+    assert w.apply(Cmd.Fortify { f: foe, town: 99999 }) == CmdOutcome.None
+    assert w.apply(Cmd.Parley { f: foe, target: .Some(99999) }) == CmdOutcome.None
+    assert w.apply(Cmd.ParleyAnswer { f: foe, accept: true }) == CmdOutcome.None
+    assert w.apply(Cmd.Break { f: foe }) == CmdOutcome.None
+    assert w.apply(Cmd.Hail { f: foe, sid: 999999 }) == CmdOutcome.None
+    assert w.apply(Cmd.CutsceneNext { f: foe }) == CmdOutcome.None
+    assert w.ships.len() == ship_count && w.towns.len() == town_count
+    // unknown faction ids
+    assert w.apply(Cmd.Stop { f: 99999, sids: [sid0] }) == CmdOutcome.None
+    // human faction with junk values: must not trap and must not corrupt the world
+    let _ = w.apply(Cmd.Smart { f: f, sids: [], x: 0.0, y: 0.0 })
+    let _ = w.apply(Cmd.Smart { f: f, sids: [999999], x: 0.0, y: 0.0 })
+    let _ = w.apply(Cmd.Smart { f: f, sids: [sid0], x: nan, y: 0.0 })
+    let _ = w.apply(Cmd.Smart { f: f, sids: [sid0], x: inf, y: -inf })
+    let _ = w.apply(Cmd.Smart { f: f, sids: [sid0], x: 1e12, y: -1e12 })
+    let _ = w.apply(Cmd.Move { f: f, sids: [sid0], h: bad_hex })
+    let _ = w.apply(Cmd.Move { f: f, sids: [sid0], h: big_hex })
+    let _ = w.apply(Cmd.Patrol { f: f, sids: [sid0], x: nan, y: nan })
+    let _ = w.apply(Cmd.Patrol { f: f, sids: [sid0], x: 1e9, y: 1e9 })
+    let _ = w.apply(Cmd.Build { f: f, town: .Some(99999), kind: .Galleon })
+    let _ = w.apply(Cmd.Fortify { f: f, town: 99999 })
+    let _ = w.apply(Cmd.BuildStruct { f: f, kind: .Fort, h: bad_hex })
+    let _ = w.apply(Cmd.BuildStruct { f: f, kind: .Tower, h: big_hex })
+    let _ = w.apply(Cmd.Parley { f: f, target: .Some(99999) })
+    let _ = w.apply(Cmd.ParleyAnswer { f: f, accept: true })
+    let _ = w.apply(Cmd.Hail { f: f, sid: 999999 })
+    let _ = w.apply(Cmd.CutsceneNext { f: f })
+    let n_before = w.ships.len()
+    let i: u32 = 0
+    while i < 60 {
+        w.update(1.0 / 30.0)
+        let _ev = w.pop_events()
+        i += 1
+    }
+    assert w.ships.len() >= n_before
+    for s in w.ships { assert w.grid.cells.contains(s.hex) }
+}
+
+test "hand_to_ai_keeps_fleet_active" {
+    let cfg = booty.core.Cfg { humans: 2, ai: 1, diff: 1, ..booty.core.Cfg.new() }
+    let w = World.new(cfg, 8, 999, .None)
+    let f = w.human_f[1]
+    let _ = w.pop_events()
+    w.hand_to_ai(f)
+    assert w.ais.contains(f)
+    let log0 = w.pop_events()
+    let saw_log = false
+    for e in log0 {
+        if e.kind() == "log" {
+            match e { .Log { text, .. } => { if text.contains("captain has left") { saw_log = true } }, _ => {} }
+        }
+    }
+    assert saw_log
+    let sid: u64 = 0
+    let first_sid: u64 = 0
+    for s in w.ships { if s.faction == f { first_sid = s.sid; break } }
+    sid = first_sid
+    assert w.apply(Cmd.Stop { f: f, sids: [sid] }) == CmdOutcome.None
+    let t: u32 = 0
+    while t < 1800 {
+        w.update(1.0 / 30.0)
+        let _ = w.pop_events()
+        t += 1
+    }
+    assert w.time > 59.0
+    for s in w.ships { assert w.grid.cells.contains(s.hex) }
+}
+
+test "event_buffer_is_capped_at_6000" {
+    let cfg = booty.core.Cfg { humans: 1, ai: 1, ..booty.core.Cfg.new() }
+    let w = World.new(cfg, 5, 999, .None)
+    let _ = w.pop_events()
+    let i: u32 = 0
+    while i < 6005 {
+        w.log("x", booty.core.Rgb { r: 1, g: 2, b: 3 })
+        i += 1
+    }
+    // Python: if len(self.events) > 6000: del self.events[:3000]
+    assert w.events.len() == 3005
+    let ev = w.pop_events()
+    assert ev.len() == 3005
+    assert w.events.len() == 0
+}
+
+test "ship_goal_matches_order_mode" {
+    let cfg = booty.core.Cfg { humans: 1, ai: 1, diff: 1, ..booty.core.Cfg.new() }
+    let w = World.new(cfg, 5, 999, .None)
+    let f = w.human_f[0]
+    let si = first_ship_of(w, f)
+    assert w.ship_goal(si.to_u32()) is .None
+    let ti: u64 = 0
+    let nt = w.towns.len()
+    let neutral_i: u64 = 0
+    let nfound = false
+    while ti < nt {
+        if w.towns[ti].owner == booty.core.NEUTRAL { neutral_i = ti; nfound = true; break }
+        ti += 1
+    }
+    assert nfound
+    // attack target
+    w.ships[si].mode = .Some(.Attack)
+    w.ships[si].atk = .Some(Target.Town(neutral_i.to_u32()))
+    assert w.ship_goal(si.to_u32()) == .Some(w.towns[neutral_i].pos)
+    // guard target (own town)
+    let own_i = first_town_of(w, f)
+    w.ships[si].mode = .Some(.Guard)
+    w.ships[si].guard = .Some(own_i)
+    assert w.ship_goal(si.to_u32()) == .Some(w.towns[own_i.to_u64()].pos)
+    // quest target
+    w.ships[si].mode = .Some(.Quest)
+    w.ships[si].quest = .Some(0)
+    assert w.ship_goal(si.to_u32()) == .Some(w.missions[0].pos)
+    // patrol has no goal
+    w.ships[si].mode = .Some(.Patrol)
+    assert w.ship_goal(si.to_u32()) is .None
+}
+
+priv fn first_town_of(w: World, f: u32) -> u32 {
+    let i: u64 = 0
+    while i < w.towns.len() {
+        if w.towns[i].owner == f { return i.to_u32() }
+        i += 1
+    }
+    0
+}
+
+test "four_humans_and_parley_chain" {
+    let cfg = booty.core.Cfg { humans: 4, ai: 0, diff: 1, ..booty.core.Cfg.new() }
+    let w = World.new(cfg, 8, 999, .None)
+    assert w.human_f.len() == 4
+    assert w.ais.len() == 0
+    let a = w.human_f[0]
+    let b = w.human_f[1]
+    let c = w.human_f[2]
+    let _d = w.human_f[3]
+    meet(mut w, a, b)
+    let _ = w.apply(Cmd.Parley { f: a, target: .Some(b) })
+    let _ = w.apply(Cmd.ParleyAnswer { f: b, accept: true })
+    assert w.same_team(a, b)
+    meet(mut w, a, c)
+    let _ = w.apply(Cmd.Parley { f: c, target: .None })
+    assert w.pending.keys().len() == 1
+    let ans = w.pending.keys()[0]
+    let _ = w.apply(Cmd.ParleyAnswer { f: ans, accept: true })
+    assert w.same_team(a, c)
+    let _ = w.apply(Cmd.Break { f: b })
+    let _ = w.apply(Cmd.Break { f: b })
+    assert w.hostile(b, a) || w.hostile(b, c)
+}
+
+priv fn meet(mut w: World, x: u32, y: u32) {
+    let sx = first_ship_of(w, x)
+    let xhex = w.ships[sx].hex
+    let nb = xhex
+    for n in booty.core.nbrs(xhex) { if w.grid.walkable(n) { nb = n; break } }
+    let ns = w.ships.len()
+    let j: u64 = 0
+    while j < ns {
+        if w.ships[j].faction == y {
+            w.ships[j].hex = nb
+            w.ships[j].pos = booty.core.hex_center(nb)
+        }
+        j += 1
+    }
+}
+
+test "ai_fleets_not_commandable" {
+    let cfg = booty.core.Cfg { humans: 1, ai: 2, ..booty.core.Cfg.new() }
+    let w = World.new(cfg, 8, 999, .None)
+    let ai_f = w.ais.keys()[0]
+    let si: u64 = 0
+    let ns = w.ships.len()
+    let k: u64 = 0
+    while k < ns {
+        if w.ships[k].faction == ai_f { si = k; break }
+        k += 1
+    }
+    let sid = w.ships[si].sid
+    assert w.apply(Cmd.Stop { f: ai_f, sids: [sid] }) == CmdOutcome.None
+}
+
+test "event_kinds_and_team_filter" {
+    let p: (f64, f64) = (10.0, 20.0)
+    let col = booty.core.Rgb { r: 1, g: 2, b: 3 }
+    assert Event.Muzzle { pos: p, toward: p, to: p, dur: 0.55, firework: 0, ammo: .Round }.kind() == "muzzle"
+    assert Event.Splash { pos: p, big: false, ammo: .Some(.Grape) }.kind() == "splash"
+    assert Event.Splash { pos: p, big: false, ammo: .None }.kind() == "splash"
+    assert Event.Impact { pos: p, ammo: .Mortar, big: 1 }.kind() == "impact"
+    assert Event.Shake { pos: p, amt: 14 }.kind() == "shake"
+    assert Event.Sunk { pos: p, sid: 3, n: 26 }.kind() == "sunk"
+    assert Event.Spark { pos: p, n: 14, col: col }.kind() == "spark"
+    assert Event.Snd { pos: .Some(p), n: "boom", vol: 1.0, team: .All }.kind() == "snd"
+    assert Event.Capture { pos: p, faction: 0 }.kind() == "capture"
+    assert Event.Alert { pos: p, a: "town", text: "x", col: col, team: 0 }.kind() == "alert"
+    assert Event.Log { pos: .None, text: "x", col: col, team: .All }.kind() == "log"
+    assert Event.Floaty { pos: p, text: "x", col: col, small: false }.kind() == "floaty"
+    assert Event.Discover { pos: p, team: 0 }.kind() == "discover"
+    assert Event.Bark { pos: p, sid: 1, text: "x", teams: [0, 1] }.kind() == "bark"
+    assert Event.MissionDone { pos: p }.kind() == "mission_done"
+    assert Event.Gift { pos: p, faction: 0 }.kind() == "gift"
+    assert Event.Fireworks { pos: p, n: 22 }.kind() == "fireworks"
+    assert Event.Lightning { pos: p }.kind() == "lightning"
+    assert Event.Order { pos: p, col: col, team: 0 }.kind() == "order"
+    assert Event.Obj { id: "o1", prog: 1, need: 2, done: 0, team: 0 }.kind() == "obj"
+    assert Event.Story { pos: .None, who: "W", text: "t", col: col, team: 0 }.kind() == "story"
+    assert Event.Ally { new: 0, old: 1 }.kind() == "ally"
+    assert Event.Break { old: 0, teams: [1, 2] }.kind() == "break"
+    assert Event.Won { team: 0 }.kind() == "won"
+    assert Event.CutStart { dur: 1.0, ckind: "xmas" }.kind() == "cut_start"
+    assert Event.CutEnd.kind() == "cut_end"
+    // positions
+    assert Event.Muzzle { pos: p, toward: p, to: p, dur: 0.55, firework: 0, ammo: .Round }.pos_opt() == .Some(p)
+    assert Event.CutEnd.pos_opt() is .None
+    assert Event.Obj { id: "o1", prog: 1, need: 2, done: 0, team: 0 }.pos_opt() is .None
+    // team filter
+    assert Event.Snd { pos: .None, n: "horn", vol: 1.0, team: .One(2) }.team_ok(2)
+    assert !Event.Snd { pos: .None, n: "horn", vol: 1.0, team: .One(2) }.team_ok(3)
+    assert Event.Snd { pos: .None, n: "horn", vol: 1.0, team: .Many([2, 3]) }.team_ok(3)
+    assert !Event.Snd { pos: .None, n: "horn", vol: 1.0, team: .Many([2, 3]) }.team_ok(0)
+    assert Event.Snd { pos: .None, n: "horn", vol: 1.0, team: .All }.team_ok(0)
+    assert Event.Bark { pos: p, sid: 1, text: "x", teams: [0, 1] }.team_ok(1)
+    assert !Event.Bark { pos: p, sid: 1, text: "x", teams: [0, 1] }.team_ok(2)
+    assert !Event.Alert { pos: p, a: "town", text: "x", col: col, team: 0 }.team_ok(1)
+    assert Event.Log { pos: .None, text: "x", col: col, team: .All }.team_ok(1)
+    // world.log emits a public log event
+    let w = World.new(booty.core.Cfg { humans: 1, ai: 1, ..booty.core.Cfg.new() }, 5, 999, .None)
+    let _ = w.pop_events()
+    w.log("hello", col)
+    let ev = w.pop_events()
+    assert ev.len() == 1
+    match ev[0] {
+        .Log { text, col: c, team, .. } => {
+            assert text == "hello"
+            assert c == col
+            assert team == TeamFilter.All
+        }
+        _ => assert false
+    }
+}

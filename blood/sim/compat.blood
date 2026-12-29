@@ -1,0 +1,188 @@
+namespace booty.sim
+
+// Adapter layer around booty.core tables and helpers.
+
+@derive(Show) pub struct ClassRow {
+    pub name: str
+    pub hull: f64
+    pub speed: f64
+    pub ports: i32
+    pub arm: f64
+    pub vis: i32
+    pub dmg: f64
+    pub cost_g: i64
+    pub cost_w: i64
+}
+
+@derive(Show) pub struct AmmoRow {
+    pub name: str
+    pub reload: f64
+    pub rng: i32
+    pub ship: f64
+    pub town: f64
+    pub slow: f64
+    pub splash: f64
+    pub splash_r: i32
+    pub moving: bool
+    pub dur: f64
+}
+
+@derive(Show) pub struct StructRow {
+    pub name: str
+    pub cost_g: i64
+    pub cost_w: i64
+    pub hp: f64
+    pub range: i32
+    pub balls: u32
+    pub dmg: f64
+    pub reload: f64
+    pub vision: i32
+}
+
+@derive(Copy, Eq, Show) pub struct DiffRow {
+    pub income: f64
+    pub dmg: f64
+    pub speed: f64
+    pub react: f64
+    pub ships: u32
+    pub buy: f64
+    pub upg: f64
+    pub hp: f64
+    pub maxships: u32
+}
+
+pub fn cls_key(k: booty.core.ShipClass) -> view str { match k { .Sloop => "sloop", .Brig => "brig", .Galleon => "galleon" } }
+pub fn ammo_key(k: booty.core.AmmoKind) -> view str { match k { .Round => "round", .Chain => "chain", .Grape => "grape", .Mortar => "mortar" } }
+pub fn struct_key(k: booty.core.StructKind) -> view str { match k { .Fort => "fort", .Tower => "tower", .Dock => "dock" } }
+pub fn upgrade_key(k: booty.core.UpgradeKind) -> view str { match k { .Sails => "sails", .Cannons => "cannons", .Hull => "hull" } }
+pub fn terrain_key(k: booty.core.Terrain) -> view str { match k { .Sea => "sea", .Island => "island", .Reef => "reef", .Wreck => "wreck", .Town => "town" } }
+pub fn town_kind_key(k: booty.core.TownKind) -> view str { match k { .Home => "home", .Port => "port", .Lair => "lair" } }
+
+pub fn class_row(k: booty.core.ShipClass) -> ClassRow {
+    let i = booty.core.class_info(k)
+    ClassRow { name: i.name.clone(), hull: i.hull, speed: i.speed, ports: i.ports, arm: i.arm, vis: i.vis, dmg: i.dmg,
+               cost_g: i.cost.0.to_i64(), cost_w: i.cost.1.to_i64() }
+}
+
+pub fn ammo_row(k: booty.core.AmmoKind) -> AmmoRow {
+    let i = booty.core.ammo_info(k)
+    AmmoRow { name: i.name.clone(), reload: i.reload, rng: i.rng, ship: i.ship, town: i.town, slow: i.slow,
+              splash: i.splash, splash_r: i.splash_r, moving: i.moving, dur: i.dur }
+}
+
+pub fn struct_row(k: booty.core.StructKind) -> StructRow {
+    let i = booty.core.struct_info(k)
+    StructRow { name: i.name.clone(), cost_g: i.cost.0.to_i64(), cost_w: i.cost.1.to_i64(), hp: i.hp.to_f64(),
+                range: i.range, balls: i.balls.to_u32(), dmg: i.dmg.to_f64(), reload: i.reload, vision: i.vision }
+}
+
+pub fn diff_row(diff: u32) -> DiffRow {
+    let d = booty.core.diff_info(diff)
+    DiffRow { income: d.income, dmg: d.dmg, speed: d.speed, react: d.react, ships: d.ships,
+              buy: d.buy, upg: d.upg, hp: d.hp, maxships: d.maxships }
+}
+
+pub fn home_positions(n: u32) -> Vec<(f64, f64)> {
+    booty.core.homes(n.to_u64())
+}
+
+// ------------------------------------------------------------------ core data adapters
+pub fn fcol(f: u32) -> booty.core.Rgb { booty.core.fcol(f) }
+pub fn fname(f: u32) -> str { booty.core.fname(f) }
+pub fn fleet_name(f: u32) -> str { booty.core.fleet_name(f) }
+
+pub fn captain_for(faction: u32, idx: u32) -> booty.core.Captain {
+    booty.core.captain(std.num.clamp(faction, 0u32, 7u32), idx.to_u64())
+}
+
+pub fn rescued_captain(i: u32) -> booty.core.Captain {
+    booty.core.rescued(i.to_u64())
+}
+
+pub fn holiday_captain(i: u32) -> booty.core.Captain {
+    booty.core.holiday(i.to_u64())
+}
+
+pub fn holiday_count() -> u32 { booty.core.holiday_count().to_u32() }
+pub fn is_holiday_name(name: str) -> bool { booty.core.is_holiday_name(name) }
+
+pub fn holiday_ship(name: str) -> Option<str> { booty.core.holiday_ship(name) }
+
+pub fn ship_name_for(faction: u32, idx: u32) -> str {
+    booty.core.ship_name(faction, idx.to_u64())
+}
+
+pub fn rescued_ship_name(i: u32) -> str {
+    booty.core.rescued_ship_name(i.to_u64())
+}
+
+pub fn bark_lines(name: str, arch: str, ev: str) -> Vec<str> {
+    booty.core.bark_lines(name, arch, ev)
+}
+
+/// Python `rng.choice(lines)` for owned strings (lines: Vec<str>).
+pub fn choose_line(mut rng: booty.core.Rng, lines: Vec<str>) -> Option<str> {
+    let n = lines.len()
+    if n == 0 { return .None }
+    let i = rng.randrange(n)
+    .Some(lines[i].clone())
+}
+
+pub fn ascii_lower(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    for c in s.chars() {
+        if c >= 65 && c <= 90 {
+            out.push_byte((c + 32).to_u8())
+        } else if c <= 255 {
+            out.push_byte(c.to_u8())
+        }
+    }
+    out.into_str_lossy()
+}
+
+pub fn ascii_upper(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len())
+    for c in s.chars() {
+        if c >= 97 && c <= 122 {
+            out.push_byte((c - 32).to_u8())
+        } else if c <= 255 {
+            out.push_byte(c.to_u8())
+        }
+    }
+    out.into_str_lossy()
+}
+
+/// Python round(x) (banker's rounding) to int.
+pub fn py_round_int(x: f64) -> i64 {
+    std.f64.round_ties_even(x).to_i64()
+}
+
+/// Python float `%` (result has the sign of the divisor).
+pub fn py_mod(x: f64, m: f64) -> f64 {
+    x - m * std.f64.floor(x / m)
+}
+
+/// Insert `x` at `at` (clamped to the end), keeping order. Never fails.
+pub fn vec_insert_at<T>(mut v: Vec<T>, at: u64, move x: T) {
+    v.push(x)
+    let last = v.len() - 1
+    let lim = if at > last { last } else { at }
+    let j = last
+    while j > lim {
+        v.swap(j, j - 1)
+        j -= 1
+    }
+}
+
+/// A finite world point in a range where hex math cannot overflow (net.py sanitises to
+/// -200..WORLD_W/H+200; this wider bound keeps direct `World.apply` callers safe too).
+pub const PT_LIMIT: f64 = 1000000.0
+pub fn safe_pt(x: f64, y: f64) -> Option<(f64, f64)> {
+    if !std.f64.is_finite(x) || !std.f64.is_finite(y) { return .None }
+    if std.f64.abs(x) > PT_LIMIT || std.f64.abs(y) > PT_LIMIT { return .None }
+    .Some((x, y))
+}
+
+pub fn dist(a: (f64, f64), b: (f64, f64)) -> f64 {
+    std.f64.hypot(a.0 - b.0, a.1 - b.1)
+}

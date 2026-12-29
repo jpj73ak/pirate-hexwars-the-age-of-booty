@@ -1,0 +1,114 @@
+namespace booty.sim
+
+priv fn cfg1(diff: u32) -> booty.core.Cfg {
+    booty.core.Cfg { humans: 1, ai: 1, diff: diff, ..booty.core.Cfg.new() }
+}
+
+priv fn cfg_humans2() -> booty.core.Cfg {
+    booty.core.Cfg { humans: 2, ai: 0, diff: 1, ..booty.core.Cfg.new() }
+}
+
+priv fn run_cfg(cfg: booty.core.Cfg, seed: u64, secs: f64) -> World {
+    let w = World.new(cfg, seed, 424242, .None)
+    let n = (secs * 30.0).to_u64()
+    let i: u64 = 0
+    while i < n {
+        w.update(1.0 / 30.0)
+        let _ = w.pop_events()
+        if w.winner is .Some(_) { break }
+        i += 1
+    }
+    w
+}
+
+priv fn event_kinds(evs: Vec<Event>, k: str) -> u32 {
+    let n: u32 = 0
+    for e in evs { if e.kind() == k { n += 1 } }
+    n
+}
+
+priv fn find_hex(w: World, min_dist_from: booty.core.Hex, d: i32) -> Option<booty.core.Hex> {
+    let keys = w.grid.cells.keys()
+    for h in keys {
+        if w.grid.walkable(h) && booty.core.hdist(h, min_dist_from) >= d { return .Some(h) }
+    }
+    .None
+}
+
+priv fn far_hex(w: World, from: booty.core.Hex, d: i32) -> booty.core.Hex {
+    find_hex(w, from, d) ?? from
+}
+
+priv fn first_walkable(w: World) -> booty.core.Hex {
+    let keys = w.grid.cells.keys()
+    for h in keys { if w.grid.walkable(h) { return h } }
+    booty.core.Hex { q: 0, r: 0 }
+}
+
+priv fn pick_island(w: World, min_town: i32) -> (Option<booty.core.Hex>, Option<booty.core.Hex>) {
+    let keys = w.grid.cells.keys()
+    for h in keys {
+        let c = w.grid.cells.lookup(h) ?? booty.core.Terrain.Sea
+        if !(c is .Island) || w.struct_at(h) is .Some(_) { continue }
+        for n in booty.core.nbrs(h) {
+            if w.grid.walkable(n) {
+                let ok = for t in w.towns { if booty.core.hdist(n, t.hex) < min_town { break false } } else { true }
+                if ok { return (.Some(h), .Some(n)) }
+            }
+        }
+    }
+    (.None, .None)
+}
+
+priv fn reset_structs(mut w: World) {
+    w.structs = []
+    w.struct_by_id = Map.new()
+}
+
+priv fn park_ships(mut w: World, near_hex: booty.core.Hex, keep: Vec<u64>, min_d: i32) {
+    let spots: Vec<booty.core.Hex> = []
+    let keys = w.grid.cells.keys()
+    for h in keys {
+        if !w.grid.walkable(h) || booty.core.hdist(h, near_hex) < min_d { continue }
+        let too_close = for p in spots { if booty.core.hdist(h, p) <= 2 { break true } } else { false }
+        if too_close { continue }
+        spots.push(h)
+        if spots.len() >= w.ships.len() { break }
+    }
+    let i: u64 = 0
+    let ns = w.ships.len()
+    let si: u64 = 0
+    while si < ns {
+        if !keep.contains(w.ships[si].sid) && !spots.is_empty() {
+            let h = spots[i % spots.len()]
+            w.ships[si].hex = h
+            w.ships[si].pos = booty.core.hex_center(h)
+            w.ships[si].path = []
+            w.ships[si].moving = false
+            w.ships[si].mode = .None
+            w.ships[si].atk = .None
+            i += 1
+        }
+        si += 1
+    }
+}
+
+priv fn first_ship_of(w: World, f: u32) -> u64 {
+    let ns = w.ships.len()
+    let i: u64 = 0
+    while i < ns {
+        if w.ships[i].faction == f { return i }
+        i += 1
+    }
+    0
+}
+
+priv fn first_ship_not(w: World, f: u32) -> u64 {
+    let ns = w.ships.len()
+    let i: u64 = 0
+    while i < ns {
+        if w.ships[i].faction != f { return i }
+        i += 1
+    }
+    0
+}

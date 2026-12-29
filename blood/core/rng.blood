@@ -1,0 +1,210 @@
+namespace booty.core
+
+// Exact clone of CPython's Mersenne Twister (`random.Random(seed)`), as used by the Python
+// game server. Deterministic campaign maps depend on this being byte-exact.
+//
+// Matches CPython's `_randommodule.c`:
+//   * `random_seed` for int seeds -> `max(1, ceil(bit_length(seed) / 32))` little-endian
+//     32-bit words, passed to `init_by_array` (which starts from `init_genrand(19650218)`).
+//   * `genrand_uint32` (standard MT19937 tempering, N=624, M=397, MATRIX_A=0x9908b0df).
+//   * `random()` uses two 32-bit draws: `((a >> 5) * 2^26 + (b >> 6)) * 2^-53`.
+//   * `getrandbits(k)` draws ceil(k/32) words, little-endian, last word shifted right.
+//   * `_randbelow(n)` = rejection sampling of `getrandbits(n.bit_length())` while `>= n`.
+//   * `randrange(n) = _randbelow(n)`, `randint(a,b) = a + _randbelow(b - a + 1)`,
+//     `uniform(a,b) = a + (b - a) * random()`, `choice(seq) = seq[_randbelow(len(seq))]`,
+//     `shuffle` iterates i from len-1 down to 1 and swaps with `_randbelow(i + 1)`.
+
+priv const MT_N: u64 = 624
+priv const MT_M: u64 = 397
+priv const MATRIX_A: u32 = 0x9908b0df
+priv const UPPER_MASK: u32 = 0x80000000
+priv const LOWER_MASK: u32 = 0x7fffffff
+
+/// CPython `random.Random` clone. Construct with `Rng.new(seed)`.
+pub struct Rng {
+    priv mt: [u32; 624]
+    priv idx: u64
+}
+
+@overflow(wrap)
+priv fn init_genrand(mut mt: [u32], s: u32) {
+    mt[0] = s
+    let i: u64 = 1
+    while i < MT_N {
+        let prev = mt[i - 1]
+        mt[i] = 1812433253 * (prev ^ (prev >> 30)) + i.to_u32()
+        i += 1
+    }
+}
+
+@overflow(wrap)
+priv fn init_by_array(mut mt: [u32], key: [u32], key_length: u64) {
+    init_genrand(mut mt, 19650218)
+    let n = mt.len()
+    let i: u64 = 1
+    let j: u64 = 0
+    let k: u64 = if n > key_length { n } else { key_length }
+    while k > 0 {
+        let prev = mt[i - 1]
+        mt[i] = (mt[i] ^ ((prev ^ (prev >> 30)) * 1664525)) + key[j] + j.to_u32()
+        i += 1
+        j += 1
+        if i >= n {
+            mt[0] = mt[n - 1]
+            i = 1
+        }
+        if j >= key_length {
+            j = 0
+        }
+        k -= 1
+    }
+    let rest: u64 = n - 1
+    while rest > 0 {
+        let prev = mt[i - 1]
+        mt[i] = (mt[i] ^ ((prev ^ (prev >> 30)) * 1566083941)) - i.to_u32()
+        i += 1
+        if i >= n {
+            mt[0] = mt[n - 1]
+            i = 1
+        }
+        rest -= 1
+    }
+    mt[0] = 0x80000000
+}
+
+/// CPython int seeding: `max(1, ceil(bit_length(seed) / 32))` little-endian 32-bit words
+/// (one word for seeds below 2^32, two words above; verified against CPython 3.14).
+priv fn seed_words(seed: u64, mut key: [u32]) -> u64 {
+    let bits: u64 = if seed == 0 { 0 } else { 64 - seed.leading_zeros() }
+    key[0] = (seed & 0xffffffff).to_u32()
+    key[1] = ((seed >> 32) & 0xffffffff).to_u32()
+    if bits > 32 { 2 } else { 1 }
+}
+
+priv fn magic(y: u32) -> u32 {
+    if (y & 1) == 1 { MATRIX_A } else { 0 }
+}
+
+@overflow(wrap)
+priv fn next_u32(mut rng: Rng) -> u32 {
+    if rng.idx >= MT_N {
+        let kk: u64 = 0
+        while kk < MT_N - MT_M {
+            let y = (rng.mt[kk] & UPPER_MASK) | (rng.mt[kk + 1] & LOWER_MASK)
+            rng.mt[kk] = rng.mt[kk + MT_M] ^ (y >> 1) ^ magic(y)
+            kk += 1
+        }
+        while kk < MT_N - 1 {
+            let y = (rng.mt[kk] & UPPER_MASK) | (rng.mt[kk + 1] & LOWER_MASK)
+            rng.mt[kk] = rng.mt[kk + MT_M - MT_N] ^ (y >> 1) ^ magic(y)
+            kk += 1
+        }
+        let y = (rng.mt[MT_N - 1] & UPPER_MASK) | (rng.mt[0] & LOWER_MASK)
+        rng.mt[MT_N - 1] = rng.mt[MT_M - 1] ^ (y >> 1) ^ magic(y)
+        rng.idx = 0
+    }
+    let y = rng.mt[rng.idx]
+    rng.idx += 1
+    let y1 = y ^ (y >> 11)
+    let y2 = y1 ^ ((y1 << 7) & 0x9d2c5680)
+    let y3 = y2 ^ ((y2 << 15) & 0xefc60000)
+    y3 ^ (y3 >> 18)
+}
+
+/// Bit length of an unsigned integer (0 for 0), like Python's `int.bit_length()`.
+pub fn bit_length(n: u64) -> u64 {
+    if n == 0 { 0 } else { 64 - n.leading_zeros() }
+}
+
+/// `random.Random(seed)`.
+pub fn Rng.new(seed: u64) -> Rng {
+    let mt: [u32; 624] = [0; 624]
+    let key: [u32; 2] = [0, 0]
+    let klen = seed_words(seed, mut key)
+    init_by_array(mut mt, key, klen)
+    Rng { mt: mt, idx: MT_N }
+}
+
+/// `random()`: 53-bit float in [0, 1).
+pub fn Rng.random(mut rng: Rng) -> f64 {
+    let a = next_u32(mut rng) >> 5
+    let b = next_u32(mut rng) >> 6
+    (a.to_f64() * 67108864.0 + b.to_f64()) * (1.0 / 9007199254740992.0)
+}
+
+/// `getrandbits(k)`: k random bits as an unsigned integer (k <= 64).
+pub fn Rng.getrandbits(mut rng: Rng, k: u32) -> u64 {
+    if k == 0 {
+        return 0
+    }
+    let words = (k - 1) / 32 + 1
+    let result: u64 = 0
+    let i: u32 = 0
+    let rem = k
+    while i < words {
+        let r = next_u32(mut rng)
+        let bits: u32 = if rem < 32 { rem } else { 32 }
+        let w: u32 = if bits < 32 { r >> (32 - bits) } else { r }
+        result |= w.to_u64() << (32 * i)
+        rem -= bits
+        i += 1
+    }
+    result
+}
+
+/// `_randbelow(n)`: uniform integer in [0, n) by rejection sampling. Consumes random bits
+/// exactly like CPython (including for n == 1).
+pub fn Rng.randbelow(mut rng: Rng, n: u64) -> u64 {
+    if n == 0 {
+        return 0
+    }
+    let k = bit_length(n).to_u32()
+    let first = rng.getrandbits(k)
+    let r = first
+    while r >= n {
+        r = rng.getrandbits(k)
+    }
+    r
+}
+
+/// `randrange(n)`: uniform integer in [0, n).
+pub fn Rng.randrange(mut rng: Rng, n: u64) -> u64 {
+    rng.randbelow(n)
+}
+
+/// `randrange(a, b)`: uniform integer in [a, b).
+pub fn Rng.randrange_from(mut rng: Rng, a: u64, b: u64) -> u64 {
+    if b <= a {
+        return a
+    }
+    a + rng.randbelow(b - a)
+}
+
+/// `randint(a, b)`: uniform integer in [a, b] (inclusive, like Python).
+pub fn Rng.randint(mut rng: Rng, a: u64, b: u64) -> u64 {
+    if b <= a {
+        return a
+    }
+    a + rng.randbelow(b - a + 1)
+}
+
+/// `uniform(a, b)`: `a + (b - a) * random()`.
+pub fn Rng.uniform(mut rng: Rng, a: f64, b: f64) -> f64 {
+    a + (b - a) * rng.random()
+}
+
+/// `choice(seq)`: `seq[_randbelow(len(seq))]`. Requires a non-empty sequence.
+pub fn Rng.choice<T: Copy>(mut rng: Rng, xs: [T]) -> T {
+    let i = rng.randbelow(xs.len())
+    xs[i]
+}
+
+/// `shuffle(x)`: Fisher-Yates in place, identical draw order to CPython.
+pub fn Rng.shuffle<T>(mut rng: Rng, mut xs: Vec<T>) {
+    let i = xs.len()
+    while i > 1 {
+        i -= 1
+        let j = rng.randbelow(i + 1)
+        xs.swap(i, j)
+    }
+}

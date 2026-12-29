@@ -1,0 +1,97 @@
+namespace booty.sim
+
+// ------------------------------------------------------------------ missions & gifts & fog & AI state
+pub struct Mission {
+    pub id: u32
+    pub kind: MissionKind
+    pub hex: booty.core.Hex
+    pub name: str
+    pub pos: (f64, f64)
+    pub prog: f64
+    pub done: bool
+    pub known: Set<u32>
+    pub phase: f64
+    pub need: f64
+    pub cap: Option<booty.core.Captain>
+    pub ship_name: Option<str>
+    pub big: bool
+}
+
+pub fn Mission.new(mid: u32, kind: MissionKind, hx: booty.core.Hex, name: str, mut rng: booty.core.Rng) -> Mission {
+    let need: f64 = match kind { .Castaway => 3.5, .Bottle => 0.0, .Treasure => 4.5 }
+    Mission {
+        id: mid, kind: kind, hex: hx, name: name.clone(), pos: booty.core.hex_center(hx),
+        prog: 0.0, done: false, known: Set.new(), phase: rng.random() * 6.28, need: need,
+        cap: .None, ship_name: .None, big: false
+    }
+}
+
+pub fn Mission.kind_name(m: Mission) -> view str { m.kind.as_str() }
+
+@derive(Copy) pub struct Gift {
+    pub id: u32
+    pub hex: booty.core.Hex
+    pub kind: GiftKind
+    pub pos: (f64, f64)
+    pub taken: bool
+    pub phase: f64
+}
+
+pub fn Gift.new(gid: u32, hx: booty.core.Hex, kind: GiftKind) -> Gift {
+    Gift { id: gid, hex: hx, kind: kind, pos: booty.core.hex_center(hx), taken: false,
+           phase: py_mod(gid.to_f64() * 1.9, 6.283) }
+}
+
+pub fn Gift.kind_name(g: Gift) -> view str { g.kind.as_str() }
+
+pub struct TeamFog {
+    pub expl: Set<booty.core.Hex>
+    pub vis: Set<booty.core.Hex>
+    pub known: Set<u32>
+    pub seen: std.OrderedMap<u32, u32>
+    pub seen_st: std.OrderedMap<u32, u32>
+}
+
+pub fn TeamFog.new() -> TeamFog {
+    TeamFog { expl: Set.new(), vis: Set.new(), known: Set.new(), seen: std.OrderedMap.new(), seen_st: std.OrderedMap.new() }
+}
+
+pub fn TeamFog.duplicate(f: TeamFog) -> TeamFog {
+    let out = TeamFog.new()
+    let ex = f.expl.items_view()
+    for i in 0..ex.len() { out.expl.insert(ex[i]) }
+    let vi = f.vis.items_view()
+    for i in 0..vi.len() { out.vis.insert(vi[i]) }
+    let kn = f.known.items_view()
+    for i in 0..kn.len() { out.known.insert(kn[i]) }
+    let se = f.seen.entries()
+    for i in 0..se.len() { out.seen.insert(se[i].0, se[i].1) }
+    let ss = f.seen_st.entries()
+    for i in 0..ss.len() { out.seen_st.insert(ss[i].0, ss[i].1) }
+    out
+}
+
+pub fn TeamFog.merge(mut f: TeamFog, o: TeamFog) {
+    let ex = o.expl.items_view()
+    for i in 0..ex.len() { f.expl.insert(ex[i]) }
+    let kn = o.known.items_view()
+    for i in 0..kn.len() { f.known.insert(kn[i]) }
+    let vi = o.vis.items_view()
+    for i in 0..vi.len() { f.vis.insert(vi[i]) }
+    let se = o.seen.entries()
+    for i in 0..se.len() { f.seen.insert(se[i].0, se[i].1) }
+    let ss = o.seen_st.entries()
+    for i in 0..ss.len() { f.seen_st.insert(ss[i].0, ss[i].1) }
+}
+
+@derive(Copy) pub struct EnemyAI {
+    pub f: u32
+    pub buy_t: f64
+    pub build_t: f64
+    pub built_fort: u32
+    pub built_tower: u32
+}
+
+pub fn EnemyAI.new(f: u32, buy_t: f64) -> EnemyAI {
+    EnemyAI { f: f, buy_t: buy_t, build_t: 10.0, built_fort: 0, built_tower: 0 }
+}

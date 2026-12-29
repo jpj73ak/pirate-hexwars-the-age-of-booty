@@ -1,0 +1,416 @@
+namespace booty.sim
+
+// ------------------------------------------------------------------ towns
+pub struct Town {
+    pub hex: booty.core.Hex
+    pub owner: u32
+    pub kind: booty.core.TownKind
+    pub id: u32
+    pub orig_owner: u32
+    pub base_hp: i64
+    pub tier: u32
+    pub hp: f64
+    pub range: i32
+    pub cd: f64
+    pub income_t: f64
+    pub pos: (f64, f64)
+    pub flash: f64
+    pub under_fire: f64
+    pub name: str
+}
+
+pub fn Town.new(h: booty.core.Hex, owner: u32, kind: booty.core.TownKind, tid: u32, name: str, mut rng: booty.core.Rng) -> Town {
+    let base: i64 = match kind { .Home => 700, .Port => 450, .Lair => 560 }
+    Town {
+        hex: h, owner: owner, kind: kind, id: tid, orig_owner: owner, base_hp: base, tier: 0,
+        hp: base.to_f64(), range: 2, cd: rng.random() * 2.0, income_t: rng.random() * 2.0,
+        pos: booty.core.hex_center(h), flash: 0.0, under_fire: 0.0, name: name.clone()
+    }
+}
+
+pub fn Town.max_hp(t: Town) -> i64 {
+    (t.base_hp.to_f64() * (1.0 + 0.25 * t.tier.to_f64())).to_i64()
+}
+
+pub fn Town.balls(t: Town) -> u32 {
+    (if t.kind is .Home { 3u32 } else { 2u32 }) + t.tier
+}
+
+pub fn Town.ball_dmg(t: Town) -> i64 {
+    let base: i64 = match t.kind { .Home => 6, .Port => 5, .Lair => 7 }
+    base + 2 * t.tier.to_i64()
+}
+
+pub fn Town.upgrade_cost(t: Town) -> Option<(i64, i64)> {
+    if t.tier >= booty.core.MAX_TIER {
+        return .None
+    }
+    let k = (t.tier + 1).to_i64()
+    .Some((70 * k, 45 * k))
+}
+
+pub fn Town.income(t: Town) -> (i64, i64) {
+    let base: (i64, i64) = match t.kind { .Home => (12, 8), .Port => (10, 6), .Lair => (26, 3) }
+    let m = 1.0 + 0.35 * t.tier.to_f64()
+    ((base.0.to_f64() * m).to_i64(), (base.1.to_f64() * m).to_i64())
+}
+
+pub fn Town.kind_name(t: Town) -> view str {
+    match t.kind { .Home => "home", .Port => "port", .Lair => "lair" }
+}
+
+// ------------------------------------------------------------------ structures (0.15)
+pub struct Structure {
+    pub id: u32
+    pub hex: booty.core.Hex
+    pub kind: booty.core.StructKind
+    pub owner: u32
+    pub orig_owner: u32
+    pub name: str
+    pub pos: (f64, f64)
+    pub max_hp: f64
+    pub hp: f64
+    pub range: i32
+    pub cd: f64
+    pub flash: f64
+    pub under_fire: f64
+}
+
+pub fn Structure.new(sid: u32, hx: booty.core.Hex, kind: booty.core.StructKind, owner: u32) -> Structure {
+    let row = struct_row(kind)
+    Structure {
+        id: sid, hex: hx, kind: kind, owner: owner, orig_owner: owner,
+        name: row.name.clone(), pos: booty.core.hex_center(hx),
+        max_hp: row.hp, hp: row.hp, range: row.range, cd: 1.0, flash: 0.0, under_fire: 0.0
+    }
+}
+
+pub fn Structure.kind_name(s: Structure) -> view str {
+    struct_key(s.kind)
+}
+
+// ------------------------------------------------------------------ hex grid
+pub struct HexGrid {
+    pub cells: Map<booty.core.Hex, booty.core.Terrain>
+    pub towns: Vec<u32>
+    pub looted: Set<booty.core.Hex>
+    pub wreck_list: Vec<(booty.core.Hex, (f64, f64))>
+}
+
+pub fn HexGrid.new() -> HexGrid {
+    let cells: Map<booty.core.Hex, booty.core.Terrain> = Map.new()
+    let cols = booty.core.COLS
+    let rows = booty.core.ROWS
+    let q: i32 = 0
+    while q < cols {
+        let start = -(q / 2)
+        let end = rows - (q / 2)
+        let r: i32 = start
+        while r < end {
+            cells.insert(booty.core.Hex { q: q, r: r }, booty.core.Terrain.Sea)
+            r += 1
+        }
+        q += 1
+    }
+    HexGrid { cells: cells, towns: [], looted: Set.new(), wreck_list: [] }
+}
+
+pub fn HexGrid.walkable(g: HexGrid, h: booty.core.Hex) -> bool {
+    match g.cells.lookup(h) {
+        .Some(t) => t is .Sea,
+        .None => false
+    }
+}
+
+pub fn HexGrid.generate(mut g: HexGrid, mut rng: booty.core.Rng, factions: Vec<u32>) -> Vec<Town> {
+    let names: Vec<str> = ["Port Royale", "Tortuga Bay", "Cutlass Cove", "Barnacle Bay", "Dead Man's Rest", "Sandy Haven",
+        "Skull Rock", "Kraken's Maw", "Rum Reef", "Gull Harbor", "Dubloon Dock", "Anchor's Rest", "Marauder's Mole",
+        "Plunder Point", "Siren Sound", "Corsair's Cove", "Smuggler's Rest", "Pelican Point", "Blackwater Bay",
+        "Treasure Trove", "Mermaid's Tears", "Windward Watch", "Salty Sanctuary", "Foggy Hollow"]
+    rng.shuffle(mut names)
+    let cols = booty.core.COLS
+    let rows = booty.core.ROWS
+    let result: Vec<Town> = []
+    while true {
+        // reset every cell to sea, in insertion order
+        let keys = g.cells.keys()
+        for k in keys { g.cells.insert(k, booty.core.Terrain.Sea) }
+        g.looted = Set.new()
+        let towns: Vec<Town> = []
+        // spots: homes for each faction, then 9 neutral towns
+        let spots: Vec<(f64, f64, u32, booty.core.TownKind)> = []
+        let hp = home_positions(factions.len().to_u32())
+        let fi: u64 = 0
+        while fi < factions.len() {
+            let p = hp[fi]
+            spots.push((p.0, p.1, factions[fi], booty.core.TownKind.Home))
+            fi += 1
+        }
+        let neutral = booty.core.NEUTRAL
+        spots.push((0.24, 0.20, neutral, booty.core.TownKind.Port))
+        spots.push((0.24, 0.80, neutral, booty.core.TownKind.Port))
+        spots.push((0.76, 0.20, neutral, booty.core.TownKind.Port))
+        spots.push((0.76, 0.80, neutral, booty.core.TownKind.Port))
+        spots.push((0.38, 0.50, neutral, booty.core.TownKind.Port))
+        spots.push((0.62, 0.50, neutral, booty.core.TownKind.Port))
+        spots.push((0.50, 0.50, neutral, booty.core.TownKind.Lair))
+        spots.push((0.34, 0.28, neutral, booty.core.TownKind.Lair))
+        spots.push((0.66, 0.72, neutral, booty.core.TownKind.Lair))
+        let i: u64 = 0
+        while i < spots.len() {
+            let sp = spots[i]
+            let q = (sp.0 * (cols - 1).to_f64()).to_i32()
+            let r = (sp.1 * rows.to_f64()).to_i32() - q / 2
+            let nm = names[i % names.len()].clone()
+            let t = Town.new(booty.core.Hex { q: q, r: r }, sp.2, sp.3, i.to_u32(), nm, mut rng)
+            towns.push(t)
+            i += 1
+        }
+        let keep: Set<booty.core.Hex> = Set.new()
+        for t in towns {
+            keep.insert(t.hex)
+            for n in booty.core.nbrs(t.hex) {
+                keep.insert(n)
+                for m in booty.core.nbrs(n) { keep.insert(m) }
+            }
+        }
+        let cells = g.cells.keys()
+        // 34 island clusters
+        let it: u32 = 0
+        while it < 34 {
+            let s = rng.choice(cells)
+            let sizes: [u32; 6] = [1, 2, 2, 3, 4, 5]
+            let size = rng.choice(sizes)
+            let cur = s
+            let j: u32 = 0
+            while j < size {
+                if keep.contains(cur) || !g.cells.contains(cur) { break }
+                g.cells.insert(cur, booty.core.Terrain.Island)
+                cur = rng.choice(booty.core.nbrs(cur))
+                j += 1
+            }
+            it += 1
+        }
+        // 26 reefs
+        it = 0
+        while it < 26 {
+            let s = rng.choice(cells)
+            let cur = s
+            let counts: [u32; 3] = [1, 2, 3]
+            let cnt = rng.choice(counts)
+            let j: u32 = 0
+            while j < cnt {
+                if keep.contains(cur) {
+                    break
+                }
+                match g.cells.lookup(cur) {
+                    .Some(here) => { if !(here is .Sea) { break } }
+                    .None => { break }
+                }
+                g.cells.insert(cur, booty.core.Terrain.Reef)
+                cur = rng.choice(booty.core.nbrs(cur))
+                j += 1
+            }
+            it += 1
+        }
+        // 16 wrecks
+        it = 0
+        while it < 16 {
+            let s = rng.choice(cells)
+            if !keep.contains(s) {
+                match g.cells.lookup(s) {
+                    .Some(here) => { if here is .Sea { g.cells.insert(s, booty.core.Terrain.Wreck) } }
+                    .None => {}
+                }
+            }
+            it += 1
+        }
+        for t in towns { g.cells.insert(t.hex, booty.core.Terrain.Town) }
+        // connectivity check from a neighbour of the first town
+        let first = towns[0].hex
+        let start: Option<booty.core.Hex> = .None
+        for n in booty.core.nbrs(first) {
+            if g.walkable(n) { start = .Some(n); break }
+        }
+        if start is .Some(st) {
+            let seen = g.flood(st)
+            let ok = for t in towns {
+                let adj = for n in booty.core.nbrs(t.hex) { if seen.contains(n) { break true } } else { false }
+                if !adj { break false }
+            } else { true }
+            if ok {
+                let wl: Vec<(booty.core.Hex, (f64, f64))> = []
+                let order = g.cells.keys()
+                for c in order {
+                    let v = g.cells.lookup(c) ?? booty.core.Terrain.Sea
+                    if v is .Wreck { wl.push((c, booty.core.hex_center(c))) }
+                }
+                g.wreck_list = wl
+                g.towns = []
+                for t in towns { g.towns.push(t.id) }
+                result = towns
+                return result
+            }
+        }
+    }
+    result
+}
+
+pub fn HexGrid.flood(g: HexGrid, s: booty.core.Hex) -> Set<booty.core.Hex> {
+    let seen: Set<booty.core.Hex> = Set.new()
+    let st: Vec<booty.core.Hex> = []
+    seen.insert(s)
+    st.push(s)
+    while !st.is_empty() {
+        let n_st = st.len()
+        let c = st[n_st - 1]
+        st.truncate(n_st - 1)
+        for n in booty.core.nbrs(c) {
+            if !seen.contains(n) && g.walkable(n) {
+                seen.insert(n)
+                st.push(n)
+            }
+        }
+    }
+    seen
+}
+
+pub fn HexGrid.flood_order(g: HexGrid, s: booty.core.Hex) -> Vec<booty.core.Hex> {
+    let order: Vec<booty.core.Hex> = []
+    let seen: Set<booty.core.Hex> = Set.new()
+    let st: Vec<booty.core.Hex> = []
+    seen.insert(s)
+    st.push(s)
+    order.push(s)
+    while !st.is_empty() {
+        let n_st = st.len()
+        let c = st[n_st - 1]
+        st.truncate(n_st - 1)
+        for n in booty.core.nbrs(c) {
+            if !seen.contains(n) && g.walkable(n) {
+                seen.insert(n)
+                st.push(n)
+                order.push(n)
+            }
+        }
+    }
+    order
+}
+
+// binary min-heap of (f, counter, hex), mirroring Python heapq tuple order
+priv fn heap_push(mut h: Vec<(i32, u32, booty.core.Hex)>, item: (i32, u32, booty.core.Hex)) {
+    h.push(item)
+    let i = h.len() - 1
+    while i > 0 {
+        let p = (i - 1) / 2
+        let a = h[i]
+        let b = h[p]
+        if a.0 < b.0 || (a.0 == b.0 && a.1 < b.1) {
+            h.swap(i, p)
+            i = p
+        } else {
+            break
+        }
+    }
+}
+
+priv fn heap_pop(mut h: Vec<(i32, u32, booty.core.Hex)>) -> Option<(i32, u32, booty.core.Hex)> {
+    let hn = h.len()
+    if hn == 0 { return .None }
+    let top = h[0]
+    let last = h[hn - 1]
+    h.truncate(hn - 1)
+    if !h.is_empty() {
+        h[0] = last
+        let i: u64 = 0
+        let n = h.len()
+        while true {
+            let l = 2 * i + 1
+            let r = l + 1
+            let sm = i
+            if l < n {
+                let a = h[l]
+                let b = h[sm]
+                if a.0 < b.0 || (a.0 == b.0 && a.1 < b.1) { sm = l }
+            }
+            if r < n {
+                let a = h[r]
+                let b = h[sm]
+                if a.0 < b.0 || (a.0 == b.0 && a.1 < b.1) { sm = r }
+            }
+            if sm == i { break }
+            h.swap(i, sm)
+            i = sm
+        }
+    }
+    .Some(top)
+}
+
+pub fn HexGrid.astar(g: HexGrid, start: booty.core.Hex, goal_in: booty.core.Hex) -> Vec<booty.core.Hex> {
+    if !g.cells.contains(goal_in) { return [] }
+    let goal = goal_in
+    if !g.walkable(goal) {
+        let opts: Vec<booty.core.Hex> = []
+        for n in booty.core.nbrs(goal) { if g.walkable(n) { opts.push(n) } }
+        if opts.is_empty() { return [] }
+        let best = opts[0]
+        let bestd = booty.core.hdist(best, start)
+        for i in 1..opts.len() {
+            let d = booty.core.hdist(opts[i], start)
+            if d < bestd { best = opts[i]; bestd = d }
+        }
+        goal = best
+    }
+    if start == goal { return [] }
+    let openq: Vec<(i32, u32, booty.core.Hex)> = []
+    let came: Map<booty.core.Hex, booty.core.Hex> = Map.new()
+    let gscore: Map<booty.core.Hex, i32> = Map.new()
+    gscore.insert(start, 0)
+    heap_push(mut openq, (0, 0, start))
+    let cnt: u32 = 0
+    while !openq.is_empty() {
+        let top = heap_pop(mut openq) ?? (0, 0, start)
+        let cur = top.2
+        if cur == goal { break }
+        let curg = gscore.lookup(cur) ?? 0
+        for n in booty.core.nbrs(cur) {
+            if !g.walkable(n) { continue }
+            let ng = curg + 1
+            let old = gscore.lookup(n) ?? 1000000000
+            if ng < old {
+                gscore.insert(n, ng)
+                came.insert(n, cur)
+                cnt += 1
+                heap_push(mut openq, (ng + booty.core.hdist(n, goal), cnt, n))
+            }
+        }
+    }
+    if !came.contains(goal) { return [] }
+    let path: Vec<booty.core.Hex> = []
+    let c = goal
+    while c != start {
+        path.push(c)
+        c = came.lookup(c) ?? start
+    }
+    path.reverse()
+    path
+}
+
+pub fn HexGrid.radius_cells(g: HexGrid, center: booty.core.Hex, r: i32) -> Vec<booty.core.Hex> {
+    let out: Vec<booty.core.Hex> = []
+    if r < 0 { return out }
+    let dq: i32 = -r
+    while dq <= r {
+        let dq2 = -dq
+        let lo = std.num.max(-r, dq2 - r)
+        let hi = std.num.min(r, dq2 + r)
+        let dr: i32 = lo
+        while dr <= hi {
+            let h = booty.core.Hex { q: center.q + dq, r: center.r + dr }
+            if g.cells.contains(h) { out.push(h) }
+            dr += 1
+        }
+        dq += 1
+    }
+    out
+}

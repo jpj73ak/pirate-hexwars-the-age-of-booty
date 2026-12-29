@@ -1,0 +1,11 @@
+Package {
+    name: "booty.server"
+    entry: "booty.server.main"
+    ffi: Ffi { symbols: ["getpeername"] }
+    deps: [
+        Dep { name: "booty.core", source: .Path { path: "../core" } }
+        Dep { name: "booty.sim", source: .Path { path: "../sim" } }
+        Dep { name: "booty.net", source: .Path { path: "../net" } }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+    ]
+}

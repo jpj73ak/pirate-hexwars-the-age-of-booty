@@ -1,0 +1,66 @@
+namespace booty.sim
+
+pub fn objective_kind_from_key(k: str) -> ObjectiveKind {
+    match k {
+        "hold" => .Hold,
+        "dig" => .Dig,
+        "rescue" => .Rescue,
+        "sink" => .Sink,
+        "discover" => .Discover,
+        "defend" => .Defend,
+        _ => .Capture
+    }
+}
+
+pub fn Scenario.from_chapter(ch: booty.core.Chapter) -> Scenario {
+    let objs: Vec<Objective> = []
+    for o in ch.objectives {
+        objs.push(Objective {
+            id: o.id.clone(), kind: objective_kind_from_key(o.kind), need: o.need.to_i32(),
+            text: o.text.clone(), optional: o.optional
+        })
+    }
+    let lines: Vec<StoryLine> = []
+    for ln in ch.lines {
+        let trig: StoryTrigger = if ln.at is .Some(t) {
+            StoryTrigger.At(t)
+        } else {
+            let on = ln.on.clone() ?? ""
+            let n = ln.n ?? 0
+            match on {
+                "start" => .Start,
+                "capture" => .Capture(if n == 0 { 1 } else { n }),
+                "dig" => .Dig(if n == 0 { 1 } else { n }),
+                "rescue" => .Rescue(if n == 0 { 1 } else { n }),
+                "sink" => .Sink(if n == 0 { 1 } else { n }),
+                "obj" => .Obj(ln.id.clone() ?? ""),
+                _ => .Start
+            }
+        }
+        lines.push(StoryLine { trigger: trig, who: ln.who.clone(), text: ln.text.clone(), pos: .None, col: .None })
+    }
+    Scenario {
+        key: ch.key.clone(),
+        seed: .Some(ch.seed),
+        ai: .Some(ch.ai),
+        diff: .Some(ch.diff),
+        weather: .Some(ch.weather),
+        wind: .Some(ch.wind),
+        shipcls: .Some(ch.shipcls),
+        ammo: .Some(ch.ammo),
+        chat: .None,
+        gold: .Some(ch.gold.to_i64()),
+        wood: .Some(ch.wood.to_i64()),
+        ships: ch.ships.clone(),
+        objectives: objs,
+        lose_no_towns: ch.lose == "no_towns",
+        lines: lines
+    }
+}
+
+pub fn Scenario.from_key(key: str) -> Option<Scenario> {
+    match booty.core.chapter(key) {
+        .Some(ch) => .Some(Scenario.from_chapter(ch)),
+        .None => .None
+    }
+}

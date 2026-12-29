@@ -1,0 +1,135 @@
+namespace booty.sim
+
+test "campaign_order_and_keys" {
+    let want: [str; 8] = ["ch1", "ch2", "ch3", "ch4", "ch5", "ch6", "ch7", "ch8"]
+    for i in 0..8 { assert booty.core.CHAPTER_ORDER[i] == want[i] }
+    for k in want {
+        let ch = booty.core.chapter(k)
+        assert ch is .Some(_)
+        match ch { .Some(c) => assert c.key == k, .None => assert false }
+    }
+}
+
+test "campaign_every_chapter_builds_and_runs" {
+    let keys: [str; 8] = ["ch1", "ch2", "ch3", "ch4", "ch5", "ch6", "ch7", "ch8"]
+    for k in keys {
+        let cho = booty.core.chapter(k)
+        assert cho is .Some(_)
+        let sco = Scenario.from_key(k)
+        assert sco is .Some(_)
+        if cho is .Some(ch) && sco is .Some(sc) {
+            let cfg = booty.core.Cfg { humans: 1, chapter: k.clone(), ..booty.core.Cfg.new() }
+            let w = World.new(cfg, 1, 987654, .Some(sc))
+            let f = w.human_f[0]
+            let tid = w.team_id(f)
+            assert w.chap == k
+            assert w.seed == ch.seed
+            assert w.human_f.len() == 1
+            assert w.ais.len() == ch.ai.to_u64()
+            assert w.cfg.ai == ch.ai
+            assert w.cfg.diff == ch.diff
+            assert w.cfg.weather == ch.weather
+            assert w.cfg.wind == ch.wind
+            assert w.cfg.shipcls == ch.shipcls
+            assert w.cfg.ammo == ch.ammo
+            assert w.cfg.chapter == k
+            assert w.res_of(f).gold == ch.gold.to_i64()
+            assert w.res_of(f).wood == ch.wood.to_i64()
+            let want_kinds: Vec<booty.core.ShipClass> = []
+            for kd in ch.ships {
+                if kd is .Brig || w.cfg.shipcls != 0 { want_kinds.push(kd) } else { want_kinds.push(.Brig) }
+            }
+            let mine_kinds: Vec<booty.core.ShipClass> = []
+            for s in w.ships { if w.human_f.contains(s.faction) { mine_kinds.push(s.kind) } }
+            assert mine_kinds.len() == want_kinds.len()
+            for i in 0..want_kinds.len() { assert mine_kinds[i] == want_kinds[i] }
+            assert w.objectives.len() == ch.objectives.len()
+            for i in 0..ch.objectives.len() {
+                assert w.objectives[i].id == ch.objectives[i].id
+                assert w.objectives[i].prog == 0
+                assert !w.objectives[i].done
+            }
+            let texts: Vec<str> = []
+            for ln in ch.lines { texts.push(ln.text.clone()) }
+            let story: Vec<str> = []
+            let early: f64 = -1.0
+            let tick: u32 = 0
+            while tick < 900 {
+                w.update(1.0 / 30.0)
+                let ev = w.pop_events()
+                for e in ev {
+                    if e.kind() == "story" {
+                        match e {
+                            .Story { who, text, team, .. } => {
+                                assert team == tid
+                                assert booty.core.captain_by_name(who) is .Some(_)
+                                assert texts.contains(text.clone())
+                                story.push(text.clone())
+                                if early < 0.0 { early = (tick + 1).to_f64() / 30.0 }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                tick += 1
+            }
+            assert early >= 0.0
+            assert early <= 5.0
+            let uniq: Vec<str> = []
+            for t in story {
+                if !uniq.contains(t.clone()) { uniq.push(t.clone()) }
+            }
+            assert story.len() == uniq.len()
+            assert story.len() >= 2
+            for o in w.objectives { assert o.prog >= 0 }
+        }
+    }
+}
+
+test "ch1_capture_two_towns_wins" {
+    let sc = match Scenario.from_key("ch1") { .Some(x) => x, .None => Scenario.new("ch1") }
+    let cfg = booty.core.Cfg { humans: 1, chapter: "ch1", ..booty.core.Cfg.new() }
+    let w = World.new(cfg, 1, 987654, .Some(sc))
+    let f = w.human_f[0]
+    let tid = w.team_id(f)
+    assert tid == 0
+    let taken: u32 = 0
+    let nt = w.towns.len()
+    let ti: u64 = 0
+    while ti < nt && taken < 2 {
+        if w.towns[ti].owner == booty.core.NEUTRAL {
+            w.capture(ti.to_u32(), f)
+            taken += 1
+        }
+        ti += 1
+    }
+    assert taken == 2
+    assert (w.caps.get_cloned(tid) ?? 0) == 2
+    w.update(1.0 / 30.0)
+    let ev = w.pop_events()
+    assert w.objectives[0].id == "watch"
+    assert w.objectives[0].done
+    assert w.winner == .Some(tid)
+    assert w.win_fs == [f]
+    let saw_obj = false
+    let saw_story = false
+    for e in ev {
+        if e.kind() == "obj" {
+            match e {
+                .Obj { id, done, team, .. } => { if id == "watch" && done == 1 && team == tid { saw_obj = true } }
+                _ => {}
+            }
+        }
+        if e.kind() == "story" {
+            match e {
+                .Story { who, .. } => { if who == "Old Maggie Flint" { saw_story = true } }
+                _ => {}
+            }
+        }
+    }
+    assert saw_obj
+    assert saw_story
+    let i: u32 = 0
+    while i < 10 { w.update(1.0 / 30.0); let _ = w.pop_events(); i += 1 }
+    assert w.winner == .Some(tid)
+}

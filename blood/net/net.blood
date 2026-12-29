@@ -1,0 +1,1511 @@
+namespace booty.net
+
+
+// Online play: wire protocol, command sanitiser, and fog-of-war-safe state filtering.
+// Pure: no sockets, no clock, no filesystem. Port of Python `booty/net.py` (PROTO 1).
+
+/// Wire protocol version.
+pub const PROTO: u32 = 1
+/// Largest message a client may send in one WebSocket message (bytes).
+pub const MAX_MSG: u64 = 16384
+/// Maximum ship ids in one command's `sids` list.
+pub const MAX_SIDS: u64 = 16
+/// Upgrade kinds accepted by `upgrade` (Python `KINDS` tuple order: sails, cannons, hull).
+pub const KINDS: [str; 3] = ["sails", "cannons", "hull"]
+
+pub fn terrain_code(t: booty.core.Terrain) -> u8 {
+    match t {
+        booty.core.Terrain.Sea => 0x73u8,      // 's'
+        booty.core.Terrain.Island => 0x69u8,   // 'i'
+        booty.core.Terrain.Reef => 0x72u8,     // 'r'
+        booty.core.Terrain.Wreck => 0x77u8,    // 'w'
+        booty.core.Terrain.Town => 0x74u8,     // 't'
+    }
+}
+
+// ------------------------------------------------------------------ rounding helpers (Python round)
+
+pub fn r1(x: f64) -> f64 {
+    std.f64.round_ties_even(x * 10.0) / 10.0
+}
+
+pub fn r2(x: f64) -> f64 {
+    std.f64.round_ties_even(x * 100.0) / 100.0
+}
+
+pub fn r3(x: f64) -> f64 {
+    std.f64.round_ties_even(x * 1000.0) / 1000.0
+}
+
+// ------------------------------------------------------------------ command sanitiser
+
+priv fn j_int(v: Jv, lo: i64, hi: i64) -> Option<i64> {
+    match v {
+        Jv.Int(n) => if n >= lo && n <= hi { Option.Some(n) } else { Option.None },
+        _ => Option.None,
+    }
+}
+
+priv fn j_num(v: Jv, lo: f64, hi: f64) -> Option<f64> {
+    match v {
+        Jv.Int(n) => {
+            let x: f64 = n.to_f64()
+            if x >= lo && x <= hi { Option.Some(x) } else { Option.None }
+        },
+        Jv.Num(x) => if x.is_finite() && x >= lo && x <= hi { Option.Some(x) } else { Option.None },
+        _ => Option.None,
+    }
+}
+
+priv fn sids_of(v: Jv) -> Option<Vec<u64>> {
+    let items: Vec<Jv> = match v {
+        Jv.Arr(xs) => xs,
+        _ => return Option.None,
+    }
+    if items.len() > MAX_SIDS { return Option.None }
+    let out: Vec<u64> = Vec.with_capacity<u64>(items.len())
+    let i: u64 = 0u64
+    while i < items.len() {
+        match j_int(items[i].clone(), 0i64, 1073741824i64) {
+            Option.Some(n) => out.push(n.to_u64()),
+            Option.None => return Option.None,
+        }
+        i += 1u64
+    }
+    Option.Some(move out)
+}
+
+priv fn pt_of(v: Jv) -> Option<(f64, f64)> {
+    let items: Vec<Jv> = match v {
+        Jv.Arr(xs) => xs,
+        _ => return Option.None,
+    }
+    if items.len() != 2u64 { return Option.None }
+    let a: f64 = j_num(items[0].clone(), -200.0, booty.core.WORLD_W + 200.0) ?? return Option.None
+    let b: f64 = j_num(items[1].clone(), -200.0, booty.core.WORLD_H + 200.0) ?? return Option.None
+    Option.Some((a, b))
+}
+
+priv fn hex_of(v: Jv) -> Option<booty.core.Hex> {
+    let items: Vec<Jv> = match v {
+        Jv.Arr(xs) => xs,
+        _ => return Option.None,
+    }
+    if items.len() != 2u64 { return Option.None }
+    let a: i64 = j_int(items[0].clone(), -5i64, booty.core.COLS.to_i64() + 5i64) ?? return Option.None
+    let b: i64 = j_int(items[1].clone(), -booty.core.ROWS.to_i64() - 5i64, booty.core.ROWS.to_i64() + 5i64) ?? return Option.None
+    Option.Some(booty.core.Hex { q: a.to_i32(), r: b.to_i32() })
+}
+
+/// Validate an untrusted parsed JSON command and build a `booty.sim.Cmd` with `faction` injected
+/// from the connection. Returns `None` if anything about the command is wrong (Python `sanitize`).
+pub fn sanitize(faction: u32, raw: Jv) -> Option<booty.sim.Cmd> {
+    let items: Vec<Jv> = match raw {
+        Jv.Arr(xs) => xs,
+        _ => return Option.None,
+    }
+    if items.is_empty() || items.len() > 4u64 { return Option.None }
+    let name: str = match jstr(items[0].clone()) {
+        Option.Some(s) => s,
+        Option.None => return Option.None,
+    }
+    let argc: u64 = items.len() - 1u64
+
+    if (name == "smart" || name == "patrol") && argc == 2u64 {
+        let s: Vec<u64> = sids_of(items[1].clone()) ?? return Option.None
+        let p: (f64, f64) = pt_of(items[2].clone()) ?? return Option.None
+        if name == "smart" {
+            return Option.Some(booty.sim.Cmd.Smart { f: faction, sids: s, x: p.0, y: p.1 })
+        }
+        return Option.Some(booty.sim.Cmd.Patrol { f: faction, sids: s, x: p.0, y: p.1 })
+    }
+    if name == "move" && argc == 2u64 {
+        let s: Vec<u64> = sids_of(items[1].clone()) ?? return Option.None
+        let h: booty.core.Hex = hex_of(items[2].clone()) ?? return Option.None
+        return Option.Some(booty.sim.Cmd.Move { f: faction, sids: s, h: h })
+    }
+    if (name == "stop" || name == "dock") && argc == 1u64 {
+        let s: Vec<u64> = sids_of(items[1].clone()) ?? return Option.None
+        if name == "stop" { return Option.Some(booty.sim.Cmd.Stop { f: faction, sids: s }) }
+        return Option.Some(booty.sim.Cmd.Dock { f: faction, sids: s })
+    }
+    if name == "upgrade" && argc == 2u64 {
+        let s: Vec<u64> = sids_of(items[1].clone()) ?? return Option.None
+        let ks: str = match jstr(items[2].clone()) {
+            Option.Some(x) => x,
+            Option.None => return Option.None,
+        }
+        let k: booty.core.UpgradeKind = booty.core.upgrade_from_key(ks) ?? return Option.None
+        return Option.Some(booty.sim.Cmd.Upgrade { f: faction, sids: s, kind: k })
+    }
+    if name == "build" && (argc == 1u64 || argc == 2u64) {
+        let town: Option<u32> = match items[1].clone() {
+            Jv.Null => Option.None,
+            other => {
+                let t: i64 = j_int(other, 0i64, 64i64) ?? return Option.None
+                Option.Some(t.to_u32())
+            },
+        }
+        if argc == 2u64 {
+            let ks: str = match jstr(items[2].clone()) {
+                Option.Some(x) => x,
+                Option.None => return Option.None,
+            }
+            let k: booty.core.ShipClass = booty.core.class_from_key(ks) ?? return Option.None
+            return Option.Some(booty.sim.Cmd.Build { f: faction, town: town, kind: k })
+        }
+        return Option.Some(booty.sim.Cmd.Build { f: faction, town: town, kind: booty.core.ShipClass.Brig })
+    }
+    if name == "ammo" && argc == 2u64 {
+        let s: Vec<u64> = sids_of(items[1].clone()) ?? return Option.None
+        let ks: str = match jstr(items[2].clone()) {
+            Option.Some(x) => x,
+            Option.None => return Option.None,
+        }
+        let k: booty.core.AmmoKind = booty.core.ammo_from_key(ks) ?? return Option.None
+        return Option.Some(booty.sim.Cmd.Ammo { f: faction, sids: s, kind: k })
+    }
+    if name == "build_struct" && argc == 2u64 {
+        let ks: str = match jstr(items[1].clone()) {
+            Option.Some(x) => x,
+            Option.None => return Option.None,
+        }
+        let k: booty.core.StructKind = booty.core.struct_from_key(ks) ?? return Option.None
+        let h: booty.core.Hex = hex_of(items[2].clone()) ?? return Option.None
+        return Option.Some(booty.sim.Cmd.BuildStruct { f: faction, kind: k, h: h })
+    }
+    if name == "fortify" && argc == 1u64 {
+        let t: i64 = j_int(items[1].clone(), 0i64, 64i64) ?? return Option.None
+        return Option.Some(booty.sim.Cmd.Fortify { f: faction, town: t.to_u32() })
+    }
+    if name == "parley" && argc <= 1u64 {
+        if argc == 0u64 || items[1].clone() is Jv.Null {
+            return Option.Some(booty.sim.Cmd.Parley { f: faction, target: Option.None })
+        }
+        let t: i64 = j_int(items[1].clone(), 0i64, (booty.core.NEUTRAL - 1u32).to_i64()) ?? return Option.None
+        return Option.Some(booty.sim.Cmd.Parley { f: faction, target: Option.Some(t.to_u32()) })
+    }
+    if name == "parley_answer" && argc == 1u64 {
+        match items[1].clone() {
+            Jv.Bool(b) => return Option.Some(booty.sim.Cmd.ParleyAnswer { f: faction, accept: b }),
+            _ => return Option.None,
+        }
+    }
+    if name == "break" && argc == 0u64 {
+        return Option.Some(booty.sim.Cmd.Break { f: faction })
+    }
+    if name == "hail" && argc == 1u64 {
+        let s: i64 = j_int(items[1].clone(), 0i64, 1073741824i64) ?? return Option.None
+        return Option.Some(booty.sim.Cmd.Hail { f: faction, sid: s.to_u64() })
+    }
+    if name == "cutscene_next" && argc == 0u64 {
+        return Option.Some(booty.sim.Cmd.CutsceneNext { f: faction })
+    }
+    Option.None
+}
+
+/// Parse and sanitize a raw JSON command text.
+pub fn sanitize_str(faction: u32, src: str) -> Option<booty.sim.Cmd> {
+    let v: Jv = parse_json_str(src) ?? return Option.None
+    sanitize(faction, v)
+}
+
+/// Client side: turn a `Cmd` back into the JSON array the server expects (faction dropped).
+pub fn encode_cmd(cmd: booty.sim.Cmd) -> Jv {
+    match cmd {
+        booty.sim.Cmd.Smart { f: _, sids, x, y } => Jv.Arr([
+            Jv.Str("smart"), sids_jv(sids), Jv.Arr([Jv.Num(x), Jv.Num(y)]),
+        ]),
+        booty.sim.Cmd.Patrol { f: _, sids, x, y } => Jv.Arr([
+            Jv.Str("patrol"), sids_jv(sids), Jv.Arr([Jv.Num(x), Jv.Num(y)]),
+        ]),
+        booty.sim.Cmd.Move { f: _, sids, h } => Jv.Arr([
+            Jv.Str("move"), sids_jv(sids), hex_jv(h),
+        ]),
+        booty.sim.Cmd.Stop { f: _, sids } => Jv.Arr([Jv.Str("stop"), sids_jv(sids)]),
+        booty.sim.Cmd.Dock { f: _, sids } => Jv.Arr([Jv.Str("dock"), sids_jv(sids)]),
+        booty.sim.Cmd.Upgrade { f: _, sids, kind } => Jv.Arr([
+            Jv.Str("upgrade"), sids_jv(sids), Jv.Str(booty.core.upgrade_key(kind)),
+        ]),
+        booty.sim.Cmd.Build { f: _, town, kind } => {
+            let town_jv: Jv = match town {
+                Option.Some(t) => Jv.Int(t.to_i64()),
+                Option.None => Jv.Null,
+            }
+            Jv.Arr([Jv.Str("build"), town_jv, Jv.Str(booty.core.class_key(kind))])
+        },
+        booty.sim.Cmd.Ammo { f: _, sids, kind } => Jv.Arr([
+            Jv.Str("ammo"), sids_jv(sids), Jv.Str(booty.core.ammo_key(kind)),
+        ]),
+        booty.sim.Cmd.BuildStruct { f: _, kind, h } => Jv.Arr([
+            Jv.Str("build_struct"), Jv.Str(booty.core.struct_key(kind)), hex_jv(h),
+        ]),
+        booty.sim.Cmd.Fortify { f: _, town } => Jv.Arr([
+            Jv.Str("fortify"), Jv.Int(town.to_i64()),
+        ]),
+        booty.sim.Cmd.Parley { f: _, target } => {
+            let t: Jv = match target {
+                Option.Some(v) => Jv.Int(v.to_i64()),
+                Option.None => Jv.Null,
+            }
+            Jv.Arr([Jv.Str("parley"), t])
+        },
+        booty.sim.Cmd.ParleyAnswer { f: _, accept } => Jv.Arr([
+            Jv.Str("parley_answer"), Jv.Bool(accept),
+        ]),
+        booty.sim.Cmd.Break { f: _ } => Jv.Arr([Jv.Str("break")]),
+        booty.sim.Cmd.Hail { f: _, sid } => Jv.Arr([Jv.Str("hail"), Jv.Int(sid.to_i64())]),
+        booty.sim.Cmd.CutsceneNext { f: _ } => Jv.Arr([Jv.Str("cutscene_next")]),
+    }
+}
+
+pub fn encode_cmd_json(cmd: booty.sim.Cmd) -> str {
+    dumps(encode_cmd(cmd))
+}
+
+priv fn sids_jv(sids: Vec<u64>) -> Jv {
+    let out: Vec<Jv> = Vec.with_capacity<Jv>(sids.len())
+    for x in sids { out.push(Jv.Int(x.to_i64())) }
+    Jv.Arr(move out)
+}
+
+priv fn hex_jv(h: booty.core.Hex) -> Jv {
+    Jv.Arr([Jv.Int(h.q.to_i64()), Jv.Int(h.r.to_i64())])
+}
+
+// ------------------------------------------------------------------ hex <-> index
+
+pub struct Indexer {
+    pub order: Vec<booty.core.Hex>,
+    priv idx: Map<booty.core.Hex, u32>,
+}
+
+priv fn hex_less(a: booty.core.Hex, b: booty.core.Hex) -> std.Ordering {
+    if a.q < b.q { std.Ordering.Less }
+    else if a.q > b.q { std.Ordering.Greater }
+    else if a.r < b.r { std.Ordering.Less }
+    else if a.r > b.r { std.Ordering.Greater }
+    else { std.Ordering.Equal }
+}
+
+pub fn Indexer.new(cells: Map<booty.core.Hex, booty.core.Terrain>) -> Indexer {
+    let order: Vec<booty.core.Hex> = Vec.with_capacity<booty.core.Hex>(cells.len())
+    let ks: [booty.core.Hex] = cells.keys_view()
+    let i: u64 = 0u64
+    while i < ks.len() {
+        order.push(ks[i])
+        i += 1u64
+    }
+    order.sort_by(hex_less)
+    let idx: Map<booty.core.Hex, u32> = Map.with_capacity<booty.core.Hex, u32>(order.len())
+    let j: u64 = 0u64
+    while j < order.len() {
+        idx.insert(order[j], j.to_u32())
+        j += 1u64
+    }
+    Indexer { order: move order, idx: move idx }
+}
+
+
+// ------------------------------------------------------------------ welcome
+
+/// Serialize `booty.core.ChapterMeta` the way Python `chapter_meta()` returns it.
+pub fn push_chapter_meta(mut b: JBuf, m: booty.core.ChapterMeta) {
+    b.push_byte(0x7bu8)
+    b.key("key")
+    b.push_str(m.key)
+    b.push_byte(0x2cu8)
+    b.key("title")
+    b.push_str(m.title)
+    b.push_byte(0x2cu8)
+    b.key("sub")
+    b.push_str(m.sub)
+    b.push_byte(0x2cu8)
+    b.key("blurb")
+    b.push_str(m.blurb)
+    b.push_byte(0x2cu8)
+    b.key("brief")
+    b.push_str(m.brief)
+    b.push_byte(0x2cu8)
+    b.key("objectives")
+    b.push_byte(0x5bu8)
+    let i: u64 = 0u64
+    while i < m.objectives.len() {
+        if i > 0u64 { b.push_byte(0x2cu8) }
+        if m.objectives.get_view(i) is Option.Some(o) {
+            b.push_byte(0x5bu8)
+            b.push_str(o.id)
+            b.push_byte(0x2cu8)
+            b.push_str(o.text)
+            b.push_byte(0x2cu8)
+            b.push_u64(o.optional.to_u64())
+            b.push_byte(0x5du8)
+        }
+        i += 1u64
+    }
+    b.push_byte(0x5du8)
+    b.push_byte(0x2cu8)
+    b.key("unlocks")
+    b.push_str(m.unlocks)
+    b.push_byte(0x2cu8)
+    b.key("ai")
+    b.push_u64(m.ai.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("humans_max")
+    b.push_u64(m.humans_max.to_u64())
+    b.push_byte(0x7du8)
+}
+
+/// One-off `welcome` message: map terrain + rules constants. `names` is a list of
+/// `(faction, captain name)` pairs (JSON object keys are the decimal faction numbers).
+pub fn build_welcome(world: booty.sim.World, faction: u32, names: Vec<(u32, str)>, room: str) -> str {
+    let ix: Indexer = Indexer.new(world.grid.cells)
+    let b: JBuf = JBuf.new()
+    b.push_byte(0x7bu8)
+    b.key("t")
+    b.push_str("welcome")
+    b.push_byte(0x2cu8)
+    b.key("proto")
+    b.push_u64(PROTO.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("room")
+    b.push_str(room)
+    b.push_byte(0x2cu8)
+    b.key("cells")
+    // cells string in sorted (q, r) order
+    let cells: str = ""
+    let ci: u64 = 0u64
+    while ci < ix.order.len() {
+        let h: booty.core.Hex = ix.order[ci]
+        if world.grid.cells.lookup(h) is Option.Some(t) {
+            cells.push_byte(terrain_code(t) & 0x7fu8)
+        }
+        ci += 1u64
+    }
+    b.push_str(cells)
+    b.push_byte(0x2cu8)
+    b.key("art_seed")
+    b.push_u64(world.art_seed)
+    b.push_byte(0x2cu8)
+    b.key("you")
+    b.push_u64(faction.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("factions")
+    push_u32_arr(mut b, world.factions)
+    b.push_byte(0x2cu8)
+    b.key("human_f")
+    push_u32_arr(mut b, world.human_f)
+    b.push_byte(0x2cu8)
+    b.key("team")
+    push_team_map(mut b, world.team)
+    b.push_byte(0x2cu8)
+    b.key("diff")
+    b.push_u64(world.diff.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("n_towns")
+    b.push_u64(world.towns.len())
+    b.push_byte(0x2cu8)
+    b.key("names")
+    b.push_byte(0x7bu8)
+    let ni: u64 = 0u64
+    while ni < names.len() {
+        if ni > 0u64 { b.push_byte(0x2cu8) }
+        let k: str = std.text.show<u32>(names[ni].0)
+        b.push_str(k)
+        b.push_byte(0x3au8)
+        b.push_str(names[ni].1)
+        ni += 1u64
+    }
+    b.push_byte(0x7du8)
+    b.push_byte(0x2cu8)
+    b.key("cfg")
+    let c: booty.core.Cfg = world.cfg
+    b.push_byte(0x7bu8)
+    b.key("humans")
+    b.push_u64(c.humans.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("ai")
+    b.push_u64(c.ai.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("allies")
+    b.push_u64(c.allies.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("aiteam")
+    b.push_u64(c.aiteam.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("diff")
+    b.push_u64(c.diff.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("chat")
+    b.push_u64(c.chat.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("shipcls")
+    b.push_u64(c.shipcls.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("ammo")
+    b.push_u64(c.ammo.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("weather")
+    b.push_u64(c.weather.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("wind")
+    b.push_u64(c.wind.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("chapter")
+    b.push_str(c.chapter)
+    b.push_byte(0x7du8)
+    b.push_byte(0x2cu8)
+    b.key("wrecks")
+    b.push_byte(0x5bu8)
+    let wi: u64 = 0u64
+    while wi < world.grid.wreck_list.len() {
+        if wi > 0u64 { b.push_byte(0x2cu8) }
+        if world.grid.wreck_list.get_view(wi) is Option.Some(w) {
+            let h: booty.core.Hex = w.0
+            b.push_u64((ix.idx.get_cloned(h) ?? 0u32).to_u64())
+        }
+        wi += 1u64
+    }
+    b.push_byte(0x5du8)
+    b.push_byte(0x2cu8)
+    b.key("whirls")
+    b.push_byte(0x5bu8)
+    let hi: u64 = 0u64
+    let first_w: bool = true
+    while hi < world.whirls.len() {
+        if world.whirls.get_view(hi) is Option.Some(h) {
+            if ix.idx.get_cloned(h) is Option.Some(idx) {
+                if !first_w { b.push_byte(0x2cu8) }
+                first_w = false
+                b.push_u64(idx.to_u64())
+            }
+        }
+        hi += 1u64
+    }
+    b.push_byte(0x5du8)
+    b.push_byte(0x2cu8)
+    b.key("chap")
+    if world.scenario is Option.Some(_) {
+        match booty.core.chapter_meta(world.chap) {
+            Option.Some(m) => push_chapter_meta(mut b, m),
+            Option.None => b.null(),
+        }
+    } else {
+        b.null()
+    }
+    b.push_byte(0x7du8)
+    b.into_str()
+}
+
+priv fn push_u32_arr(mut b: JBuf, xs: Vec<u32>) {
+    b.push_byte(0x5bu8)
+    let i: u64 = 0u64
+    while i < xs.len() {
+        if i > 0u64 { b.push_byte(0x2cu8) }
+        if xs.get_view(i) is Option.Some(x) { b.push_u64(x.to_u64()) }
+        i += 1u64
+    }
+    b.push_byte(0x5du8)
+}
+
+priv fn push_team_map(mut b: JBuf, m: Map<u32, u32>) {
+    b.push_byte(0x7bu8)
+    let ks: [u32] = m.keys_view()
+    let i: u64 = 0u64
+    while i < ks.len() {
+        if i > 0u64 { b.push_byte(0x2cu8) }
+        let k: u32 = ks[i]
+        b.push_str(std.text.show<u32>(k))
+        b.push_byte(0x3au8)
+        let v: u32 = m.get_cloned(k) ?? 0u32
+        b.push_u64(v.to_u64())
+        i += 1u64
+    }
+    b.push_byte(0x7du8)
+}
+
+// ------------------------------------------------------------------ per-connection state
+
+/// What this particular client has already been told (so each message only carries what changed).
+pub struct ConnState {
+    pub faction: u32,
+    pub ix: Indexer,
+    priv sent_known: Set<u32>,
+    priv sent_expl: Set<booty.core.Hex>,
+    priv vis_ver: i64,
+    priv last_team: Option<u32>,
+}
+
+pub fn ConnState.new(world: booty.sim.World, faction: u32) -> ConnState {
+    ConnState {
+        faction: faction,
+        ix: Indexer.new(world.grid.cells),
+        sent_known: Set.new(),
+        sent_expl: Set.new(),
+        vis_ver: -1i64,
+        last_team: Option.None,
+    }
+}
+
+// ------------------------------------------------------------------ event filtering
+
+pub fn filter_events(world: booty.sim.World, events: Vec<booty.sim.Event>, faction: u32) -> str {
+    let b: JBuf = JBuf.new()
+    let tid: u32 = world.team_id(faction)
+    let fog_opt: Option<view booty.sim.TeamFog> = world.fogs.get_view(tid)
+    b.push_byte(0x5bu8)
+    let first: bool = true
+    let i: u64 = 0u64
+    while i < events.len() {
+        if events.get_view(i) is Option.Some(ev) {
+            let k: view str = ev.kind()
+            if k != "ally" && k != "break" && k != "won" {
+                let keep: bool = true
+                if k == "bark" {
+                    match ev {
+                        booty.sim.Event.Bark { sid, text, teams, .. } => {
+                            if teams.contains(tid) {
+                                if !first { b.push_byte(0x2cu8) }
+                                first = false
+                                b.push_str("{\"k\":\"bark\",\"sid\":")
+                                b.push_u64(sid)
+                                b.push_str(",\"text\":")
+                                b.push_str(text)
+                                b.push_byte(0x7du8)
+                            }
+                        },
+                        _ => (),
+                    }
+                    keep = false
+                }
+                if keep {
+                    if !ev.team_ok(tid) { keep = false }
+                }
+                if keep {
+                    let pos: Option<(f64, f64)> = ev.pos_opt()
+                    let has_team_key: bool = event_has_team_key(ev)
+                    if pos is Option.Some(p) && k != "order" && !has_team_key {
+                        let ok: bool = false
+                        if fog_opt is Option.Some(fog) {
+                            ok = fog.vis.contains(booty.core.pixel_to_hex(p))
+                            if !ok && k == "muzzle" {
+                                match ev {
+                                    booty.sim.Event.Muzzle { to, .. } => {
+                                        ok = fog.vis.contains(booty.core.pixel_to_hex(to))
+                                    },
+                                    _ => (),
+                                }
+                            }
+                        }
+                        if !ok { keep = false }
+                    }
+                }
+                if keep {
+                    if !first { b.push_byte(0x2cu8) }
+                    first = false
+                    push_event(mut b, ev)
+                }
+            }
+        }
+        i += 1u64
+    }
+    b.push_byte(0x5du8)
+    b.into_str()
+}
+
+priv fn event_has_team_key(ev: booty.sim.Event) -> bool {
+    match ev {
+        booty.sim.Event.Snd { team, .. } => !(team is booty.sim.TeamFilter.All),
+        booty.sim.Event.Log { team, .. } => !(team is booty.sim.TeamFilter.All),
+        booty.sim.Event.Alert { .. } => true,
+        booty.sim.Event.Discover { .. } => true,
+        booty.sim.Event.Order { .. } => true,
+        booty.sim.Event.Obj { .. } => true,
+        booty.sim.Event.Story { .. } => true,
+        _ => false,
+    }
+}
+
+priv fn push_pt(mut b: JBuf, p: (f64, f64)) {
+    b.push_byte(0x5bu8)
+    b.push_f64(r1(p.0))
+    b.push_byte(0x2cu8)
+    b.push_f64(r1(p.1))
+    b.push_byte(0x5du8)
+}
+
+priv fn push_opt_pt(mut b: JBuf, p: Option<(f64, f64)>) {
+    match p {
+        Option.Some(q) => push_pt(mut b, q),
+        Option.None => b.null(),
+    }
+}
+
+priv fn push_col(mut b: JBuf, c: booty.core.Rgb) {
+    b.push_byte(0x5bu8)
+    b.push_u64(c.r.to_u64())
+    b.push_byte(0x2cu8)
+    b.push_u64(c.g.to_u64())
+    b.push_byte(0x2cu8)
+    b.push_u64(c.b.to_u64())
+    b.push_byte(0x5du8)
+}
+
+priv fn push_event(mut b: JBuf, ev: booty.sim.Event) {
+    b.push_byte(0x7bu8)
+    b.key("k")
+    b.push_str(ev.kind().to_owned())
+    b.push_byte(0x2cu8)
+    b.key("pos")
+    push_opt_pt(mut b, ev.pos_opt())
+    match ev {
+        booty.sim.Event.Muzzle { toward, to, dur, firework, ammo, .. } => {
+            b.push_byte(0x2cu8)
+            b.key("toward")
+            push_pt(mut b, toward)
+            b.push_byte(0x2cu8)
+            b.key("to")
+            push_pt(mut b, to)
+            b.push_byte(0x2cu8)
+            b.key("dur")
+            b.push_f64(dur)
+            b.push_byte(0x2cu8)
+            b.key("firework")
+            b.push_u64(firework.to_u64())
+            b.push_byte(0x2cu8)
+            b.key("ammo")
+            b.push_str(booty.core.ammo_key(ammo))
+        },
+        booty.sim.Event.Splash { big, ammo, .. } => {
+            b.push_byte(0x2cu8)
+            b.key("big")
+            b.push_bool(big)
+            if ammo is Option.Some(a) {
+                b.push_byte(0x2cu8)
+                b.key("ammo")
+                b.push_str(booty.core.ammo_key(a))
+            }
+        },
+        booty.sim.Event.Impact { ammo, big, .. } => {
+            b.push_byte(0x2cu8)
+            b.key("ammo")
+            b.push_str(booty.core.ammo_key(ammo))
+            b.push_byte(0x2cu8)
+            b.key("big")
+            b.push_u64(big.to_u64())
+        },
+        booty.sim.Event.Shake { amt, .. } => {
+            b.push_byte(0x2cu8)
+            b.key("amt")
+            b.push_i64(amt.to_i64())
+        },
+        booty.sim.Event.Sunk { sid, n, .. } => {
+            b.push_byte(0x2cu8)
+            b.key("sid")
+            b.push_u64(sid)
+            b.push_byte(0x2cu8)
+            b.key("n")
+            b.push_u64(n.to_u64())
+        },
+        booty.sim.Event.Spark { n, col, .. } => {
+            b.push_byte(0x2cu8)
+            b.key("n")
+            b.push_u64(n.to_u64())
+            b.push_byte(0x2cu8)
+            b.key("col")
+            push_col(mut b, col)
+        },
+        booty.sim.Event.Snd { n, vol, .. } => {
+            b.push_byte(0x2cu8)
+            b.key("n")
+            b.push_str(n)
+            b.push_byte(0x2cu8)
+            b.key("vol")
+            b.push_f64(vol)
+        },
+        booty.sim.Event.Capture { faction, .. } => {
+            b.push_byte(0x2cu8)
+            b.key("faction")
+            b.push_u64(faction.to_u64())
+        },
+        booty.sim.Event.Alert { a, text, col, .. } => {
+            b.push_byte(0x2cu8)
+            b.key("a")
+            b.push_str(a)
+            b.push_byte(0x2cu8)
+            b.key("text")
+            b.push_str(text)
+            b.push_byte(0x2cu8)
+            b.key("col")
+            push_col(mut b, col)
+        },
+        booty.sim.Event.Log { text, col, .. } => {
+            b.push_byte(0x2cu8)
+            b.key("text")
+            b.push_str(text)
+            b.push_byte(0x2cu8)
+            b.key("col")
+            push_col(mut b, col)
+        },
+        booty.sim.Event.Floaty { text, col, small, .. } => {
+            b.push_byte(0x2cu8)
+            b.key("text")
+            b.push_str(text)
+            b.push_byte(0x2cu8)
+            b.key("col")
+            push_col(mut b, col)
+            b.push_byte(0x2cu8)
+            b.key("small")
+            b.push_bool(small)
+        },
+        booty.sim.Event.Discover { .. } => (),
+        booty.sim.Event.Bark { .. } => (),
+        booty.sim.Event.MissionDone { .. } => (),
+        booty.sim.Event.Gift { faction, .. } => {
+            b.push_byte(0x2cu8)
+            b.key("faction")
+            b.push_u64(faction.to_u64())
+        },
+        booty.sim.Event.Fireworks { n, .. } => {
+            b.push_byte(0x2cu8)
+            b.key("n")
+            b.push_u64(n.to_u64())
+        },
+        booty.sim.Event.Lightning { .. } => (),
+        booty.sim.Event.Order { col, .. } => {
+            b.push_byte(0x2cu8)
+            b.key("col")
+            push_col(mut b, col)
+        },
+        booty.sim.Event.Obj { id, prog, need, done, .. } => {
+            b.push_byte(0x2cu8)
+            b.key("id")
+            b.push_str(id)
+            b.push_byte(0x2cu8)
+            b.key("prog")
+            b.push_i64(prog.to_i64())
+            b.push_byte(0x2cu8)
+            b.key("need")
+            b.push_i64(need.to_i64())
+            b.push_byte(0x2cu8)
+            b.key("done")
+            b.push_u64(done.to_u64())
+        },
+        booty.sim.Event.Story { who, text, col, .. } => {
+            b.push_byte(0x2cu8)
+            b.key("who")
+            b.push_str(who)
+            b.push_byte(0x2cu8)
+            b.key("text")
+            b.push_str(text)
+            b.push_byte(0x2cu8)
+            b.key("col")
+            push_col(mut b, col)
+        },
+        booty.sim.Event.Ally { .. } => (),
+        booty.sim.Event.Break { .. } => (),
+        booty.sim.Event.Won { .. } => (),
+        booty.sim.Event.CutStart { dur, ckind } => {
+            b.push_byte(0x2cu8)
+            b.key("dur")
+            b.push_f64(dur)
+            b.push_byte(0x2cu8)
+            b.key("ckind")
+            b.push_str(ckind)
+        },
+        booty.sim.Event.CutEnd => (),
+    }
+    b.push_byte(0x7du8)
+}
+
+// ------------------------------------------------------------------ state message
+
+/// The one message a client receives each network tick. Everything here is already fog-filtered.
+pub fn build_state(world: booty.sim.World, mut cs: ConnState, events: Vec<booty.sim.Event>) -> str {
+    let f: u32 = cs.faction
+    let tid: u32 = world.team_id(f)
+    let fog_opt: Option<view booty.sim.TeamFog> = world.fogs.get_view(tid)
+    let mates: Vec<u32> = world.team_members(tid)
+    let b: JBuf = JBuf.new()
+    b.push_byte(0x7bu8)
+    b.key("t")
+    b.push_str("s")
+    b.push_byte(0x2cu8)
+    b.key("tm")
+    b.push_f64(r2(world.time))
+
+    // ---- ships
+    b.push_byte(0x2cu8)
+    b.key("ships")
+    b.push_byte(0x5bu8)
+    let first_ship: bool = true
+    let si: u64 = 0u64
+    while si < world.ships.len() {
+        if world.ships.get_view(si) is Option.Some(s) {
+            let own: bool = mates.contains(s.faction)
+            let in_vis: bool = match fog_opt { Option.Some(fog) => fog.vis.contains(s.hex), Option.None => false }
+            let show: bool = own
+            if !own {
+                if s.alive && in_vis { show = true }
+                if !s.alive && s.sink_t > 0.0 && in_vis { show = true }
+            }
+            if show {
+                if !first_ship { b.push_byte(0x2cu8) }
+                first_ship = false
+                b.push_byte(0x7bu8)
+                b.key("id")
+                b.push_u64(s.sid)
+                b.push_byte(0x2cu8)
+                b.key("f")
+                b.push_u64(s.faction.to_u64())
+                b.push_byte(0x2cu8)
+                b.key("i")
+                b.push_u64(s.idx.to_u64())
+                b.push_byte(0x2cu8)
+                b.key("x")
+                b.push_f64(r1(s.pos.0))
+                b.push_byte(0x2cu8)
+                b.key("y")
+                b.push_f64(r1(s.pos.1))
+                b.push_byte(0x2cu8)
+                b.key("h")
+                b.push_f64(r2(s.heading))
+                b.push_byte(0x2cu8)
+                b.key("hp")
+                b.push_f64(r1(s.hp))
+                b.push_byte(0x2cu8)
+                b.key("mh")
+                b.push_i64(s.max_hp)
+                b.push_byte(0x2cu8)
+                b.key("sa")
+                b.push_u64(s.sails.to_u64())
+                b.push_byte(0x2cu8)
+                b.key("ca")
+                b.push_u64(s.cannons.to_u64())
+                b.push_byte(0x2cu8)
+                b.key("hu")
+                b.push_u64(s.hull.to_u64())
+                b.push_byte(0x2cu8)
+                b.key("al")
+                b.push_u64(if s.alive { 1u64 } else { 0u64 })
+                b.push_byte(0x2cu8)
+                b.key("st")
+                b.push_f64(r2(s.sink_t))
+                b.push_byte(0x2cu8)
+                b.key("fl")
+                b.push_u64(if s.flash > 0.0 { 1u64 } else { 0u64 })
+                b.push_byte(0x2cu8)
+                b.key("mv")
+                b.push_u64(if s.moving { 1u64 } else { 0u64 })
+                b.push_byte(0x2cu8)
+                b.key("nm")
+                b.push_str(s.name)
+                b.push_byte(0x2cu8)
+                b.key("cp")
+                b.push_str(s.captain.name)
+                b.push_byte(0x2cu8)
+                b.key("ch")
+                b.push_f64(r1(s.chill_t))
+                b.push_byte(0x2cu8)
+                b.key("cl")
+                b.push_str(booty.core.class_key(s.kind))
+                if own {
+                    b.push_byte(0x2cu8)
+                    b.key("am")
+                    b.push_str(booty.core.ammo_key(s.ammo))
+                    b.push_byte(0x2cu8)
+                    b.key("rt")
+                    b.push_f64(r1(s.respawn_t))
+                    b.push_byte(0x2cu8)
+                    b.key("md")
+                    b.push_str(mode_str(s.mode))
+                    b.push_byte(0x2cu8)
+                    b.key("pa")
+                    b.push_byte(0x5bu8)
+                    let npath: u64 = s.path.len()
+                    if npath > 40u64 { npath = 40u64 }
+                    let pi: u64 = 0u64
+                    while pi < npath {
+                        if pi > 0u64 { b.push_byte(0x2cu8) }
+                        if s.path.get_view(pi) is Option.Some(h) {
+                            b.push_byte(0x5bu8)
+                            b.push_i64(h.q.to_i64())
+                            b.push_byte(0x2cu8)
+                            b.push_i64(h.r.to_i64())
+                            b.push_byte(0x5du8)
+                        }
+                        pi += 1u64
+                    }
+                    b.push_byte(0x5du8)
+                    b.push_byte(0x2cu8)
+                    b.key("sp")
+                    b.push_f64(r2(s.speed))
+                    b.push_byte(0x2cu8)
+                    b.key("sv")
+                    b.push_f64(r1(s.salvo_dmg))
+                    b.push_byte(0x2cu8)
+                    b.key("ar")
+                    b.push_f64(r3(s.armor))
+                    b.push_byte(0x2cu8)
+                    b.key("bd")
+                    b.push_f64(r2(s.ball_dmg))
+                    b.push_byte(0x2cu8)
+                    b.key("vn")
+                    b.push_i64(s.vision.to_i64())
+                    b.push_byte(0x2cu8)
+                    b.key("cd")
+                    let cdv: f64 = if s.cd > 0.0 { s.cd } else { 0.0 }
+                    b.push_f64(r2(cdv))
+                    let goal: Option<(f64, f64)> = ship_goal(world, s)
+                    if goal is Option.Some(g) {
+                        b.push_byte(0x2cu8)
+                        b.key("goal")
+                        push_pt(mut b, g)
+                    }
+                }
+                b.push_byte(0x7du8)
+            }
+        }
+        si += 1u64
+    }
+    b.push_byte(0x5du8)
+
+    // ---- towns / newly discovered towns
+    let known_opt: Option<view Set<u32>> = match fog_opt {
+        Option.Some(fog) => Option.Some(fog.known),
+        Option.None => Option.None,
+    }
+    // first pass: newly discovered towns, then rows (same order as Python's single loop)
+    let newt: JBuf = JBuf.new()
+    newt.push_byte(0x5bu8)
+    let first_nt: bool = true
+    let towns_b: JBuf = JBuf.new()
+    towns_b.push_byte(0x5bu8)
+    let first_t: bool = true
+    let ti: u64 = 0u64
+    while ti < world.towns.len() {
+        if world.towns.get_view(ti) is Option.Some(t) {
+            let is_known: bool = match known_opt {
+                Option.Some(kn) => kn.contains(t.id),
+                Option.None => false,
+            }
+            if is_known {
+                if !cs.sent_known.contains(t.id) {
+                    if !first_nt { newt.push_byte(0x2cu8) }
+                    first_nt = false
+                    newt.push_byte(0x5bu8)
+                    newt.push_u64(t.id.to_u64())
+                    newt.push_byte(0x2cu8)
+                    newt.push_i64(t.hex.q.to_i64())
+                    newt.push_byte(0x2cu8)
+                    newt.push_i64(t.hex.r.to_i64())
+                    newt.push_byte(0x2cu8)
+                    newt.push_str(booty.core.town_kind_key(t.kind))
+                    newt.push_byte(0x2cu8)
+                    newt.push_str(t.name)
+                    newt.push_byte(0x2cu8)
+                    newt.push_u64(t.orig_owner.to_u64())
+                    newt.push_byte(0x5du8)
+                    cs.sent_known.insert(t.id)
+                }
+                if !first_t { towns_b.push_byte(0x2cu8) }
+                first_t = false
+                towns_b.push_byte(0x5bu8)
+                towns_b.push_u64(t.id.to_u64())
+                towns_b.push_byte(0x2cu8)
+                let vis_town: bool = match fog_opt {
+                    Option.Some(fog) => fog.vis.contains(t.hex),
+                    Option.None => false,
+                }
+                if vis_town {
+                    towns_b.push_u64(t.owner.to_u64())
+                    towns_b.push_byte(0x2cu8)
+                    towns_b.push_f64(r1(t.hp))
+                    towns_b.push_byte(0x2cu8)
+                    towns_b.push_u64(t.tier.to_u64())
+                    towns_b.push_byte(0x2cu8)
+                    towns_b.push_u64(1u64)
+                    towns_b.push_byte(0x2cu8)
+                    towns_b.push_u64(if t.flash > 0.0 { 1u64 } else { 0u64 })
+                } else {
+                    let seen_owner: u32 = match fog_opt {
+                        Option.Some(fog) => fog.seen.get_cloned(t.id) ?? t.owner,
+                        Option.None => t.owner,
+                    }
+                    towns_b.push_u64(seen_owner.to_u64())
+                    towns_b.push_byte(0x2cu8)
+                    towns_b.push_u64(0u64)
+                    towns_b.push_byte(0x2cu8)
+                    towns_b.push_u64(0u64)
+                    towns_b.push_byte(0x2cu8)
+                    towns_b.push_u64(0u64)
+                    towns_b.push_byte(0x2cu8)
+                    towns_b.push_u64(0u64)
+                }
+                towns_b.push_byte(0x5du8)
+            }
+        }
+        ti += 1u64
+    }
+    towns_b.push_byte(0x5du8)
+    newt.push_byte(0x5du8)
+    b.push_byte(0x2cu8)
+    b.key("towns")
+    b.push_raw(towns_b.into_str())
+    b.push_byte(0x2cu8)
+    b.key("nt")
+    b.push_raw(newt.into_str())
+
+    // ---- gifts
+    b.push_byte(0x2cu8)
+    b.key("gifts")
+    b.push_byte(0x5bu8)
+    let first_g: bool = true
+    let gi: u64 = 0u64
+    while gi < world.gifts.len() {
+        if world.gifts.get_view(gi) is Option.Some(g) {
+            let expl: bool = match fog_opt { Option.Some(fog) => fog.expl.contains(g.hex), Option.None => false }
+            if !g.taken && expl {
+                if !first_g { b.push_byte(0x2cu8) }
+                first_g = false
+                b.push_byte(0x5bu8)
+                b.push_u64(g.id.to_u64())
+                b.push_byte(0x2cu8)
+                b.push_i64(g.hex.q.to_i64())
+                b.push_byte(0x2cu8)
+                b.push_i64(g.hex.r.to_i64())
+                b.push_byte(0x2cu8)
+                b.push_str(g.kind_name().to_owned())
+                b.push_byte(0x5du8)
+            }
+        }
+        gi += 1u64
+    }
+    b.push_byte(0x5du8)
+
+    // ---- missions
+    b.push_byte(0x2cu8)
+    b.key("missions")
+    b.push_byte(0x5bu8)
+    let first_m: bool = true
+    let mi: u64 = 0u64
+    while mi < world.missions.len() {
+        if world.missions.get_view(mi) is Option.Some(m) {
+            if !m.done {
+                let k: bool = m.known.contains(tid)
+                let is_treasure: bool = m.kind is booty.sim.MissionKind.Treasure
+                let in_vis: bool = match fog_opt { Option.Some(fog) => fog.vis.contains(m.hex), Option.None => false }
+                let show: bool = if is_treasure { k } else { in_vis }
+                if show {
+                    if !first_m { b.push_byte(0x2cu8) }
+                    first_m = false
+                    b.push_byte(0x5bu8)
+                    b.push_u64(m.id.to_u64())
+                    b.push_byte(0x2cu8)
+                    b.push_str(m.kind_name().to_owned())
+                    b.push_byte(0x2cu8)
+                    b.push_i64(m.hex.q.to_i64())
+                    b.push_byte(0x2cu8)
+                    b.push_i64(m.hex.r.to_i64())
+                    b.push_byte(0x2cu8)
+                    b.push_str(m.name)
+                    b.push_byte(0x2cu8)
+                    b.push_f64(r1(m.prog))
+                    b.push_byte(0x2cu8)
+                    b.push_u64(if m.big { 1u64 } else { 0u64 })
+                    b.push_byte(0x2cu8)
+                    b.push_f64(m.need)
+                    b.push_byte(0x2cu8)
+                    b.push_u64(if k { 1u64 } else { 0u64 })
+                    b.push_byte(0x5du8)
+                }
+            }
+        }
+        mi += 1u64
+    }
+    b.push_byte(0x5du8)
+
+    // ---- resources (own team only)
+    b.push_byte(0x2cu8)
+    b.key("res")
+    b.push_byte(0x7bu8)
+    let first_r: bool = true
+    let ri: u64 = 0u64
+    while ri < mates.len() {
+        let mf: u32 = mates[ri]
+        if world.res.get_view(mf) is Option.Some(r) {
+            if !first_r { b.push_byte(0x2cu8) }
+            first_r = false
+            b.push_str(std.text.show<u32>(mf))
+            b.push_byte(0x3au8)
+            b.push_byte(0x5bu8)
+            b.push_i64(r.gold)
+            b.push_byte(0x2cu8)
+            b.push_i64(r.wood)
+            b.push_byte(0x5du8)
+        }
+        ri += 1u64
+    }
+    b.push_byte(0x7du8)
+
+    // ---- team map
+    b.push_byte(0x2cu8)
+    b.key("team")
+    push_team_map(mut b, world.team)
+
+    // ---- domination timers
+    b.push_byte(0x2cu8)
+    b.key("dom")
+    b.push_byte(0x7bu8)
+    let dom_entries: Vec<(u32, f64)> = world.dom.entries()
+    let di: u64 = 0u64
+    while di < dom_entries.len() {
+        if di > 0u64 { b.push_byte(0x2cu8) }
+        b.push_str(std.text.show<u32>(dom_entries[di].0))
+        b.push_byte(0x3au8)
+        b.push_byte(0x5bu8)
+        b.push_f64(r1(dom_entries[di].1))
+        b.push_byte(0x2cu8)
+        b.push_i64(world.team_tally(dom_entries[di].0))
+        b.push_byte(0x5du8)
+        di += 1u64
+    }
+    b.push_byte(0x7du8)
+
+    // ---- sunk / rescued / ais
+    b.push_byte(0x2cu8)
+    b.key("sunk")
+    b.push_byte(0x7bu8)
+    let sunk_keys: [u32] = world.stats.sunk.keys_view()
+    let ski: u64 = 0u64
+    while ski < sunk_keys.len() {
+        if ski > 0u64 { b.push_byte(0x2cu8) }
+        let k: u32 = sunk_keys[ski]
+        b.push_str(std.text.show<u32>(k))
+        b.push_byte(0x3au8)
+        b.push_u64((world.stats.sunk.get_cloned(k) ?? 0u32).to_u64())
+        ski += 1u64
+    }
+    b.push_byte(0x7du8)
+    b.push_byte(0x2cu8)
+    b.key("rescued")
+    b.push_u64(world.rescued.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("ais")
+    b.push_byte(0x5bu8)
+    let ais_keys: Vec<u32> = world.ais.keys()
+    let ai: u64 = 0u64
+    while ai < ais_keys.len() {
+        if ai > 0u64 { b.push_byte(0x2cu8) }
+        b.push_u64(ais_keys[ai].to_u64())
+        ai += 1u64
+    }
+    b.push_byte(0x5du8)
+
+    // ---- looted wrecks visible now
+    b.push_byte(0x2cu8)
+    b.key("lw")
+    b.push_byte(0x5bu8)
+    let first_lw: bool = true
+    let looted: [booty.core.Hex] = world.grid.looted.items_view()
+    let li: u64 = 0u64
+    while li < looted.len() {
+        let h: booty.core.Hex = looted[li]
+        let vis_l: bool = match fog_opt { Option.Some(fog) => fog.vis.contains(h), Option.None => false }
+        if vis_l {
+            if ix_index(cs.ix, h) is Option.Some(idxh) {
+                if !first_lw { b.push_byte(0x2cu8) }
+                first_lw = false
+                b.push_u64(idxh.to_u64())
+            }
+        }
+        li += 1u64
+    }
+    b.push_byte(0x5du8)
+
+    // ---- structures (only on explored hexes)
+    if !world.structs.is_empty() && fog_opt is Option.Some(fog_s) {
+        let sb: JBuf = JBuf.new()
+        sb.push_byte(0x5bu8)
+        let first_st: bool = true
+        let sti: u64 = 0u64
+        while sti < world.structs.len() {
+            if world.structs.get_view(sti) is Option.Some(st) {
+                if fog_s.expl.contains(st.hex) {
+                    let vok: bool = fog_s.vis.contains(st.hex)
+                    if !first_st { sb.push_byte(0x2cu8) }
+                    first_st = false
+                    sb.push_byte(0x5bu8)
+                    sb.push_u64(st.id.to_u64())
+                    sb.push_byte(0x2cu8)
+                    sb.push_i64(st.hex.q.to_i64())
+                    sb.push_byte(0x2cu8)
+                    sb.push_i64(st.hex.r.to_i64())
+                    sb.push_byte(0x2cu8)
+                    sb.push_str(booty.core.struct_key(st.kind))
+                    sb.push_byte(0x2cu8)
+                    if vok {
+                        sb.push_u64(st.owner.to_u64())
+                        sb.push_byte(0x2cu8)
+                        sb.push_f64(r1(st.hp))
+                        sb.push_byte(0x2cu8)
+                        sb.push_u64(1u64)
+                    } else {
+                        let seen_o: u32 = fog_s.seen_st.get_cloned(st.id) ?? booty.core.NEUTRAL
+                        sb.push_u64(seen_o.to_u64())
+                        sb.push_byte(0x2cu8)
+                        sb.push_u64(0u64)
+                        sb.push_byte(0x2cu8)
+                        sb.push_u64(0u64)
+                    }
+                    sb.push_byte(0x5du8)
+                }
+            }
+            sti += 1u64
+        }
+        sb.push_byte(0x5du8)
+        if !first_st {
+            b.push_byte(0x2cu8)
+            b.key("st")
+            b.push_raw(sb.into_str())
+        }
+    }
+
+    // ---- weather / wind
+    if world.cfg.weather != 0u32 || world.cfg.wind != 0u32 {
+        b.push_byte(0x2cu8)
+        b.key("wx")
+        b.push_byte(0x7bu8)
+        let first_wx: bool = true
+        if world.cfg.weather != 0u32 {
+            b.key("storm")
+            b.push_byte(0x5bu8)
+            let cells_ = world.storm_cells()
+            let wi: u64 = 0u64
+            while wi < cells_.len() {
+                if wi > 0u64 { b.push_byte(0x2cu8) }
+                let c = cells_[wi]
+                b.push_byte(0x5bu8)
+                b.push_i64(booty.core.py_round(c.0).to_i64())
+                b.push_byte(0x2cu8)
+                b.push_i64(booty.core.py_round(c.1).to_i64())
+                b.push_byte(0x2cu8)
+                b.push_i64(booty.core.py_round(c.2).to_i64())
+                b.push_byte(0x5du8)
+                wi += 1u64
+            }
+            b.push_byte(0x5du8)
+            first_wx = false
+        }
+        if world.cfg.wind != 0u32 {
+            if !first_wx { b.push_byte(0x2cu8) }
+            b.key("wind")
+            b.push_f64(r3(world.wind_angle()))
+        }
+        b.push_byte(0x7du8)
+    }
+
+    // ---- campaign objectives
+    if world.scenario is Option.Some(_) {
+        b.push_byte(0x2cu8)
+        b.key("obj")
+        b.push_byte(0x5bu8)
+        let oi: u64 = 0u64
+        while oi < world.objectives.len() {
+            if oi > 0u64 { b.push_byte(0x2cu8) }
+            if world.objectives.get_view(oi) is Option.Some(o) {
+                let prog: i32 = if o.prog < o.need { o.prog } else { o.need }
+                b.push_byte(0x5bu8)
+                b.push_str(o.id)
+                b.push_byte(0x2cu8)
+                b.push_i64(prog.to_i64())
+                b.push_byte(0x2cu8)
+                b.push_i64(o.need.to_i64())
+                b.push_byte(0x2cu8)
+                b.push_u64(if o.done { 1u64 } else { 0u64 })
+                b.push_byte(0x5du8)
+            }
+            oi += 1u64
+        }
+        b.push_byte(0x5du8)
+    }
+
+    // ---- parley state
+    if world.pending.get_view(f) is Option.Some(p) {
+        b.push_byte(0x2cu8)
+        b.key("pend")
+        b.push_byte(0x5bu8)
+        b.push_u64(p.frm.to_u64())
+        b.push_byte(0x2cu8)
+        b.push_f64(r1(p.t))
+        b.push_byte(0x5du8)
+    }
+    let out_t: f64 = world.out.get_cloned(f) ?? 0.0
+    if out_t > 0.0 {
+        b.push_byte(0x2cu8)
+        b.key("out")
+        b.push_byte(0x5bu8)
+        match world.out_to.get_cloned(f) {
+            Option.Some(to) => b.push_u64(to.to_u64()),
+            Option.None => b.null(),
+        }
+        b.push_byte(0x2cu8)
+        b.push_f64(r1(out_t))
+        b.push_byte(0x5du8)
+    }
+    let near: Vec<u32> = Vec.new()
+    for hf in world.human_f {
+        if hf != f && world.hostile(f, hf) && world.parley_ok(f, hf) { near.push(hf) }
+    }
+    if !near.is_empty() {
+        b.push_byte(0x2cu8)
+        b.key("pn")
+        push_u32_arr(mut b, near)
+    }
+    let brk: f64 = world.break_t.get_cloned(f) ?? 0.0
+    if brk > 0.0 {
+        b.push_byte(0x2cu8)
+        b.key("brk")
+        b.push_u64(1u64)
+    }
+    if world.winner is Option.Some(w) {
+        b.push_byte(0x2cu8)
+        b.key("win")
+        b.push_byte(0x5bu8)
+        b.push_u64(w.to_u64())
+        b.push_byte(0x2cu8)
+        push_u32_arr(mut b, world.win_fs)
+        b.push_byte(0x5du8)
+    }
+    if world.cutscene_t is Option.Some(ct) {
+        b.push_byte(0x2cu8)
+        b.key("cut")
+        b.push_byte(0x5bu8)
+        b.push_f64(r2(ct))
+        b.push_byte(0x2cu8)
+        b.push_f64(r2(world.cutscene_dur))
+        b.push_byte(0x2cu8)
+        match world.cutscene_kind {
+            Option.Some(k) => b.push_str(k),
+            Option.None => b.push_str("xmas"),
+        }
+        b.push_byte(0x5du8)
+    }
+
+    // ---- fog (only when it changes)
+    if fog_opt is Option.Some(fog) {
+        let wvv: i64 = world.vis_ver.to_i64()
+        let team_changed: bool = match cs.last_team {
+            Option.Some(t) => t != tid,
+            Option.None => true,
+        }
+        if cs.vis_ver != wvv || team_changed {
+            cs.vis_ver = wvv
+            cs.last_team = Option.Some(tid)
+            b.push_byte(0x2cu8)
+            b.key("fog")
+            b.push_byte(0x7bu8)
+            b.key("vis")
+            b.push_byte(0x5bu8)
+            let first_v: bool = true
+            let vis_items: [booty.core.Hex] = fog.vis.items_view()
+            let vi: u64 = 0u64
+            while vi < vis_items.len() {
+                if ix_index(cs.ix, vis_items[vi]) is Option.Some(ihi) {
+                    if !first_v { b.push_byte(0x2cu8) }
+                    first_v = false
+                    b.push_u64(ihi.to_u64())
+                }
+                vi += 1u64
+            }
+            b.push_byte(0x5du8)
+            b.push_byte(0x2cu8)
+            b.key("add")
+            b.push_byte(0x5bu8)
+            let first_a: bool = true
+            let expl_items: [booty.core.Hex] = fog.expl.items_view()
+            let ei: u64 = 0u64
+            while ei < expl_items.len() {
+                let h: booty.core.Hex = expl_items[ei]
+                if !cs.sent_expl.contains(h) {
+                    if ix_index(cs.ix, h) is Option.Some(ihi) {
+                        if !first_a { b.push_byte(0x2cu8) }
+                        first_a = false
+                        b.push_u64(ihi.to_u64())
+                    }
+                }
+                ei += 1u64
+            }
+            // union: mark every explored hex as sent
+            let ej: u64 = 0u64
+            while ej < expl_items.len() {
+                cs.sent_expl.insert(expl_items[ej])
+                ej += 1u64
+            }
+            b.push_byte(0x5du8)
+            b.push_byte(0x2cu8)
+            b.key("seen")
+            b.push_byte(0x7bu8)
+            let seen_entries: Vec<(u32, u32)> = fog.seen.entries()
+            let se: u64 = 0u64
+            while se < seen_entries.len() {
+                if se > 0u64 { b.push_byte(0x2cu8) }
+                b.push_str(std.text.show<u32>(seen_entries[se].0))
+                b.push_byte(0x3au8)
+                b.push_u64(seen_entries[se].1.to_u64())
+                se += 1u64
+            }
+            b.push_byte(0x7du8)
+            b.push_byte(0x7du8)
+        }
+    }
+
+    // ---- events (filtered)
+    let evj: str = filter_events(world, events, f)
+    if evj.len() > 2u64 {
+        b.push_byte(0x2cu8)
+        b.key("ev")
+        b.push_raw(evj)
+    }
+
+    b.push_byte(0x7du8)
+    b.into_str()
+}
+
+priv fn ix_index(ix: Indexer, h: booty.core.Hex) -> Option<u32> {
+    ix.idx.get_cloned(h)
+}
+
+priv fn ship_goal(world: booty.sim.World, s: view booty.sim.Ship) -> Option<(f64, f64)> {
+    match s.mode {
+        Option.Some(booty.sim.OrderMode.Attack) => match s.atk {
+            Option.Some(t) => booty.sim.target_pos(world, t),
+            Option.None => Option.None,
+        },
+        Option.Some(booty.sim.OrderMode.Guard) => match s.guard {
+            Option.Some(gi) => match world.towns.get_view(gi.to_u64()) {
+                Option.Some(t) => Option.Some(t.pos),
+                Option.None => Option.None,
+            },
+            Option.None => Option.None,
+        },
+        Option.Some(booty.sim.OrderMode.Quest) => match s.quest {
+            Option.Some(mi) => match world.missions.get_view(mi.to_u64()) {
+                Option.Some(m) => Option.Some(m.pos),
+                Option.None => Option.None,
+            },
+            Option.None => Option.None,
+        },
+        _ => Option.None,
+    }
+}
+
+priv fn mode_str(m: Option<booty.sim.OrderMode>) -> view str {
+    match m {
+        Option.Some(booty.sim.OrderMode.Attack) => "attack",
+        Option.Some(booty.sim.OrderMode.Guard) => "guard",
+        Option.Some(booty.sim.OrderMode.Quest) => "quest",
+        Option.Some(booty.sim.OrderMode.Patrol) => "patrol",
+        Option.None => "",
+    }
+}

@@ -1,0 +1,458 @@
+namespace booty.server
+
+// Server-side protocol helpers: names, lobby cfg, room codes/tokens, fixed-text messages.
+
+
+pub const MAX_MSG: u64 = booty.net.MAX_MSG
+/// Upper bound on tracked per-IP connection counters (zero entries are pruned).
+pub const IP_TABLE_MAX: u64 = 1024u64
+pub const ALPHABET: str = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+pub const MAX_ROOMS: u32 = 40
+pub const SIM_HZ: u64 = 30
+pub const SEND_EVERY: u64 = 2
+pub const CMD_RATE: f64 = 60.0
+pub const CMD_BURST: f64 = 120.0
+pub const RECONNECT_GRACE_MS: u64 = 90_000
+pub const EMPTY_ROOM_TTL_MS: u64 = 120_000
+pub const IDLE_LOBBY_TTL_MS: u64 = 1_800_000
+pub const FINISHED_ROOM_MS: u64 = 45_000
+pub const JANITOR_EVERY_MS: u64 = 30_000
+pub const MAX_CONNS_GLOBAL: u64 = 512
+pub const WS_PING_MS: u64 = 20_000
+pub const WS_TIMEOUT_MS: u64 = 25_000
+pub const OUT_QUEUE_MAX: u64 = 64
+pub const OUT_QUEUE_MAX_BYTES: u64 = 262_144
+pub const WS_TX_MAX_BYTES: u64 = 524_288
+
+// Fixed error texts (never reflect raw input).
+pub const ERR_PROTO: str = "Your game version is different from the server. Please update the game."
+pub const ERR_FULL: str = "The server is full right now. Try again in a few minutes."
+pub const ERR_NO_GAME: str = "No game with code. Check the code and try again."
+pub const ERR_STARTED: str = "That game has already started."
+pub const ERR_FULL_GAME: str = "That game is full."
+pub const ERR_REJOIN: str = "Could not rejoin that game (too long ago?)."
+pub const ERR_CAPTAINS: str = "The host reduced the number of captains."
+pub const ERR_LOBBY_TIMEOUT: str = "This lobby timed out."
+
+/// Captain name whitelist `[A-Za-z0-9 _-.'']`, trimmed, max 16 chars, fallback "Captain".
+pub fn clean_name(v: Option<booty.net.Jv>) -> str {
+    let raw: str = match v {
+        Option.Some(booty.net.Jv.Str(s)) => s,
+        _ => return "Captain",
+    }
+    let out: str = ""
+    for i in 0..raw.len() {
+        let c: u8 = raw.byte(i)
+        let ok: bool = (c >= 0x41u8 && c <= 0x5au8) || (c >= 0x61u8 && c <= 0x7au8) || (c >= 0x30u8 && c <= 0x39u8)
+            || c == 0x20u8 || c == 0x5fu8 || c == 0x2du8 || c == 0x2eu8 || c == 0x27u8
+        if ok { out.push_byte(c & 0x7fu8) }
+    }
+    // trim ASCII spaces
+    let lo: u64 = 0u64
+    while lo < out.len() && out.byte(lo) == 0x20u8 { lo += 1u64 }
+    let hi: u64 = out.len()
+    let hi2: u64 = hi
+    while hi2 > lo && out.byte(hi2 - 1u64) == 0x20u8 { hi2 -= 1u64 }
+    let trimmed: str = out[lo..hi2]
+    let mut_lim: u64 = trimmed.len()
+    let lim: u64 = if mut_lim > 16u64 { 16u64 } else { mut_lim }
+    let res: str = trimmed[0u64..lim].clone()
+    if res.len() == 0u64 { "Captain" } else { res }
+}
+
+/// Apply lobby settings from untrusted JSON: only known keys with strict ints in range.
+pub fn apply_clean_cfg(mut c: booty.core.Cfg, v: booty.net.Jv) {
+    let pairs: Vec<(str, booty.net.Jv)> = match v {
+        booty.net.Jv.Obj(ps) => ps,
+        _ => return,
+    };
+    let i: u64 = 0u64
+    while i < pairs.len() {
+        let k: str = pairs[i].0.clone()
+        let val: booty.net.Jv = pairs[i].1.clone()
+        if k == "chapter" {
+            if val is booty.net.Jv.Str(ch) {
+                if ch.len() == 0u64 || booty.core.chapter_exists(ch) { c.chapter = ch.clone() }
+            }
+        } else if val is booty.net.Jv.Int(n) {
+            let iv: i64 = n
+            if k == "humans" && iv >= 1i64 && iv <= 8i64 { c.humans = iv.to_u32() }
+            else if k == "ai" && iv >= 0i64 && iv <= 7i64 { c.ai = iv.to_u32() }
+            else if k == "allies" && iv >= 0i64 && iv <= 1i64 { c.allies = iv.to_u32() }
+            else if k == "aiteam" && iv >= 0i64 && iv <= 1i64 { c.aiteam = iv.to_u32() }
+            else if k == "diff" && iv >= 0i64 && iv <= 2i64 { c.diff = iv.to_u32() }
+            else if k == "listed" && iv >= 0i64 && iv <= 1i64 { c.listed = iv.to_u32() }
+            else if k == "chat" && iv >= 0i64 && iv <= 2i64 { c.chat = iv.to_u32() }
+            else if k == "shipcls" && iv >= 0i64 && iv <= 1i64 { c.shipcls = iv.to_u32() }
+            else if k == "ammo" && iv >= 0i64 && iv <= 1i64 { c.ammo = iv.to_u32() }
+            else if k == "weather" && iv >= 0i64 && iv <= 1i64 { c.weather = iv.to_u32() }
+            else if k == "wind" && iv >= 0i64 && iv <= 1i64 { c.wind = iv.to_u32() }
+        }
+        i += 1u64
+    }
+}
+
+/// Enforce cross-field lobby rules and campaign chapter rules (Python `fix_cfg`).
+pub fn fix_cfg(mut c: booty.core.Cfg) {
+    if c.chapter.len() > 0u64 {
+        match booty.core.chapter(c.chapter) {
+            Option.Some(ch) => {
+                c.ai = ch.ai
+                c.diff = ch.diff
+                c.weather = ch.weather
+                c.wind = ch.wind
+                c.shipcls = ch.shipcls
+                c.ammo = ch.ammo
+                c.allies = 0u32
+                c.aiteam = 0u32
+                let cap: u32 = if ch.ai >= booty.core.MAX_PLAYERS { 0u32 } else { booty.core.MAX_PLAYERS - ch.ai }
+                let lim: u32 = std.num.min(6u32, cap)
+                let h: u32 = if c.humans < 1u32 { 1u32 } else if c.humans > lim { lim } else { c.humans }
+                c.humans = h
+                return
+            },
+            Option.None => { c.chapter = "" },
+        }
+    }
+    c.humans = if c.humans < 1u32 { 1u32 } else if c.humans > 8u32 { 8u32 } else { c.humans }
+    let max_ai: u32 = 8u32 - c.humans
+    let min_ai: u32 = if c.humans == 1u32 { 1u32 } else { 0u32 }
+    let ai: u32 = if c.ai < min_ai { min_ai } else if c.ai > max_ai { max_ai } else { c.ai }
+    c.ai = ai
+    if c.humans + c.ai < 2u32 { c.ai = 1u32 }
+}
+
+/// Strict room-code shape: 4 chars from `ALPHABET` after trim + upper (no truncation, no echo).
+pub fn normalize_room_code(v: Option<booty.net.Jv>) -> Option<str> {
+    let s: str = match v {
+        Option.Some(booty.net.Jv.Str(x)) => x,
+        _ => return Option.None,
+    }
+    let lo: u64 = 0u64
+    while lo < s.len() && (s.byte(lo) == 0x20u8 || s.byte(lo) == 0x09u8) { lo += 1u64 }
+    let hi: u64 = s.len()
+    let mut_hi: u64 = hi
+    while mut_hi > lo && (s.byte(mut_hi - 1u64) == 0x20u8 || s.byte(mut_hi - 1u64) == 0x09u8) { mut_hi -= 1u64 }
+    let t: str = s[lo..mut_hi]
+    if t.len() != 4u64 { return Option.None }
+    let out: str = ""
+    for i in 0..4u64 {
+        let c: u8 = t.byte(i)
+        let u: u8 = if c >= 0x61u8 && c <= 0x7au8 { c - 32u8 } else { c }
+        if u < 0x41u8 || u > 0x5au8 { return Option.None }
+        out.push_byte(u)
+    }
+    // alphabet check
+    for i in 0..4u64 {
+        if out.byte(i) == 0x49u8 || out.byte(i) == 0x4fu8 { return Option.None } // I, O excluded
+    }
+    Option.Some(move out)
+}
+
+// ------------------------------------------------------------------ random (OS CSPRNG)
+
+pub fn rand_bytes(n: u64) -> Option<Vec<u8>> needs { std.sys.Random } {
+    let r: std.Result<Vec<u8>, std.os.Errno> = try std.sys.Random.bytes(n)
+    match r {
+        std.Result.Ok(v) => Option.Some(move v),
+        std.Result.Err(_) => Option.None,
+    }
+}
+
+/// A 4-letter room code from OS CSPRNG, avoiding I/O and existing rooms (`existing` comma list).
+pub fn new_room_code(existing: str) -> Option<str> needs { std.sys.Random } {
+    let attempt: u64 = 0u64
+    while attempt < 200u64 {
+        let bs: Vec<u8> = rand_bytes(16u64) ?? return Option.None
+        let code: str = ""
+        let j: u64 = 0u64
+        let k: u64 = 0u64
+        while k < 4u64 && j < bs.len() {
+            let b: u8 = bs[j]
+            j += 1u64
+            if b < 240u8 {
+                let idx: u64 = (b.to_u64() % 24u64)
+                code.push_byte(ALPHABET.byte(idx) & 0x7fu8)
+                k += 1u64
+            }
+        }
+        if k == 4u64 && !existing.contains(code) {
+            return Option.Some(move code)
+        }
+        attempt += 1u64
+    }
+    Option.None
+}
+
+/// URL-safe base64 without padding, for rejoin tokens.
+pub fn base64url_nopad(bytes: [u8]) -> str {
+    let out: str = ""
+    let i: u64 = 0u64
+    while i + 3u64 <= bytes.len() {
+        let a: u32 = bytes[i].to_u32()
+        let b: u32 = bytes[i + 1u64].to_u32()
+        let c: u32 = bytes[i + 2u64].to_u32()
+        let v: u32 = (a << 16u32) | (b << 8u32) | c
+        out.push_byte(b64u((v >> 18u32) & 63u32) & 0x7fu8)
+        out.push_byte(b64u((v >> 12u32) & 63u32) & 0x7fu8)
+        out.push_byte(b64u((v >> 6u32) & 63u32) & 0x7fu8)
+        out.push_byte(b64u(v & 63u32) & 0x7fu8)
+        i += 3u64
+    }
+    let rem: u64 = bytes.len() - i
+    if rem == 1u64 {
+        let a: u32 = bytes[i].to_u32()
+        let v: u32 = a << 16u32
+        out.push_byte(b64u((v >> 18u32) & 63u32) & 0x7fu8)
+        out.push_byte(b64u((v >> 12u32) & 63u32) & 0x7fu8)
+    } else if rem == 2u64 {
+        let a: u32 = bytes[i].to_u32()
+        let b: u32 = bytes[i + 1u64].to_u32()
+        let v: u32 = (a << 16u32) | (b << 8u32)
+        out.push_byte(b64u((v >> 18u32) & 63u32) & 0x7fu8)
+        out.push_byte(b64u((v >> 12u32) & 63u32) & 0x7fu8)
+        out.push_byte(b64u((v >> 6u32) & 63u32) & 0x7fu8)
+    }
+    out
+}
+
+priv fn b64u(v: u32) -> u8 {
+    if v < 26u32 { 0x41u8 + v.to_u8() }
+    else if v < 52u32 { 0x61u8 + (v - 26u32).to_u8() }
+    else if v < 62u32 { 0x30u8 + (v - 52u32).to_u8() }
+    else if v == 62u32 { 0x2du8 } // '-'
+    else { 0x5fu8 } // '_'
+}
+
+/// Rejoin token: 18 CSPRNG bytes (>= 16) as 24 url-safe chars.
+pub fn new_token() -> Option<str> needs { std.sys.Random } {
+    let bs: Vec<u8> = rand_bytes(18u64) ?? return Option.None
+    Option.Some(base64url_nopad(bs.view_of()))
+}
+
+/// Constant-time token equality.
+pub fn token_eq(a: str, b: str) -> bool {
+    let ab: [u8] = a
+    let bb: [u8] = b
+    std.crypto.ct_eq(ab, bb)
+}
+
+/// Random free-play seed in `0..2^30`.
+pub fn rand_seed() -> Option<u64> needs { std.sys.Random } {
+    let bs: Vec<u8> = rand_bytes(8u64) ?? return Option.None
+    let raw: u64 = (bs[0].to_u64()) | (bs[1].to_u64() << 8u64) | (bs[2].to_u64() << 16u64) | (bs[3].to_u64() << 24u64) | (bs[4].to_u64() << 32u64) | (bs[5].to_u64() << 40u64) | (bs[6].to_u64() << 48u64) | (bs[7].to_u64() << 56u64)
+    Option.Some(raw & 1073741823u64)
+}
+
+/// Validate an X-Forwarded-For client address: first hop, trimmed, bounded, [0-9A-Fa-f:.] only.
+pub fn clean_xff(v: Option<str>) -> Option<str> {
+    let raw: str = match v {
+        Option.Some(s) => s,
+        Option.None => return Option.None,
+    }
+    let end: u64 = try { raw.find(",")? } catch { std.NotFound { .. } => raw.len() }
+    let lo: u64 = 0u64
+    let hi0: u64 = end
+    let mut_lo: u64 = lo
+    while mut_lo < hi0 && (raw.byte(mut_lo) == 0x20u8 || raw.byte(mut_lo) == 0x09u8) { mut_lo += 1u64 }
+    let lo2: u64 = mut_lo
+    let hi: u64 = hi0
+    let mut_hi: u64 = hi
+    let hi_fixed: u64 = hi
+    let h2: u64 = hi_fixed
+    while h2 > lo2 && (raw.byte(h2 - 1u64) == 0x20u8 || raw.byte(h2 - 1u64) == 0x09u8) { h2 -= 1u64 }
+    let hi2: u64 = h2
+    let _ = mut_hi
+    if hi2 <= lo2 || hi2 - lo2 > 64u64 { return Option.None }
+    let t: str = raw[lo2..hi2].clone()
+    // Safe address characters only: digits, hex letters, ':' (IPv6/port), '.' (IPv4), '%' (IPv6 zone),
+    // '[' ']' (bracketed IPv6), '-' and '_' (zone ids). Backslash, whitespace, ';' and control bytes
+    // are refused.
+    for i in 0..t.len() {
+        let c: u8 = t.byte(i)
+        let ok: bool = (c >= 0x30u8 && c <= 0x39u8) || (c >= 0x41u8 && c <= 0x46u8) || (c >= 0x61u8 && c <= 0x66u8) || c == 0x3au8 || c == 0x2eu8 || c == 0x25u8 || c == 0x5bu8 || c == 0x5du8 || c == 0x2du8 || c == 0x5fu8
+        if !ok { return Option.None }
+    }
+    Option.Some(move t)
+}
+
+// ------------------------------------------------------------------ fixed message builders
+
+pub fn err_msg(msg: str) -> str {
+    let b: booty.net.JBuf = booty.net.JBuf.new()
+    b.push_raw("{\"t\":\"err\",\"msg\":")
+    b.push_str(msg)
+    b.push_byte(0x7du8)
+    b.into_str()
+}
+
+pub fn pong_msg(c: booty.net.Jv) -> str {
+    let b: booty.net.JBuf = booty.net.JBuf.new()
+    b.push_raw("{\"t\":\"pong\",\"c\":")
+    booty.net.jv_push(mut b, c)
+    b.push_byte(0x7du8)
+    b.into_str()
+}
+
+pub fn left_msg() -> str {
+    "{\"t\":\"left\"}"
+}
+
+pub fn over_msg() -> str {
+    "{\"t\":\"over\",\"reason\":\"finished\"}"
+}
+
+pub fn hi_msg() -> str {
+    let b: booty.net.JBuf = booty.net.JBuf.new()
+    b.push_raw("{\"t\":\"hi\",\"proto\":")
+    b.push_u64(booty.net.PROTO.to_u64())
+    b.push_raw(",\"version\":")
+    b.push_str(VERSION)
+    b.push_byte(0x7du8)
+    b.into_str()
+}
+
+pub fn joined_msg(token: str, room: str, slot: u32, faction: u32) -> str {
+    let b: booty.net.JBuf = booty.net.JBuf.new()
+    b.push_raw("{\"t\":\"joined\",\"token\":")
+    b.push_str(token)
+    b.push_raw(",\"room\":")
+    b.push_str(room)
+    b.push_raw(",\"slot\":")
+    b.push_u64(slot.to_u64())
+    b.push_raw(",\"faction\":")
+    b.push_u64(faction.to_u64())
+    b.push_byte(0x7du8)
+    b.into_str()
+}
+
+pub fn push_cfg_lobby(mut b: booty.net.JBuf, c: booty.core.Cfg) {
+    b.push_byte(0x7bu8)
+    b.key("humans")
+    b.push_u64(c.humans.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("ai")
+    b.push_u64(c.ai.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("allies")
+    b.push_u64(c.allies.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("aiteam")
+    b.push_u64(c.aiteam.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("diff")
+    b.push_u64(c.diff.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("listed")
+    b.push_u64(c.listed.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("chat")
+    b.push_u64(c.chat.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("shipcls")
+    b.push_u64(c.shipcls.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("ammo")
+    b.push_u64(c.ammo.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("weather")
+    b.push_u64(c.weather.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("wind")
+    b.push_u64(c.wind.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("chapter")
+    b.push_str(c.chapter)
+    b.push_byte(0x7du8)
+}
+
+/// Lobby message: `players` are the captain names in seat order.
+pub fn lobby_msg(room: str, cfg: booty.core.Cfg, players: Vec<str>, host_idx: i64, you_idx: i64, state: str) -> str {
+    let b: booty.net.JBuf = booty.net.JBuf.new()
+    b.push_raw("{\"t\":\"lobby\",\"room\":")
+    b.push_str(room)
+    b.push_raw(",\"cfg\":")
+    push_cfg_lobby(mut b, cfg)
+    b.push_raw(",\"players\":[")
+    let i: u64 = 0u64
+    while i < players.len() {
+        if i > 0u64 { b.push_byte(0x2cu8) }
+        b.push_str(players[i])
+        i += 1u64
+    }
+    b.push_raw("],\"host\":")
+    b.push_i64(host_idx)
+    b.push_raw(",\"you\":")
+    b.push_i64(you_idx)
+    b.push_raw(",\"state\":")
+    b.push_str(state)
+    b.push_raw(",\"need\":")
+    b.push_u64(cfg.humans.to_u64())
+    b.push_byte(0x7du8)
+    b.into_str()
+}
+
+/// Serialize `booty.core.ChapterMeta` including `order` for GET /campaign.
+pub fn push_catalog_meta(mut b: booty.net.JBuf, m: booty.core.ChapterMeta) {
+    let ord: u32 = match m.order { Option.Some(o) => o, Option.None => 0u32 }
+    b.push_byte(0x7bu8)
+    b.key("key")
+    b.push_str(m.key)
+    b.push_byte(0x2cu8)
+    b.key("title")
+    b.push_str(m.title)
+    b.push_byte(0x2cu8)
+    b.key("sub")
+    b.push_str(m.sub)
+    b.push_byte(0x2cu8)
+    b.key("blurb")
+    b.push_str(m.blurb)
+    b.push_byte(0x2cu8)
+    b.key("brief")
+    b.push_str(m.brief)
+    b.push_byte(0x2cu8)
+    b.key("objectives")
+    b.push_byte(0x5bu8)
+    let i: u64 = 0u64
+    while i < m.objectives.len() {
+        if i > 0u64 { b.push_byte(0x2cu8) }
+        if m.objectives.get_view(i) is Option.Some(o) {
+            b.push_byte(0x5bu8)
+            b.push_str(o.id)
+            b.push_byte(0x2cu8)
+            b.push_str(o.text)
+            b.push_byte(0x2cu8)
+            b.push_u64(o.optional.to_u64())
+            b.push_byte(0x5du8)
+        }
+        i += 1u64
+    }
+    b.push_byte(0x5du8)
+    b.push_byte(0x2cu8)
+    b.key("unlocks")
+    b.push_str(m.unlocks)
+    b.push_byte(0x2cu8)
+    b.key("ai")
+    b.push_u64(m.ai.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("humans_max")
+    b.push_u64(m.humans_max.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("order")
+    b.push_u64(ord.to_u64())
+    b.push_byte(0x7du8)
+}
+
+pub fn campaign_json() -> str {
+    let b: booty.net.JBuf = booty.net.JBuf.new()
+    b.push_raw("{\"chapters\":[")
+    let list: Vec<booty.core.ChapterMeta> = booty.core.catalog()
+    let i: u64 = 0u64
+    while i < list.len() {
+        if i > 0u64 { b.push_byte(0x2cu8) }
+        if list.get_view(i) is Option.Some(m) { push_catalog_meta(mut b, m.clone()) }
+        i += 1u64
+    }
+    b.push_raw("]}")
+    b.into_str()
+}

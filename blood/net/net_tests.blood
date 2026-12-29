@@ -1,0 +1,234 @@
+namespace booty.net
+
+// Pure tests for command sanitisation, strict JSON parsing, encoding round trips and protocol
+// limits. The fog-safe state tests live in net_state_tests.blood.
+
+priv fn sc(f: u32, src: str) -> str {
+    match sanitize_str(f, src) {
+        Option.Some(c) => encode_cmd_json(c),
+        Option.None => "NONE",
+    }
+}
+
+priv fn bad(src: str) -> bool {
+    sanitize_str(0u32, src) is Option.None
+}
+
+test "sanitize accepts valid commands" {
+    assert sc(2u32, "[\"smart\",[1,2],[100.5,200]]") == "[\"smart\",[1,2],[100.5,200.0]]"
+    assert sc(0u32, "[\"move\",[1],[3,-1]]") == "[\"move\",[1],[3,-1]]"
+    assert sc(0u32, "[\"upgrade\",[1],\"hull\"]") == "[\"upgrade\",[1],\"hull\"]"
+    assert sc(0u32, "[\"build\",null]") == "[\"build\",null,\"brig\"]"
+    assert sc(0u32, "[\"parley_answer\",true]") == "[\"parley_answer\",true]"
+    assert sc(0u32, "[\"parley_answer\",false]") == "[\"parley_answer\",false]"
+    assert sc(3u32, "[\"break\"]") == "[\"break\"]"
+    assert sc(1u32, "[\"parley\"]") == "[\"parley\",null]"
+    assert sc(1u32, "[\"parley\",null]") == "[\"parley\",null]"
+    assert sc(1u32, "[\"parley\",2]") == "[\"parley\",2]"
+    assert sc(0u32, "[\"parley\",7]") == "[\"parley\",7]"
+    assert sc(1u32, "[\"cutscene_next\"]") == "[\"cutscene_next\"]"
+    assert sc(0u32, "[\"patrol\",[1,2],[-200,2626]]") == "[\"patrol\",[1,2],[-200.0,2626.0]]"
+    assert sc(0u32, "[\"stop\",[0]]") == "[\"stop\",[0]]"
+    assert sc(0u32, "[\"dock\",[1]]") == "[\"dock\",[1]]"
+    assert sc(0u32, "[\"upgrade\",[1],\"sails\"]") == "[\"upgrade\",[1],\"sails\"]"
+    assert sc(0u32, "[\"upgrade\",[1],\"cannons\"]") == "[\"upgrade\",[1],\"cannons\"]"
+    assert sc(0u32, "[\"build\",5,\"sloop\"]") == "[\"build\",5,\"sloop\"]"
+    assert sc(0u32, "[\"build\",5,\"galleon\"]") == "[\"build\",5,\"galleon\"]"
+    assert sc(0u32, "[\"build\",64]") == "[\"build\",64,\"brig\"]"
+    assert sc(0u32, "[\"ammo\",[1],\"mortar\"]") == "[\"ammo\",[1],\"mortar\"]"
+    assert sc(2u32, "[\"ammo\",[3,4],\"chain\"]") == "[\"ammo\",[3,4],\"chain\"]"
+    assert sc(0u32, "[\"build_struct\",\"fort\",[3,-1]]") == "[\"build_struct\",\"fort\",[3,-1]]"
+    assert sc(2u32, "[\"build_struct\",\"tower\",[10,5]]") == "[\"build_struct\",\"tower\",[10,5]]"
+    assert sc(1u32, "[\"build_struct\",\"dock\",[-5,37]]") == "[\"build_struct\",\"dock\",[-5,37]]"
+    assert sc(0u32, "[\"fortify\",0]") == "[\"fortify\",0]"
+    assert sc(0u32, "[\"fortify\",64]") == "[\"fortify\",64]"
+    assert sc(0u32, "[\"hail\",1073741824]") == "[\"hail\",1073741824]"
+    assert sc(0u32, "[\"move\",[1],[59,-37]]") == "[\"move\",[1],[59,-37]]"
+}
+
+test "sender cannot choose faction" {
+    assert sc(2u32, "[\"stop\",[1]]") == "[\"stop\",[1]]"
+    match sanitize_str(2u32, "[\"stop\",[1]]") {
+        Option.Some(c) => assert booty.sim.Cmd.faction(c) == 2u32,
+        Option.None => assert false,
+    }
+    assert bad("[\"stop\",[1],0]")
+}
+
+test "sanitize rejects garbage commands" {
+    let bads: [str; 46] = [
+        "null", "5", "\"x\"", "[]", "[1]", "[\"nope\"]", "[\"smart\"]", "[\"smart\",[1]]",
+        "[\"smart\",\"abc\",[1,2]]", "[\"smart\",[1],[1e9,1]]", "[\"smart\",[true],[1,1]]",
+        "[\"smart\",[-1],[1,1]]", "[\"upgrade\",[1],\"lasers\"]", "[\"build\",\"x\"]",
+        "[\"build\",9999]", "[\"parley\",8]", "[\"parley_answer\",\"yes\"]", "[\"cutscene_next\",1]",
+        "[\"move\",[1],[1.5,2]]", "[\"smart\",[1],[1,2],\"extra\",\"more\",\"args\"]",
+        "[\"__class__\"]", "[\"apply\",0]", "[\"hail\",\"a\"]", "[\"smart\",{\"a\":1},[1,1]]",
+        "[\"build\",5,\"dinghy\"]", "[\"build\",5,\"brig\",\"x\"]", "[\"build\",\"x\",\"sloop\"]",
+        "[\"ammo\",[1],\"laser\"]", "[\"ammo\",\"x\",\"mortar\"]", "[\"ammo\",[1]]",
+        "[\"ammo\",null,\"round\"]", "[\"build\",5,3]",
+        "[\"build_struct\",\"castle\",[3,4]]", "[\"build_struct\",\"fort\",[1.5,2]]",
+        "[\"build_struct\",\"fort\",[\"1\",2]]", "[\"build_struct\",\"fort\",[true,2]]",
+        "[\"build_struct\",\"fort\",[1,2,3]]", "[\"build_struct\",\"fort\",[999,0]]",
+        "[\"build_struct\",\"fort\",[0,-999]]", "[\"build_struct\",null,[0,0]]",
+        "[\"build_struct\",[\"fort\"],[0,0]]", "[\"build_struct\",\"fort\"]",
+        "[\"build_struct\",\"fort\",null]", "[\"build_struct\",\"fort\",[0,0],\"x\"]",
+        "[\"fortify\",true]", "[\"parley\",true]",
+    ]
+    let i: u64 = 0u64
+    while i < 46u64 {
+        assert bad(bads[i])
+        i += 1u64
+    }
+    // extra / wrong arities and bounds
+    assert bad("[\"stop\"]")
+    assert bad("[\"stop\",[1],[2]]")
+    assert bad("[\"fortify\"]")
+    assert bad("[\"fortify\",-1]")
+    assert bad("[\"fortify\",65]")
+    assert bad("[\"build\",-1]")
+    assert bad("[\"build\",65]")
+    assert bad("[\"parley\",-1]")
+    assert bad("[\"parley\",1,2]")
+    assert bad("[\"hail\",-1]")
+    assert bad("[\"hail\",true]")
+    assert bad("[\"hail\",1073741825]")
+    assert bad("[\"move\",[1],[-6,0]]")
+    assert bad("[\"move\",[1],[60,0]]")
+    assert bad("[\"move\",[1],[0,-38]]")
+    assert bad("[\"move\",[1],[0,38]]")
+    assert bad("[\"smart\",[1],[-201,0]]")
+    assert bad("[\"smart\",[1],[0,2627]]")
+    assert bad("[\"smart\",[1],[1,2]] extra")
+    assert bad("[\"stop\",[1.0]]")
+    assert bad("[\"stop\",[true]]")
+    // sids: 16 accepted, 17 rejected; bounds
+    let s16: str = "[\"stop\",["
+    for _ in 0..15u64 { s16.push("7,") }
+    s16.push("7]]")
+    assert sanitize_str(0u32, s16) is Option.Some
+    let s17: str = "[\"stop\",["
+    for _ in 0..16u64 { s17.push("7,") }
+    s17.push("7]]")
+    assert bad(s17)
+    assert bad("[\"stop\",[1073741825]]")
+    assert bad("[\"stop\",[-1]]")
+}
+
+test "encode round trip" {
+    let cmds: [str; 18] = [
+        "[\"smart\",[4,5],[10.0,20.0]]", "[\"patrol\",[1],[100.5,200.25]]",
+        "[\"move\",[1,2],[3,-1]]", "[\"stop\",[1]]", "[\"dock\",[2]]",
+        "[\"upgrade\",[1],\"hull\"]", "[\"build\",5,\"sloop\"]", "[\"build\",null,\"brig\"]",
+        "[\"ammo\",[1],\"grape\"]", "[\"build_struct\",\"tower\",[10,5]]",
+        "[\"fortify\",3]", "[\"parley\",null]", "[\"parley\",2]",
+        "[\"parley_answer\",true]", "[\"parley_answer\",false]", "[\"break\"]",
+        "[\"hail\",42]", "[\"cutscene_next\"]",
+    ]
+    let i: u64 = 0u64
+    while i < 18u64 {
+        let first: Option<booty.sim.Cmd> = sanitize_str(1u32, cmds[i])
+        assert first is Option.Some
+        match first {
+            Option.Some(c) => {
+                let enc: str = encode_cmd_json(c)
+                let again: Option<booty.sim.Cmd> = sanitize_str(1u32, enc)
+                assert again is Option.Some
+                match again {
+                    Option.Some(c2) => assert encode_cmd_json(c2) == enc,
+                    Option.None => assert false,
+                }
+            },
+            Option.None => assert false,
+        }
+        i += 1u64
+    }
+}
+
+test "strict json parser edge cases" {
+    assert parse_json_str("{\"a\":1,\"a\":2}") is Option.Some
+    let dup: Jv = parse_json_str("{\"a\":1,\"a\":2}") ?? Jv.Null
+    assert (jget_int(dup, "a") ?? 0i64) == 2i64
+    // NaN/Infinity literals are refused (Python json accepts them but sanitize rejects)
+    assert parse_json_str("NaN").is_none()
+    assert parse_json_str("Infinity").is_none()
+    assert parse_json_str("-Infinity").is_none()
+    // trailing garbage / whitespace only / invalid escapes / control chars
+    assert parse_json_str(" ").is_none()
+    assert parse_json_str("[1] [2]").is_none()
+    assert parse_json_str("\"\\x41\"").is_none()
+    assert parse_json_str("\"a\tb\"").is_none()
+    assert parse_json_str("'a'").is_none()
+    assert parse_json_str("{\"a\":}").is_none()
+    assert parse_json_str("[1 2]").is_none()
+    assert parse_json_str("1.").is_none()
+    assert parse_json_str("1e").is_none()
+    assert parse_json_str("+1").is_none()
+    assert parse_json_str(".5").is_none()
+    assert parse_json_str("0x10").is_none()
+    // deep nesting bounded
+    assert parse_json_str("[[[[[[[[[1]]]]]]]]]").is_none()
+    assert parse_json_str("[[[[[[[[1]]]]]]]]") is Option.Some
+    // valid escapes / utf-8 / unicode
+    let esc: Jv = parse_json_str("\"a\\\"b\\\\c\\/d\\b\\f\\n\\r\\t\\u0041\"") ?? Jv.Null
+    assert dumps(esc) == "\"a\\\"b\\\\c/d\\b\\f\\n\\r\\tA\""
+    let uni: Jv = parse_json_str("\"é😀\"") ?? Jv.Null
+    assert dumps(uni) == "\"é😀\""
+    assert parse_json_str("\"\\ud800\"").is_none()
+    assert parse_json_str("\"\\udc00\"").is_none()
+    assert parse_json_str("\"\\ud800\\u0041\"").is_none()
+}
+
+@overflow(wrap)
+priv fn lcg_next(s: u64) -> u64 {
+    s * 6364136223846793005u64 + 1442695040888963407u64
+}
+
+test "json parser fuzz does not trap" {
+    // deterministic pseudo-random byte strings and truncations of a valid message
+    let seed: u64 = 12345u64
+    let state: u64 = seed
+    let buf: std.bytes.Bytes = std.bytes.Bytes.new()
+    let round: u64 = 0u64
+    while round < 400u64 {
+        buf.clear()
+        state = lcg_next(state)
+        let n: u64 = (state >> 33u64) % 96u64
+        let j: u64 = 0u64
+        while j < n {
+            state = lcg_next(state)
+            buf.push_byte(((state >> 40u64) % 256u64).to_u8())
+            j += 1u64
+        }
+        let _ = parse_json(buf.view_of())
+        round += 1u64
+    }
+    let sample: str = "{\"t\":\"cmd\",\"c\":[\"smart\",[1,2],[100.5,200.0]]}"
+    let bytes: [u8] = sample
+    let k: u64 = 0u64
+    while k <= sample.len() {
+        let _ = parse_json(bytes[0..k])
+        k += 1u64
+    }
+    // every byte value in a string context
+    let b2: std.bytes.Bytes = std.bytes.Bytes.new()
+    b2.push_byte(0x22u8)
+    let v: u64 = 0u64
+    while v < 256u64 {
+        b2.push_byte(v.to_u8())
+        v += 1u64
+    }
+    b2.push_byte(0x22u8)
+    let last = parse_json(b2.view_of())
+    assert last is Option.None // raw control bytes inside a string are invalid JSON
+    assert sample.len() > 0u64
+    assert parse_json(b2.view_of()).is_none()
+}
+
+test "protocol limits" {
+    assert PROTO == 1u32
+    assert MAX_MSG == 16384u64
+    assert MAX_SIDS == 16u64
+    assert KINDS[0] == "sails" && KINDS[1] == "cannons" && KINDS[2] == "hull"
+    assert terrain_code(booty.core.Terrain.Sea) == 0x73u8
+    assert terrain_code(booty.core.Terrain.Town) == 0x74u8
+}

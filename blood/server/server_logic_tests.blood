@@ -1,0 +1,390 @@
+namespace booty.server
+
+// Room / connection lifecycle tests driven directly through tick_room, close_room and
+// game_on_tick with real booty.sim.World instances and synthetic millisecond clocks
+// (no sockets needed).
+
+priv fn test_cfg() -> booty.core.Cfg {
+    booty.core.Cfg { humans: 2, ai: 1, diff: 1, ..booty.core.Cfg.new() }
+}
+
+priv fn test_world(cfg: booty.core.Cfg, seed: u64) -> booty.sim.World {
+    booty.sim.World.new(cfg, seed, seed + 12345u64, Option.None)
+}
+
+priv fn fd_pair() -> (std.os.Fd, std.os.Fd) needs { std.sys.Net } {
+    let listener: std.os.Fd = match (try std.sys.Net.listen(std.sys.SocketAddr.V4 { ip: std.sys.Ipv4Addr.LOCALHOST, port: 0u16 }, std.sys.ListenOptions {})) {
+        std.Result.Ok(fd) => fd,
+        std.Result.Err(_) => return (std.os.from_raw(-1), std.os.from_raw(-1)),
+    };
+    let port: u16 = match (try std.sys.Net.local_port(listener)) { std.Result.Ok(v) => v, std.Result.Err(_) => 0u16 };
+    let client: std.os.Fd = match (try std.sys.Net.connect(std.sys.SocketAddr.V4 { ip: std.sys.Ipv4Addr.LOCALHOST, port: port }, Option.None)) {
+        std.Result.Ok(fd) => fd,
+        std.Result.Err(_) => { std.sys.Net.close_quiet(move listener); return (std.os.from_raw(-1), std.os.from_raw(-1)) },
+    };
+    let server: std.os.Fd = match (try std.sys.Net.accept(listener)) {
+        std.Result.Ok(fd) => fd,
+        std.Result.Err(_) => { std.sys.Net.close_quiet(move listener); std.sys.Net.close_quiet(move client); return (std.os.from_raw(-1), std.os.from_raw(-1)) },
+    };
+    std.sys.Net.close_quiet(move listener)
+    let _nb1: std.Result<(), std.sys.IoError> = try std.sys.Net.set_nonblocking(server, true)
+    let _nb2: std.Result<(), std.sys.IoError> = try std.sys.Net.set_nonblocking(client, true)
+    (move server, move client)
+}
+
+priv fn read_ws_text(fd: std.os.Fd) -> str needs { std.sys.Net, std.sys.Clock } {
+    let buf: std.bytes.Bytes = std.bytes.Bytes.new()
+    let idle: u64 = 0u64
+    while idle < 10u64 {
+        match (try std.sys.Net.recv_upto(fd, mut buf, 4096u64)) {
+            std.Result.Ok(n) => {
+                if n == 0u64 { break }
+                idle = 0u64
+            },
+            std.Result.Err(_) => {
+                std.sys.Clock.sleep(std.time.millis(2i64))
+                idle += 1u64
+            },
+        }
+    }
+    let out: str = ""
+    loop {
+        match http.ws_decode_frame(buf.view_of(), 1048576u64) {
+            http.WsDecoded.Frame { frame, consumed } => {
+                buf.consume(consumed)
+                if frame.opcode == 0x1u8 {
+                    let tr: std.Result<str, std.Malformed> = try std.text.from_utf8_slice(frame.payload.view_of())
+                    match tr {
+                        std.Result.Ok(t) => out.push(t),
+                        std.Result.Err(_) => (),
+                    }
+                }
+            },
+            _ => break,
+        }
+    }
+    out
+}
+
+priv fn make_play_room(move code: str, host: u64, move pids: Vec<u64>, move w: booty.sim.World, now_ms: u64) -> Room {
+    Room {
+        code: code,
+        host: host,
+        players: pids,
+        cfg: test_cfg(),
+        world: Option.Some(w),
+        state: ROOM_PLAY,
+        created_ms: now_ms,
+        empty_since: Option.None,
+        tick_n: 0u64,
+        next_tick_ms: now_ms,
+        carry: Vec.new(),
+        over_at: Option.None,
+        ticks: 0u64,
+        slow: 0u64,
+        max_ms: 0.0,
+    }
+}
+
+test "reconnect grace expiry hands fleet to AI" {
+    provide { std.sys.Host } {
+        let cfg: booty.core.Cfg = test_cfg()
+        let w: booty.sim.World = test_world(cfg, 13u64)
+        let f: u32 = w.human_f[1]
+        let s: ServerState = ServerState.new(ServerOpts { max_per_ip: 8u32 }, 0u64)
+        let pids: Vec<u64> = [1u64, 2u64]
+        let host_f: u32 = w.human_f[0]
+        s.rooms.push(make_play_room("ABCD", 1u64, pids, w, 0u64))
+        // conn 2 dropped at t=1000
+        let dropped: Conn = Conn { rx: std.bytes.Bytes.new(), id: 2u64, fd: -1i32, ip: "127.0.0.1", name: "Bob", faction: Option.Some(f), room_code: "ABCD", dropped_at: Option.Some(1000u64), dead: true }
+        s.conns.insert(2u64, dropped)
+        // host still connected
+        let host: Conn = Conn { rx: std.bytes.Bytes.new(), id: 1u64, fd: -1i32, ip: "127.0.0.1", name: "Ann", faction: Option.Some(host_f), room_code: "ABCD" }
+        s.conns.insert(1u64, host)
+        // just before the grace period ends: seat kept
+        let fin1: bool = tick_room(mut s, 0u64, 1000u64 + RECONNECT_GRACE_MS)
+        assert !fin1
+        assert s.rooms[0u64].players.len() == 2u64
+        // one ms past: seat removed, AI takes over the fleet
+        let fin2: bool = tick_room(mut s, 0u64, 1000u64 + RECONNECT_GRACE_MS + 1u64)
+        assert !fin2
+        assert s.rooms[0u64].players.len() == 1u64
+        match s.rooms[0u64].world {
+            Option.Some(w2) => assert w2.ais.contains(f),
+            Option.None => assert false,
+        }
+    }
+}
+
+test "finished room stays 45s after winner then closes" {
+    provide { std.sys.Host } {
+        let cfg: booty.core.Cfg = test_cfg()
+        let w: booty.sim.World = test_world(cfg, 21u64)
+        w.winner = Option.Some(w.human_f[0])
+        let s: ServerState = ServerState.new(ServerOpts { max_per_ip: 8u32 }, 0u64)
+        let pids: Vec<u64> = [1u64]
+        s.rooms.push(make_play_room("WXYZ", 1u64, pids, w, 0u64))
+        let (sfd, cfd): (std.os.Fd, std.os.Fd) = fd_pair()
+        let sraw: i32 = sfd.borrow().raw_fd()
+        let _ = std.os.into_raw(move sfd)
+        let live: Conn = Conn { rx: std.bytes.Bytes.new(), id: 1u64, fd: sraw, ip: "127.0.0.1", name: "Ann", faction: Option.Some(0u32), room_code: "WXYZ", last_recv_ms: 47000u64, last_ping_ms: 47000u64 }
+        s.conns.insert(1u64, live)
+        // tick 1 (odd, no send): winner seen -> over_at set
+        let fin1: bool = tick_room(mut s, 0u64, 1000u64)
+        assert !fin1
+        assert s.rooms[0u64].over_at is Option.Some(1000u64)
+        // tick 2 at +1000 (even, sends): not yet
+        let fin2: bool = tick_room(mut s, 0u64, 2000u64)
+        assert !fin2
+        // advance to 1000 + 45000 (not strictly greater): still open (tick 3 odd)
+        let fin3: bool = tick_room(mut s, 0u64, 46000u64)
+        assert !fin3
+        // next even tick after 46000: closes
+        let fin4: bool = tick_room(mut s, 0u64, 47000u64)
+        assert fin4
+        assert s.rooms[0u64].over_at is Option.Some(1000u64)
+        close_room(mut s, 0u64)
+        assert s.rooms.len() == 0u64
+        // the player got the `over` message and its room state cleared
+        match s.conns.get_view(1u64) {
+            Option.Some(c) => {
+                assert c.room_code == ""
+                assert c.faction is Option.None
+                assert c.out.len() == 1u64
+                assert c.out[0u64] == over_msg()
+            },
+            Option.None => assert false,
+        }
+        flush_conn(mut s, 1u64, 47000u64)
+        let wire: str = read_ws_text(cfd)
+        assert wire.contains("\"t\":\"over\"")
+        std.sys.Net.close_quiet(std.os.from_raw(sraw))
+        std.sys.Net.close_quiet(move cfd)
+    }
+}
+
+test "empty room closes after 120s" {
+    provide { std.sys.Host } {
+        let cfg: booty.core.Cfg = test_cfg()
+        let w: booty.sim.World = test_world(cfg, 5u64)
+        let s: ServerState = ServerState.new(ServerOpts { max_per_ip: 8u32 }, 0u64)
+        let pids: Vec<u64> = [1u64]
+        s.rooms.push(make_play_room("EMPT", 1u64, pids, w, 0u64))
+        // no connected human
+        let fin1: bool = tick_room(mut s, 0u64, 1000u64)
+        assert !fin1
+        assert s.rooms[0u64].empty_since is Option.Some(1000u64)
+        let fin2: bool = tick_room(mut s, 0u64, 1000u64 + EMPTY_ROOM_TTL_MS)
+        assert !fin2
+        let fin3: bool = tick_room(mut s, 0u64, 1000u64 + EMPTY_ROOM_TTL_MS + 1u64)
+        assert fin3
+    }
+}
+
+test "reconnected human resets empty timer" {
+    provide { std.sys.Host } {
+        let cfg: booty.core.Cfg = test_cfg()
+        let w: booty.sim.World = test_world(cfg, 5u64)
+        let s: ServerState = ServerState.new(ServerOpts { max_per_ip: 8u32 }, 0u64)
+        let pids: Vec<u64> = [1u64]
+        s.rooms.push(make_play_room("HUM1", 1u64, pids, w, 0u64))
+        // nobody connected -> empty_since set
+        let fin1: bool = tick_room(mut s, 0u64, 1000u64)
+        assert !fin1
+        assert s.rooms[0u64].empty_since is Option.Some(1000u64)
+        // a live human joins the room
+        let (sfd, cfd): (std.os.Fd, std.os.Fd) = fd_pair()
+        let sraw: i32 = sfd.borrow().raw_fd()
+        let _ = std.os.into_raw(move sfd)
+        let live: Conn = Conn { rx: std.bytes.Bytes.new(), id: 1u64, fd: sraw, ip: "127.0.0.1", name: "Ann", faction: Option.Some(0u32), room_code: "HUM1", last_recv_ms: 2000u64, last_ping_ms: 2000u64 }
+        s.conns.insert(1u64, live)
+        let fin2: bool = tick_room(mut s, 0u64, 2000u64)
+        assert !fin2
+        assert s.rooms[0u64].empty_since is Option.None
+        // no longer empty-closed even past the TTL
+        let fin3: bool = tick_room(mut s, 0u64, 2000u64 + EMPTY_ROOM_TTL_MS + 1u64)
+        assert !fin3
+        std.sys.Net.close_quiet(std.os.from_raw(sraw))
+        std.sys.Net.close_quiet(move cfd)
+    }
+}
+
+test "janitor removes idle lobby after 1800s" {
+    provide { std.sys.Host } {
+        let s: ServerState = ServerState.new(ServerOpts { max_per_ip: 8u32 }, 0u64)
+        let cfg: booty.core.Cfg = test_cfg()
+        let pids: Vec<u64> = [1u64]
+        s.rooms.push(Room { code: "LOBY", host: 1u64, players: pids, cfg: cfg, created_ms: 0u64 })
+        let (server_fd, client_fd): (std.os.Fd, std.os.Fd) = fd_pair()
+        assert server_fd.borrow().raw_fd() >= 0i32
+        let server_raw: i32 = server_fd.borrow().raw_fd()
+        let _ = std.os.into_raw(move server_fd)
+        let c: Conn = Conn { rx: std.bytes.Bytes.new(), id: 1u64, fd: server_raw, ip: "127.0.0.1", name: "Ann", room_code: "LOBY", last_recv_ms: IDLE_LOBBY_TTL_MS, last_ping_ms: IDLE_LOBBY_TTL_MS }
+        s.conns.insert(1u64, c)
+        s.last_janitor_ms = 0u64
+        // at the TTL boundary: kept
+        game_on_tick(mut s, IDLE_LOBBY_TTL_MS)
+        assert s.rooms.len() == 1u64
+        // touch the connection so the heartbeat does not drop it, then run past the TTL
+        match s.conns.remove(1u64) {
+            Option.Some(cc) => {
+                let c2 = cc
+                c2.last_recv_ms = IDLE_LOBBY_TTL_MS + 1u64
+                c2.last_ping_ms = IDLE_LOBBY_TTL_MS + 1u64
+                s.conns.insert(1u64, c2)
+            },
+            Option.None => (),
+        }
+        s.last_janitor_ms = 0u64
+        game_on_tick(mut s, IDLE_LOBBY_TTL_MS + 1u64)
+        assert s.rooms.len() == 0u64
+        match s.conns.get_view(1u64) {
+            Option.Some(cc) => {
+                assert cc.room_code == ""
+                assert cc.faction is Option.None
+            },
+            Option.None => assert false,
+        }
+        let wire: str = read_ws_text(client_fd)
+        assert wire.contains("This lobby timed out.")
+        assert wire.contains("\"t\":\"left\"")
+        std.sys.Net.close_quiet(move client_fd)
+    }
+}
+
+test "leave in play hands fleet to AI and removes the seat" {
+    provide { std.sys.Host } {
+        let cfg: booty.core.Cfg = test_cfg()
+        let w: booty.sim.World = test_world(cfg, 8u64)
+        let f: u32 = w.human_f[1]
+        let s: ServerState = ServerState.new(ServerOpts { max_per_ip: 8u32 }, 0u64)
+        let pids: Vec<u64> = [1u64, 2u64]
+        s.rooms.push(make_play_room("LEAV", 1u64, pids, w, 0u64))
+        let c: Conn = Conn { rx: std.bytes.Bytes.new(), id: 2u64, fd: -1i32, ip: "127.0.0.1", name: "Bob", room_code: "LEAV", faction: Option.Some(f), slot: Option.Some(1u32) }
+        s.conns.insert(2u64, c)
+        leave_room(mut s, 2u64)
+        assert s.rooms[0u64].players.len() == 1u64
+        match s.rooms[0u64].world {
+            Option.Some(w2) => assert w2.ais.contains(f),
+            Option.None => assert false,
+        }
+        match s.conns.get_view(2u64) {
+            Option.Some(cc) => {
+                assert cc.room_code == ""
+                assert cc.faction is Option.None
+            },
+            Option.None => assert false,
+        }
+    }
+}
+
+test "lobby lifecycle: create, join, cfg, host transfer, remove" {
+    provide { std.sys.Host } {
+        let s: ServerState = ServerState.new(ServerOpts { max_per_ip: 8u32 }, 0u64)
+        let cfg: booty.core.Cfg = test_cfg()
+        let pids: Vec<u64> = [1u64, 2u64]
+        s.rooms.push(Room { code: "LBY1", host: 1u64, players: pids, cfg: cfg, created_ms: 0u64 })
+        let (sfd1, cfd1): (std.os.Fd, std.os.Fd) = fd_pair()
+        let (sfd2, cfd2): (std.os.Fd, std.os.Fd) = fd_pair()
+        let sraw1: i32 = sfd1.borrow().raw_fd()
+        let sraw2: i32 = sfd2.borrow().raw_fd()
+        let _ = std.os.into_raw(move sfd1)
+        let _ = std.os.into_raw(move sfd2)
+        let c1: Conn = Conn { rx: std.bytes.Bytes.new(), id: 1u64, fd: sraw1, ip: "127.0.0.1", name: "Ann", room_code: "LBY1" }
+        let c2: Conn = Conn { rx: std.bytes.Bytes.new(), id: 2u64, fd: sraw2, ip: "127.0.0.1", name: "Bob", room_code: "LBY1" }
+        s.conns.insert(1u64, c1)
+        s.conns.insert(2u64, c2)
+        // host leaves the lobby: removed, remaining player becomes host, gets a lobby update
+        leave_room(mut s, 1u64)
+        assert s.rooms[0u64].players.len() == 1u64
+        assert s.rooms[0u64].host == 2u64
+        assert s.conns.contains(1u64)
+        assert s.conns.contains(2u64)
+        // last player leaves -> room removed, connection kept
+        leave_room(mut s, 2u64)
+        assert s.rooms.len() == 0u64
+        assert s.conns.len() == 2u64
+        std.sys.Net.close_quiet(std.os.from_raw(sraw1))
+        std.sys.Net.close_quiet(std.os.from_raw(sraw2))
+        std.sys.Net.close_quiet(move cfd1)
+        std.sys.Net.close_quiet(move cfd2)
+    }
+}
+
+test "lobby message shape" {
+    let cfg: booty.core.Cfg = booty.core.Cfg { humans: 3, ai: 2, listed: 1u32, chapter: "ch2", ..booty.core.Cfg.new() }
+    let players: Vec<str> = ["Ann", "Bob"]
+    let raw: str = lobby_msg("ABCD", cfg, players, 0i64, 1i64, "lobby")
+    let v: booty.net.Jv = booty.net.parse_json_str(raw) ?? booty.net.Jv.Null
+    assert (booty.net.jget_str(v, "t") ?? "") == "lobby"
+    assert (booty.net.jget_str(v, "room") ?? "") == "ABCD"
+    assert (booty.net.jget_int(v, "host") ?? -1i64) == 0i64
+    assert (booty.net.jget_int(v, "you") ?? -1i64) == 1i64
+    assert (booty.net.jget_str(v, "state") ?? "") == "lobby"
+    assert (booty.net.jget_int(v, "need") ?? -1i64) == 3i64
+    let cfgv: booty.net.Jv = booty.net.jget(v, "cfg") ?? booty.net.Jv.Null
+    assert (booty.net.jget_int(cfgv, "humans") ?? -1i64) == 3i64
+    assert (booty.net.jget_int(cfgv, "ai") ?? -1i64) == 2i64
+    assert (booty.net.jget_int(cfgv, "listed") ?? -1i64) == 1i64
+    assert (booty.net.jget_str(cfgv, "chapter") ?? "") == "ch2"
+    match booty.net.jget(v, "players") {
+        Option.Some(booty.net.Jv.Arr(ps)) => {
+            assert ps.len() == 2u64
+            assert (booty.net.jstr(ps[0u64].clone()) ?? "") == "Ann"
+        },
+        _ => assert false,
+    }
+}
+
+test "grace expiry and room close leave no dead conns behind" {
+    provide { std.sys.Host } {
+        // cycle 1: a player disconnects and the grace period expires
+        let cfg: booty.core.Cfg = test_cfg()
+        let w: booty.sim.World = test_world(cfg, 13u64)
+        let f: u32 = w.human_f[1]
+        let s: ServerState = ServerState.new(ServerOpts { max_per_ip: 8u32 }, 0u64)
+        let pids: Vec<u64> = [1u64, 2u64]
+        s.rooms.push(make_play_room("GONE", 1u64, pids, w, 0u64))
+        let ghost: Conn = Conn { rx: std.bytes.Bytes.new(), id: 2u64, fd: -1i32, ip: "127.0.0.1", name: "Bob", faction: Option.Some(f), room_code: "GONE", dropped_at: Option.Some(1000u64), dead: true }
+        s.conns.insert(2u64, ghost)
+        let fin: bool = tick_room(mut s, 0u64, 1000u64 + RECONNECT_GRACE_MS + 1u64)
+        assert !fin
+        assert s.rooms[0u64].players.len() == 1u64
+        assert s.conns.len() == 0u64 // the dead seat connection is removed forever
+
+        // cycle 2: a room closes while a dropped seat is still within its grace period
+        let cfg2: booty.core.Cfg = test_cfg()
+        let w2: booty.sim.World = test_world(cfg2, 21u64)
+        let f2: u32 = w2.human_f[1]
+        w2.winner = Option.Some(w2.human_f[0])
+        let s2: ServerState = ServerState.new(ServerOpts { max_per_ip: 8u32 }, 0u64)
+        let pids2: Vec<u64> = [1u64, 2u64]
+        s2.rooms.push(make_play_room("CLOS", 1u64, pids2, w2, 0u64))
+        let ghost2: Conn = Conn { rx: std.bytes.Bytes.new(), id: 2u64, fd: -1i32, ip: "127.0.0.1", name: "Bob", faction: Option.Some(f2), room_code: "CLOS", dropped_at: Option.Some(1000u64), dead: true }
+        s2.conns.insert(2u64, ghost2)
+        close_room(mut s2, 0u64)
+        assert s2.rooms.len() == 0u64
+        assert s2.conns.len() == 0u64 // dead conn dropped by close_room
+        assert s2.active_conns == 0u64
+    }
+}
+
+test "read_available treats fatal read errors as lost" {
+    provide { std.sys.Host } {
+        let (server, client): (std.os.Fd, std.os.Fd) = fd_pair()
+        let sraw: i32 = server.borrow().raw_fd()
+        std.sys.Net.close_quiet(move server) // fd number is now invalid / closed
+        let c: Conn = Conn { rx: std.bytes.Bytes.new(), id: 1u64, fd: sraw, ip: "127.0.0.1" }
+        let lost: bool = read_available(mut c)
+        assert lost
+        // clean EOF (client closed): also reported as lost
+        std.sys.Net.close_quiet(move client)
+        let (server2, client2): (std.os.Fd, std.os.Fd) = fd_pair()
+        let sraw2: i32 = server2.borrow().raw_fd()
+        let _ = std.os.into_raw(move server2)
+        std.sys.Net.close_quiet(move client2)
+        let c2: Conn = Conn { rx: std.bytes.Bytes.new(), id: 2u64, fd: sraw2, ip: "127.0.0.1" }
+        let lost2: bool = read_available(mut c2)
+        assert lost2
+    }
+}

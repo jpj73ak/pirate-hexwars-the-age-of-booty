@@ -1,0 +1,166 @@
+namespace booty.sim
+
+// Exact clone of CPython's `set` iteration order for `Hex` (tuple of two ints) keys, so that
+// `for h in self.flood(start)` in `make_gifts` draws from the RNG in the same order as Python.
+//
+// CPython setobject.c:
+//   * table of size 8 (mask 7), LINEAR_PROBES = 9, PERTURB_SHIFT = 5
+//   * tuple hash (xxhash-like): acc = XXPRIME_5; for each item:
+//       acc += lane * XXPRIME_2; acc = rotl(acc, 31); acc *= XXPRIME_1
+//     then acc += len ^ (XXPRIME_5 ^ 3527539)
+//   * PyLong hash: the value itself for small ints, except -1 -> -2
+//   * add: slot = hash & mask; if empty, insert; else 9 linear probes; then
+//     perturb >>= 5; slot = (slot * 5 + 1 + perturb) & mask; repeat
+//   * after insert: if fill * 5 >= mask * 3 -> resize to next power of two > used * 4
+//     (used * 2 when used > 50000); entries are re-inserted in old table order with the
+//     same linear-probe scheme.
+
+priv const XXPRIME_1: u64 = 11400714785074694791
+priv const XXPRIME_2: u64 = 14029467366897019727
+priv const XXPRIME_5: u64 = 2870177450012600261
+priv const LINEAR_PROBES: u64 = 9
+
+@overflow(wrap)
+priv fn rotl31(x: u64) -> u64 {
+    (x << 31) | (x >> 33)
+}
+
+@overflow(wrap)
+pub fn py_hex_hash(h: booty.core.Hex) -> u64 {
+    let acc: u64 = XXPRIME_5
+    let q: i64 = if h.q == -1 { -2 } else { h.q.to_i64() }
+    let r: i64 = if h.r == -1 { -2 } else { h.r.to_i64() }
+    acc += q.to_u64() * XXPRIME_2
+    acc = rotl31(acc)
+    acc *= XXPRIME_1
+    acc += r.to_u64() * XXPRIME_2
+    acc = rotl31(acc)
+    acc *= XXPRIME_1
+    acc += 2u64 ^ (XXPRIME_5 ^ 3527539u64)
+    acc
+}
+
+pub struct PyHexSet {
+    table: Vec<Option<booty.core.Hex>>
+    mask: u64
+    fill: u64
+    used: u64
+}
+
+pub fn PyHexSet.new() -> PyHexSet {
+    let t: Vec<Option<booty.core.Hex>> = []
+    let i: u64 = 0
+    while i < 8 { t.push(.None); i += 1 }
+    PyHexSet { table: t, mask: 7, fill: 0, used: 0 }
+}
+
+pub fn PyHexSet.add(mut s: PyHexSet, key: booty.core.Hex) {
+    let h = py_hex_hash(key)
+    let mask = s.mask
+    let i = h & mask
+    if s.table[i] is .None {
+        s.table[i] = .Some(key)
+        s.note_insert()
+        return
+    }
+    let perturb = h
+    while true {
+        if i + LINEAR_PROBES <= mask {
+            let j: u64 = 0
+            let placed = false
+            while j < LINEAR_PROBES {
+                if s.table[i + 1 + j] is .None {
+                    s.table[i + 1 + j] = .Some(key)
+                    placed = true
+                    break
+                }
+                j += 1
+            }
+            if placed { s.note_insert(); return }
+        }
+        perturb = perturb >> 5
+        i = (i * 5 + 1 + perturb) & mask
+        if s.table[i] is .None {
+            s.table[i] = .Some(key)
+            s.note_insert()
+            return
+        }
+    }
+}
+
+priv fn PyHexSet.note_insert(mut s: PyHexSet) {
+    s.fill += 1
+    s.used += 1
+    if s.fill * 5 >= s.mask * 3 {
+        let minused: u64 = if s.used > 50000 { s.used * 2 } else { s.used * 4 }
+        s.resize(minused)
+    }
+}
+
+priv fn PyHexSet.resize(mut s: PyHexSet, minused: u64) {
+    let newsize: u64 = 8
+    while newsize <= minused { newsize <<= 1 }
+    let newmask = newsize - 1
+    let newtable: Vec<Option<booty.core.Hex>> = []
+    let z: u64 = 0
+    while z < newsize { newtable.push(.None); z += 1 }
+    let old = s.table
+    let k: u64 = 0
+    while k < old.len() {
+        match old[k] {
+            .Some(key) => {
+                let h = py_hex_hash(key)
+                let i = h & newmask
+                let perturb = h
+                let placed = false
+                while !placed {
+                    if newtable[i] is .None {
+                        newtable[i] = .Some(key)
+                        placed = true
+                    } else {
+                        if i + LINEAR_PROBES <= newmask {
+                            let j: u64 = 0
+                            while j < LINEAR_PROBES {
+                                if newtable[i + 1 + j] is .None {
+                                    newtable[i + 1 + j] = .Some(key)
+                                    placed = true
+                                    break
+                                }
+                                j += 1
+                            }
+                        }
+                        if !placed {
+                            perturb = perturb >> 5
+                            i = (i * 5 + 1 + perturb) & newmask
+                        }
+                    }
+                }
+            }
+            .None => {}
+        }
+        k += 1
+    }
+    s.table = newtable
+    s.mask = newmask
+}
+
+/// Elements in CPython set iteration order (table slot order).
+pub fn PyHexSet.order(s: PyHexSet) -> Vec<booty.core.Hex> {
+    let out: Vec<booty.core.Hex> = []
+    let i: u64 = 0
+    while i < s.table.len() {
+        match s.table[i] {
+            .Some(h) => out.push(h),
+            .None => {}
+        }
+        i += 1
+    }
+    out
+}
+
+/// Given the insertion sequence of a Python `set`, return its iteration order.
+pub fn py_set_order_hex(insertion: Vec<booty.core.Hex>) -> Vec<booty.core.Hex> {
+    let s = PyHexSet.new()
+    for h in insertion { s.add(h) }
+    s.order()
+}

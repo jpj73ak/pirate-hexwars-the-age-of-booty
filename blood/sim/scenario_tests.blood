@@ -1,0 +1,454 @@
+namespace booty.sim
+
+priv fn sc_obj(id: str, kind: ObjectiveKind, need: i32, text: str, optional: bool) -> Objective {
+    Objective { id: id.clone(), kind: kind, need: need, text: text.clone(), optional: optional }
+}
+
+priv fn sc_line(trigger: StoryTrigger, who: str, text: str) -> StoryLine {
+    StoryLine { trigger: trigger.clone(), who: who.clone(), text: text.clone(), pos: .None, col: .None }
+}
+
+test "scenario_capture_objective_story_once_and_win" {
+    let sc = Scenario.new("t1")
+    sc.objectives.push(sc_obj("cap", .Capture, 1, "Take a port", false))
+    sc.lines.push(sc_line(.Start, "W", "welcome"))
+    sc.lines.push(sc_line(.At(0.5), "A", "tick tock"))
+    sc.lines.push(sc_line(.Capture(1), "B", "took one"))
+    sc.lines.push(sc_line(.Obj("cap"), "C", "done"))
+    let w = World.new(cfg1(0), 5, 999, .Some(sc))
+    let f = w.human_f[0]
+    let tid = w.team_id(f)
+    let early: Vec<Event> = []
+    let i: u32 = 0
+    while i < 24 {
+        w.update(1.0 / 30.0)
+        let ev = w.pop_events()
+        for e in move ev { early.push(e) }
+        i += 1
+    }
+    let texts: Vec<str> = []
+    for e in early.clone() {
+        if e.kind() == "story" {
+            match e {
+                .Story { text, team, col, .. } => {
+                    texts.push(text.clone())
+                    assert team == tid
+                    assert col.r == 255
+                }
+                _ => {}
+            }
+        }
+    }
+    texts.sort()
+    assert texts == ["tick tock", "welcome"]
+    let town_i: u64 = 0
+    let found = false
+    let nt = w.towns.len()
+    let ti: u64 = 0
+    while ti < nt {
+        if w.towns[ti].owner == booty.core.NEUTRAL { town_i = ti; found = true; break }
+        ti += 1
+    }
+    assert found
+    w.capture(town_i.to_u32(), f)
+    w.update(1.0 / 30.0)
+    let ev = w.pop_events()
+    let stories: Vec<(str, str, u32)> = []
+    let objs: Vec<(str, i32, i32, u8, u32)> = []
+    for e in ev.clone() {
+        if e.kind() == "story" {
+            match e {
+                .Story { who, text, team, .. } => { stories.push((who.clone(), text.clone(), team)) }
+                _ => {}
+            }
+        }
+        if e.kind() == "obj" {
+            match e {
+                .Obj { id, prog, need, done, team } => { objs.push((id.clone(), prog, need, done, team)) }
+                _ => {}
+            }
+        }
+    }
+    assert stories == [("B", "took one", tid), ("C", "done", tid)]
+    assert objs.len() == 1
+    assert objs[0].0 == "cap"
+    assert objs[0].1 == 1
+    assert objs[0].2 == 1
+    assert objs[0].3 == 1
+    assert objs[0].4 == tid
+    assert w.winner == .Some(tid)
+    assert w.win_fs == [f]
+    let j: u32 = 0
+    while j < 30 {
+        w.update(1.0 / 30.0)
+        let ev2 = w.pop_events()
+        assert event_kinds(ev2, "story") == 0
+        j += 1
+    }
+    assert w.story_done.len() == 4
+}
+
+test "scenario_hold_dig_rescue_sink_discover_counters" {
+    let sc = Scenario.new("h")
+    sc.objectives.push(sc_obj("hold", .Hold, 3, "Hold 3", false))
+    let w = World.new(cfg1(1), 5, 999, .Some(sc))
+    let f = w.human_f[0]
+    let tid = w.team_id(f)
+    w.update(1.0 / 30.0)
+    assert w.objectives[0].prog == 1
+    assert !w.objectives[0].done
+    assert w.winner is .None
+    let taken: u32 = 0
+    let nt = w.towns.len()
+    let ti: u64 = 0
+    while ti < nt {
+        if w.towns[ti].owner == booty.core.NEUTRAL && taken < 2 {
+            w.capture(ti.to_u32(), f)
+            taken += 1
+        }
+        ti += 1
+    }
+    w.update(1.0 / 30.0)
+    assert w.objectives[0].prog == 3
+    assert w.objectives[0].done
+    assert w.winner == .Some(tid)
+    // dig / rescue / sink / discover
+    let kinds: [ObjectiveKind; 4] = [.Dig, .Rescue, .Sink, .Discover]
+    for typ in kinds {
+        let scx = Scenario.new("k")
+        scx.lose_no_towns = false
+        let need: i32 = if typ is .Discover { 999 } else { 1 }
+        scx.objectives.push(sc_obj("o", typ, need, "t", false))
+        let wx = World.new(cfg1(1), 5, 999, .Some(scx))
+        let fox = wx.human_f[0]
+        let tx = wx.team_id(fox)
+        if typ is .Discover {
+            wx.update(1.0 / 30.0)
+            let n0: u64 = match wx.fogs.get_view(tx) { .Some(fog) => fog.known.len(), .None => 0 }
+            wx.objectives[0].need = n0.to_i32() + 1
+            wx.update(1.0 / 30.0)
+            assert wx.objectives[0].prog == n0.to_i32()
+            assert !wx.objectives[0].done
+            let fog = wx.fogs.get_cloned(tx) ?? TeamFog.new()
+            fog.known.insert(9999)
+            wx.fogs.insert(tx, fog)
+            wx.update(1.0 / 30.0)
+            assert wx.objectives[0].prog == n0.to_i32() + 1
+            assert wx.objectives[0].done
+            assert wx.winner == .Some(tx)
+            continue
+        }
+        if typ is .Dig { wx.dug.insert(tx, 1) }
+        if typ is .Rescue { wx.rescues.insert(tx, 1) }
+        if typ is .Sink { wx.sunk_by.insert(tx, 1) }
+        wx.update(1.0 / 30.0)
+        assert wx.objectives[0].prog == 1
+        assert wx.objectives[0].done
+        assert wx.winner == .Some(tx)
+    }
+}
+
+test "scenario_defend_accumulates_while_home_held" {
+    let sc = Scenario.new("d")
+    sc.lose_no_towns = false
+    sc.objectives.push(sc_obj("d", .Defend, 2, "Hold home 2s", false))
+    let w = World.new(cfg1(1), 5, 999, .Some(sc))
+    let f = w.human_f[0]
+    let tid = w.team_id(f)
+    let home_i: u64 = 0
+    let found = false
+    let nt = w.towns.len()
+    let ti: u64 = 0
+    while ti < nt {
+        let t = w.towns[ti]
+        if t.kind is .Home && t.orig_owner == f { home_i = ti; found = true; break }
+        ti += 1
+    }
+    assert found
+    let i: u32 = 0
+    while i < 36 { w.update(1.0 / 30.0); i += 1 }
+    assert w.objectives[0].prog == 1
+    assert !w.objectives[0].done
+    let ai_f = w.ais.keys()[0]
+    w.capture(home_i.to_u32(), ai_f)
+    w.update(1.0 / 30.0)
+    assert w.objectives[0].prog == 0
+    assert w.objectives[0].t == 0.0
+    assert !w.objectives[0].done
+    w.capture(home_i.to_u32(), f)
+    let j: u32 = 0
+    while j < 66 { w.update(1.0 / 30.0); j += 1 }
+    assert w.objectives[0].done
+    assert w.winner == .Some(tid)
+}
+
+test "scenario_optional_does_not_block_and_no_towns_defeat" {
+    let sc = Scenario.new("o")
+    sc.lose_no_towns = false
+    sc.objectives.push(sc_obj("req", .Hold, 1, "Hold a port", false))
+    sc.objectives.push(sc_obj("opt", .Capture, 5, "Optional", true))
+    let w = World.new(cfg1(1), 5, 999, .Some(sc))
+    let f = w.human_f[0]
+    let tid = w.team_id(f)
+    w.update(1.0 / 30.0)
+    assert w.objectives[0].done
+    assert !w.objectives[1].done
+    assert w.objectives[1].prog == 0
+    assert w.winner == .Some(tid)
+    let sc2 = Scenario.new("l")
+    sc2.objectives.push(sc_obj("h", .Hold, 99, "Hold all", false))
+    let w2 = World.new(cfg1(1), 5, 999, .Some(sc2))
+    let f2 = w2.human_f[0]
+    let ai_f = w2.ais.keys()[0]
+    let nt = w2.towns.len()
+    let ti: u64 = 0
+    while ti < nt {
+        if w2.towns[ti].owner == f2 { w2.capture(ti.to_u32(), ai_f) }
+        ti += 1
+    }
+    let i: u32 = 0
+    while i < 102 { w2.update(1.0 / 30.0); i += 1 }
+    assert w2.winner == .Some(w2.team_id(ai_f))
+    assert w2.win_fs == [ai_f]
+}
+
+test "scenario_forces_cfg_seed_ships_and_resources" {
+    let sc = Scenario.new("k1")
+    sc.seed = .Some(4242)
+    sc.ai = .Some(2)
+    sc.diff = .Some(2)
+    sc.weather = .Some(1)
+    sc.wind = .Some(1)
+    sc.shipcls = .Some(1)
+    sc.ammo = .Some(0)
+    sc.gold = .Some(555)
+    sc.wood = .Some(444)
+    sc.ships = [.Sloop, .Galleon]
+    sc.lose_no_towns = false
+    sc.objectives.push(sc_obj("o", .Hold, 99, "x", false))
+    let cfg_a = booty.core.Cfg { humans: 1, ai: 1, diff: 0, weather: 0, wind: 0, shipcls: 0, ammo: 1, chapter: "other", ..booty.core.Cfg.new() }
+    let a = World.new(cfg_a, 1, 999, .Some(sc.clone()))
+    let b = World.new(cfg_a, 2, 999, .Some(sc.clone()))
+    assert a.seed == 4242
+    assert a.chap == "k1"
+    assert a.cfg.ai == 2
+    assert a.cfg.diff == 2
+    assert a.cfg.weather == 1
+    assert a.cfg.wind == 1
+    assert a.cfg.shipcls == 1
+    assert a.cfg.ammo == 0
+    let f = a.human_f[0]
+    let mine: Vec<booty.core.ShipClass> = []
+    for s in a.ships { if s.faction == f { mine.push(s.kind) } }
+    assert mine == [booty.core.ShipClass.Sloop, booty.core.ShipClass.Galleon]
+    assert a.res_of(f).gold == 555
+    assert a.res_of(f).wood == 444
+    let ai_ships: u32 = 0
+    for s in a.ships { if a.ais.contains(s.faction) { ai_ships += 1 } }
+    assert ai_ships == 2 * w_diff_ships(2)
+    assert a.snapshot() == b.snapshot()
+}
+
+priv fn w_diff_ships(d: u32) -> u32 {
+    booty.core.diff_info(d).ships
+}
+
+test "scenario_suppresses_normal_domination_win" {
+    let sc = Scenario.new("d")
+    sc.lose_no_towns = false
+    sc.ai = .Some(1)
+    sc.objectives.push(sc_obj("h", .Hold, 999, "Never", false))
+    let w = World.new(cfg1(1), 5, 999, .Some(sc))
+    let f = w.human_f[0]
+    let ns = w.ships.len()
+    let i: u64 = 0
+    while i < ns {
+        if w.ais.contains(w.ships[i].faction) {
+            w.ships[i].alive = false
+            w.ships[i].respawn_t = 9999.0
+            w.ships[i].path = []
+        }
+        i += 1
+    }
+    let nt = w.towns.len()
+    let ti: u64 = 0
+    while ti < nt {
+        w.capture(ti.to_u32(), f)
+        ti += 1
+    }
+    let t: u32 = 0
+    while t < 630 { w.update(1.0 / 30.0); t += 1 }
+    assert w.winner is .None
+    assert w.dom.len() == 0
+}
+
+test "ai_builds_one_fort_and_one_tower" {
+    let w = World.new(cfg1(1), 5, 999, .None)
+    let ai_f = w.ais.keys()[0]
+    w.res.insert(ai_f, Res { gold: 0, wood: 0 })
+    w.time = 40.0
+    let towns: Vec<u64> = []
+    let nt = w.towns.len()
+    let ti: u64 = 0
+    while ti < nt {
+        if w.towns[ti].owner == ai_f { towns.push(ti) }
+        ti += 1
+    }
+    let s_i = first_ship_of(w, ai_f)
+    let keys = w.grid.cells.keys()
+    let cands: Vec<(booty.core.Hex, booty.core.Hex)> = []
+    for h in keys {
+        let c = w.grid.cells.lookup(h) ?? booty.core.Terrain.Sea
+        if !(c is .Island) || w.struct_at(h) is .Some(_) { continue }
+        let d: i32 = 1000
+        for tix in towns {
+            let dd = booty.core.hdist(h, w.towns[tix].hex)
+            if dd < d { d = dd }
+        }
+        let ns: Option<booty.core.Hex> = .None
+        for n in booty.core.nbrs(h) { if w.grid.walkable(n) { ns = .Some(n); break } }
+        if d <= 4 && ns is .Some(_) { cands.push((h, ns ?? h)) }
+    }
+    assert cands.len() >= 2
+    w.ships[s_i].hex = cands[0].1
+    w.ships[s_i].pos = booty.core.hex_center(cands[0].1)
+    w.ships[s_i].path = []
+    w.ships[s_i].moving = false
+    w.res.insert(ai_f, Res { gold: 500, wood: 500 })
+    assert w.ai_maybe_build(ai_f)
+    let st = w.structs[w.struct_at(cands[0].0) ?? 0]
+    assert st.kind is .Fort
+    assert st.owner == ai_f
+    let ai0 = w.ais.get_cloned(ai_f) ?? EnemyAI.new(ai_f, 0.0)
+    assert ai0.built_fort == 1
+    assert ai0.built_tower == 0
+    let fr = struct_row(.Fort)
+    assert w.res_of(ai_f).gold == 500 - fr.cost_g
+    assert w.res_of(ai_f).wood == 500 - fr.cost_w
+    w.ships[s_i].hex = cands[1].1
+    w.ships[s_i].pos = booty.core.hex_center(cands[1].1)
+    w.res.insert(ai_f, Res { gold: 500, wood: 500 })
+    assert w.ai_maybe_build(ai_f)
+    assert w.structs[w.struct_at(cands[1].0) ?? 0].kind is .Tower
+    let ai1 = w.ais.get_cloned(ai_f) ?? EnemyAI.new(ai_f, 0.0)
+    assert ai1.built_fort == 1
+    assert ai1.built_tower == 1
+    w.res.insert(ai_f, Res { gold: 500, wood: 500 })
+    assert !w.ai_maybe_build(ai_f)
+}
+
+test "ai_targets_structures_and_skips_forts_for_weak_ships" {
+    let w = World.new(cfg1(1), 5, 999, .None)
+    let ai_f = w.ais.keys()[0]
+    w.res.insert(ai_f, Res { gold: 0, wood: 0 })
+    w.gifts = []
+    w.missions = []
+    w.grid.wreck_list = []
+    reset_structs(mut w)
+    let keys = w.grid.cells.keys()
+    let spot_h = keys[0]
+    let spot_n = keys[0]
+    let found = false
+    for h in keys {
+        let c = w.grid.cells.lookup(h) ?? booty.core.Terrain.Sea
+        if !(c is .Island) { continue }
+        let cells = w.grid.radius_cells(h, 4)
+        for hh in cells {
+            if booty.core.hdist(hh, h) != 4 || !w.grid.walkable(hh) { continue }
+            let ok = true
+            for t in w.towns { if booty.core.hdist(hh, t.hex) < 2 { ok = false; break } }
+            if ok { spot_h = h; spot_n = hh; found = true; break }
+        }
+        if found { break }
+    }
+    assert found
+    let fort_i = w.add_struct(spot_h, .Fort, booty.core.NEUTRAL)
+    let brig_i: u64 = 0
+    let bfound = false
+    let ns = w.ships.len()
+    let j: u64 = 0
+    while j < ns {
+        let s = w.ships[j]
+        if s.faction == ai_f && (s.kind is .Brig) && !s.holiday { brig_i = j; bfound = true; break }
+        j += 1
+    }
+    assert bfound
+    let brig_sid = w.ships[brig_i].sid
+    park_ships(mut w, spot_h, [brig_sid], 20)
+    w.ships[brig_i].hex = spot_n
+    w.ships[brig_i].pos = booty.core.hex_center(spot_n)
+    w.ships[brig_i].path = []
+    w.ships[brig_i].moving = false
+    w.ships[brig_i].mode = .None
+    w.ships[brig_i].atk = .None
+    w.ships[brig_i].state = .Seek
+    w.ships[brig_i].think = 0.0
+    w.ai_update(ai_f, brig_i.to_u32(), 0.0)
+    assert w.ships[brig_i].atk == .Some(Target.Struct(fort_i))
+    assert w.ships[brig_i].mode == .Some(.Attack)
+    assert w.ships[brig_i].retarget == 0.0
+    let last = w.ships[brig_i].path[w.ships[brig_i].path.len() - 1]
+    assert booty.core.hdist(last, spot_h) == 1
+    w.ships[brig_i].kind = .Sloop
+    w.recalc_ship(brig_i.to_u32())
+    assert w.ships[brig_i].max_hp < 90
+    w.ships[brig_i].hex = spot_n
+    w.ships[brig_i].pos = booty.core.hex_center(spot_n)
+    w.ships[brig_i].path = []
+    w.ships[brig_i].moving = false
+    w.ships[brig_i].mode = .None
+    w.ships[brig_i].atk = .None
+    w.ships[brig_i].state = .Seek
+    w.ships[brig_i].think = 0.0
+    w.ai_update(ai_f, brig_i.to_u32(), 0.0)
+    assert w.ships[brig_i].atk != .Some(Target.Struct(fort_i))
+}
+
+test "weather_wind_determinism_two_seeds" {
+    let cfg = booty.core.Cfg { humans: 2, ai: 2, diff: 1, weather: 1, wind: 1, ..booty.core.Cfg.new() }
+    for seed in [3u64, 4u64] {
+        let a = run_cfg(cfg, seed, 60.0)
+        let b = run_cfg(cfg, seed, 60.0)
+        assert a.snapshot() == b.snapshot()
+        assert a.structs.len() == b.structs.len()
+        let n = a.structs.len()
+        for i in 0..n {
+            let x = a.structs[i]
+            let y = b.structs[i]
+            assert x.id == y.id && x.kind == y.kind && x.owner == y.owner && x.hex == y.hex
+            assert py_round_int(x.hp * 10.0) == py_round_int(y.hp * 10.0)
+        }
+    }
+}
+
+test "weather_wind_soak_no_exceptions_and_bounded_events" {
+    let cfg = booty.core.Cfg { humans: 1, ai: 3, diff: 1, weather: 1, wind: 1, ..booty.core.Cfg.new() }
+    for seed in [1u64, 2u64] {
+        let w = World.new(cfg, seed, 424242, .None)
+        let total: u64 = 0
+        let peak: u64 = 0
+        let i: u32 = 0
+        while i < 7200 {
+            w.update(1.0 / 30.0)
+            let ev = w.pop_events()
+            total += ev.len()
+            if ev.len() > peak { peak = ev.len() }
+            if w.winner is .Some(_) { break }
+            i += 1
+        }
+        assert w.events.len() <= 6000
+        assert peak <= 200
+        assert total < 60000
+        for s in w.ships { assert w.grid.cells.contains(s.hex) }
+        for st in w.structs {
+            assert w.grid.cells.contains(st.hex)
+            assert st.hp >= 0.0
+        }
+        let akeys = w.ais.keys()
+        for f in akeys {
+            let ai = w.ais.get_cloned(f) ?? EnemyAI.new(f, 0.0)
+            assert ai.built_fort <= 1
+            assert ai.built_tower <= 1
+        }
+    }
+}
