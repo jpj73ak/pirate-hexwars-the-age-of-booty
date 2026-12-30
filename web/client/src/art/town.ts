@@ -4,8 +4,9 @@ import { Rng } from '../rng';
 import { circle, ellipse, line, lines, makeCanvas, polygon, rect, type Canvas, type Color, type Pt } from '../draw';
 import { rock, skull } from './helpers';
 import { NEW_YEAR_LIGHTS, pine } from './festive';
+import { CanvasLru, canvasBytes } from './cache';
 
-const cache = new Map<string, Canvas>();
+const cache = new CanvasLru<Canvas>(12 * 1024 * 1024, canvasBytes, 256);
 export const TOWN_KK = 2, TOWN_SIZE = 104 * TOWN_KK;
 
 export function townSprite(owner: number, kind: string, tier = 0): Canvas {
@@ -379,3 +380,5 @@ export function townSprite(owner: number, kind: string, tier = 0): Canvas {
   void dk;
   cache.set(key, cv); return cv;
 }
+
+export function clearTownCache(): void { cache.clear(); }

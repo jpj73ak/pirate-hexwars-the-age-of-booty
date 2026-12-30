@@ -3,8 +3,13 @@ import os, sys, time, socket, subprocess, urllib.request, json
 os.environ.setdefault('BOOTY_CUTSCENE_AT', '-1'); os.environ.setdefault('BOOTY_ANGELS_AT', '-1')
 from playwright.sync_api import sync_playwright
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
+def _server_cmd(root, port):
+    srv = os.environ.get('BOOTY_SERVER')
+    if srv:
+        return [srv, '--port', str(port), '--web-dir', os.path.join(root, 'web', 'dist')]
+    return [sys.executable, os.path.join(root, 'server.py'), '--port', str(port), '--web-dir', os.path.join(root, 'web', 'dist')]
 s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
-proc = subprocess.Popen([sys.executable, os.path.join(ROOT, 'server.py'), '--port', str(port), '--web-dir', os.path.join(ROOT, 'web', 'dist')], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+proc = subprocess.Popen(_server_cmd(ROOT, port), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 fails = []; logs = []
 def check(name, ok, extra=''):
     print(('PASS ' if ok else 'FAIL ') + name + ((' ' + str(extra)) if extra != '' else ''))
@@ -27,7 +32,7 @@ try:
         try: urllib.request.urlopen('http://127.0.0.1:%d/health' % port, timeout=1).read(); break
         except Exception: time.sleep(.2)
     with sync_playwright() as p:
-        b = p.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+        b = p.chromium.launch(executable_path=os.environ.get('CHROME_BIN', '/usr/bin/chromium'), args=['--no-sandbox'])
         # ---------------- PHONE (landscape 844x390, touch, 3x pixel ratio)
         ctx = b.new_context(viewport={'width': 844, 'height': 390}, device_scale_factor=3, has_touch=True, is_mobile=True,
                             user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1')
@@ -35,11 +40,21 @@ try:
         pg.goto('http://127.0.0.1:%d/?create=1&ai=2&name=PhoneDad&diff=0' % port)
         wait(lambda: (pg.evaluate('window.__booty.frames') or 0) > 10)
         J = pg.evaluate
+        PICK = """(() => { const w = __booty.world, c = __booty.cam, u = __booty.hud.u;
+            const bs = __booty.hud.blockers.map(b => ({x: b.x * u, y: b.y * u, w: b.w * u, h: b.h * u}));
+            const free = (x, y) => x > 20 && y > 20 && x < c.vw - 20 && y < c.vh - 20 && !bs.some(b => x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h);
+            for (const s of w.myShips()) { const [x, y] = c.w2s([s.x, s.y]); if (free(x, y)) return {id: s.id, x, y}; }
+            return null; })()"""
         tap = lambda x, y: pg.touchscreen.tap(x, y)
         tap(422, 40); time.sleep(.5)                                  # first touch: sets touch mode (and unlocks audio)
         check('touch switches the game into touch mode', J('window.__booty.input.mode') == 'touch')
-        ship = J("(() => { const w = __booty.world, c = __booty.cam; const s = w.myShips()[0]; const [x, y] = c.w2s([s.x, s.y]); return {id: s.id, x, y}; })()")
-        J('__booty.input.selected.clear()'); time.sleep(.2)
+        # the unlock tap above lands on open water and orders the initially selected ship to sail there: stop the
+        # fleet and wait for the orders to clear so the ship sits still under the next tap
+        J("__booty.input.selected.clear()")
+        J("__booty.netObj.send({t: 'cmd', c: ['stop', __booty.world.myShips().map(s => s.id)]})")
+        wait(lambda: J("__booty.world.myShips().every(s => s.path.length === 0)") and J("__booty.world.myShips().every(s => Math.hypot(s.x - s.gx, s.y - s.gy) < 60)") if False else J("__booty.world.myShips().every(s => s.path.length === 0)"), 6)
+        time.sleep(.3)
+        ship = J(PICK)
         tap(ship['x'], ship['y']); time.sleep(.4)
         check('tapping a ship selects it', J('__booty.input.selected.size') == 1 and J('[...__booty.input.selected][0]') == ship['id'])
         before = J("__booty.world.myShips().map(s => [s.x, s.y])")
@@ -98,7 +113,11 @@ try:
         c0 = K('__booty.input.cursor.slice()'); K('window.__pad.axes[0] = 1; window.__pad.axes[1] = 1'); time.sleep(.5); K('window.__pad.axes[0] = 0; window.__pad.axes[1] = 0'); c1 = K('__booty.input.cursor.slice()')
         check('left stick moves the on-screen cursor', c1[0] > c0[0] + 60 and c1[1] > c0[1] + 40, (c0, c1))
         # put the cursor on a ship and press A
-        shp = K("(() => { const w = __booty.world, c = __booty.cam; const s = w.myShips()[1]; const [x, y] = c.w2s([s.x, s.y]); return {id: s.id, x, y}; })()")
+        shp = K("""(() => { const w = __booty.world, c = __booty.cam, u = __booty.hud.u;
+            const bs = __booty.hud.blockers.map(b => ({x: b.x * u, y: b.y * u, w: b.w * u, h: b.h * u}));
+            const free = (x, y) => x > 20 && y > 20 && x < c.vw - 20 && y < c.vh - 20 && !bs.some(b => x >= b.x && y >= b.y && x <= b.x + b.w && y <= b.y + b.h);
+            for (const s of w.myShips()) { const [x, y] = c.w2s([s.x, s.y]); if (free(x, y)) return {id: s.id, x, y}; }
+            return null; })()""")
         K('__booty.input.cursor[0] = %f; __booty.input.cursor[1] = %f' % (shp['x'], shp['y'])); K('__booty.input.selected.clear()'); time.sleep(.2)
         tapb(0); check('A selects the ship under the cursor', K('__booty.input.selected.size') == 1 and K('[...__booty.input.selected][0]') == shp['id'])
         tapb(3); check('Y selects the whole fleet', K('__booty.input.selected.size') == 3)

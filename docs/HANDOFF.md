@@ -219,6 +219,16 @@ Standalone cut scenes (URL-only): `/?cutscene=emmanuel`, `/?cutscene=angels`, `/
 * **No saved games:** restarting the server ends rooms; backups are just the source/zip and `.env`.
 * **Public repo policy:** no personal info, tokens, `.env` files, virtual environments, dependency folders or container/deploy files on GitHub; TruffleHog gates commits and pushes.
 
+## 8b. 0.16 "Living Seas" status
+
+M1–M8 are implemented locally (see `docs/0.16_LIVING_SEAS.md`): bounded art caches + renderer disposal, CI + `scripts/verify-all.sh`,
+victory/defeat stingers + chapter epilogues + 3-star ratings, quick chat/emotes, daily seed (`cfg.seed`, "Voyage of the Day"),
+Boarder ship class, Kraken hazard (`cfg.kraken`, state `kr`), and trade convoys/escort (`cv`, 8 g/s escort pay, 120 g bounty).
+Both Python and Blood servers mirror every rule; `bench/golden_sim/*.json` (29 cases) and `bench/golden/ch*.json` (8 chapters ×
+10 messages) were re-recorded; Blood tests 152/152, lint 0, integration 31/31, Python tests 97+ (skipping websockets-dependent),
+client tsc/vitest 73/build green. Rebuild the server binary (`bash scripts/build-server.sh`) and `web/dist` (`cd web/client && npm run build`)
+when deploying; the prebuilt container must be rebuilt with `./make-zip.sh` (owner's deploy flow) to pick up 0.16.
+
 ## 9. Current verified status
 
 Verified on the dev machine (Linux, Node 22.24 / npm, Python 3.14, websockets 17.1 pure-python wheel on PYTHONPATH or `/tmp/wslib`):
@@ -228,13 +238,16 @@ Verified on the dev machine (Linux, Node 22.24 / npm, Python 3.14, websockets 17
 * Web: `tsc --noEmit` clean; **54 Vitest tests pass** (core 7, protocol 8, emmanuel 6, synth 33); `npm run build` succeeds (writes `web/dist`).
 * Real headless Chromium in 0.14 (Playwright-core + headless-shell with libs/fonts extracted to `/tmp`, driven by throwaway node scripts): menu -> lobby (Ships/Ammo rows toggle to classic) -> match with real mouse clicks; HUD class button bought a Sloop; keys 1-4 changed ammo; mortar fired; scoreboard, high-contrast toggle and classic mode verified; **zero page errors**. The Python Playwright e2e scripts were still not run (no python playwright package).
 * **TruffleHog:** full git-history scan and working-tree scan clean (0 findings); pre-commit hooks: ruff + trufflehog pre-commit, trufflehog pre-push.
-* **Blood server verified:** workspace `blood check` ok, `blood test` **147/147**, `blood lint` 0 findings; `sim_golden.py --check` 28/28 (snapshots + ordered events, all 25 event kinds, captures/objectives/wins/respawns/cutscenes); protocol parity on ch1/ch2/ch5/ch8; black-box `integration_tests.py` 31/31 (static/traversal/headers, WS frames/handshake, per-IP cap, rate limits, trust-proxy, lobby/tokens, /status, graceful shutdown, Python parity); benchmarks: 8-fleet `update` avg 0.049 ms / p95 0.072 ms vs Python 2.16/3.33 ms (~44-47x), ~205-213 KiB per 8-fleet room vs ~1.1 MiB (`bench/BLOOD_BENCH.md`). Container image built and deployed (prebuilt Blood binary in `debian:bookworm-slim`, Node builds the web client): healthy and serving `/health` and `/status` (~2.9 MiB RSS). Generic deployment notes are in `docs/BLOOD_SERVER.md`; host-specific notes stay in gitignored `deploy/`.
+* **Blood server verified:** workspace `blood check` ok, `blood test` **147/147**, `blood lint` 0 findings; `sim_golden.py --check` 28/28 (snapshots + ordered events, all 25 event kinds, captures/objectives/wins/respawns/cutscenes); protocol parity on **all 8 chapters** ch1..ch8 (`--chapter chX --states 6`); black-box `integration_tests.py` 31/31 (static/traversal/headers, WS frames/handshake, per-IP cap, rate limits, trust-proxy, lobby/tokens, /status, graceful shutdown, Python parity); benchmarks: 8-fleet `update` avg 0.049 ms / p95 0.072 ms vs Python 2.16/3.33 ms (~44-47x), ~205-213 KiB per 8-fleet room vs ~1.1 MiB (`bench/BLOOD_BENCH.md`). Container image built and deployed (prebuilt Blood binary in `debian:bookworm-slim`, Node builds the web client): healthy and serving `/health` and `/status` (~2.9 MiB RSS). Generic deployment notes are in `docs/BLOOD_SERVER.md`; host-specific notes stay in gitignored `deploy/`.
 * **Not verified in 0.15:** the Python Playwright e2e scripts, real phones/Safari/Firefox, real audio output (synthesis tested numerically only). Browser look/feel was verified with the lead's ad-hoc headless Chromium scripts, not the committed e2e suite. The ch1..ch8 stories were validated by engine tests, not played start-to-finish in a browser.
 
 ## 10. Next ideas
 
 0. **Browser performance pass** — see `docs/BROWSER_PERF.md` for measured findings and the prioritized plan: lazy audio synthesis (first unlock currently synthesises all loops: ~10.4 s / ~27 MB measured), sprite/canvas cache budgets + disposal (`ship.ts` ~750 KB/variant, `town.ts` ~173 KB), terrain build memory (~33 MB canvas + full-size overlay), fog canvas reuse (~6.2 MB), then profile per-frame renderer allocations. Blood→wasm for audio/terrain is a later option only if needed (V8 is ~2× faster than CPython is not the case here; wasm-ld is missing locally).
-1. Run the Playwright e2e scripts (`e2e_*.py`) and a `deploy/` container build on a machine that has Chromium / a Docker daemon; the 0.13 UI (alerts, tooltips, hints, sliders, lobby Chatter row) has not been exercised in a real browser yet.
+1. ~~Run the Playwright e2e scripts~~ **Done 2026-12-30:** all nine `e2e_*.py` pass against the **Blood** server (Chromium 159 via
+   `CHROME_BIN` / `BOOTY_SERVER` env overrides now supported in every script); stale assertions fixed (audio buffer count 42,
+   minimap centre 1700, touch test stops the fleet before tapping a ship, HUD-aware ship picking). Still open: a `deploy/` container
+   build and testing on real phones/Safari/Firefox.
 2. Test on real phones/tablets, Safari/iPhone audio unlock and add-to-home-screen.
 3. Fix the two stale `e2e_input.py` / `e2e_touch_pad.py` test issues noted above.
 4. If the owner ever wants a cut scene back in matches, re-enable it explicitly via `World` config / `BOOTY_*_AT` env and add a deliberate client trigger (do not restore the old automatic schedule by accident).

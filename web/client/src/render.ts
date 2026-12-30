@@ -45,6 +45,13 @@ export class Renderer {
     void home;
   }
 
+  /** Free the per-match canvases. Safe to call once when the renderer is dropped (leave / reconnect). */
+  dispose() {
+    this.fog.dispose();
+    this.terrain.art.width = 0; this.terrain.art.height = 0;
+    this.terrain.mini.width = 0; this.terrain.mini.height = 0;
+  }
+
   // ---- screen shake (draw-time offset only; the camera is never moved)
   /** pos: world point of the hit; hits far from the screen centre shake less. */
   addShake(amt: number, pos?: [number, number]) {
@@ -89,6 +96,7 @@ export class Renderer {
         if (!fw) this.addShake(ammo === 'mortar' ? 2.5 : 1.2, pos);                 // recoil
       }
       else if (k === 'sunk') { this.splash(pos, true, 'round'); for (let i = 0; i < Number(ev['n'] ?? 20); i++) this.debris(pos); }
+      else if (k === 'kraken') { const a = String(ev['a'] ?? ''); this.splash(pos, a !== 'grab', 'round'); if (a === 'grab') for (let i = 0; i < 12; i++) this.spark(pos, [150, 240, 180]); }
       else if (k === 'capture') {
         const c = FCOL[Number(ev['faction'])] ?? FCOL[NEUTRAL]!;
         for (let i = 0; i < 40; i++) this.spark(pos, c); for (let i = 0; i < 30; i++) this.debris(pos);
@@ -350,11 +358,13 @@ export class Renderer {
       circle(ctx, [255, 225, 110], [px + 8 * z, py - 4 * z], Math.max(1, (2 + 2 * k) * z));
     }
     this.drawWhirls(ctx);
+    this.drawKrakens(ctx);
     for (const t of w.towns.values()) this.drawTown(ctx, t);
     for (const s of w.structs.values()) this.drawStruct(ctx, s);
     for (const g of w.gifts) this.drawGift(ctx, g);
     this.drawMissions(ctx, false);
     const ships = [...w.ships.values()].sort((a, b) => a.y - b.y);
+    this.drawConvoys(ctx);
     for (const s of ships) this.drawShip(ctx, s, sel.has(s.id));
     for (const s of w.shots) this.drawShot(ctx, s);
     // fog sits above the world, below effects that should stay visible only where we can see
@@ -537,6 +547,53 @@ export class Renderer {
     if (z > .55) { ctx.font = `${Math.round(12)}px system-ui, sans-serif`; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.shadowColor = '#000'; ctx.shadowBlur = 3; ctx.fillText(t.name, sx, sy + 34 * z + 22); ctx.shadowBlur = 0; ctx.textAlign = 'start'; }
   }
 
+  /** 0.16 krakens: only on explored hexes. Surfaced krakens wave tentacles and reach for the ship they hold; sunken ones leave a ripple. */
+  private drawKrakens(ctx: CanvasRenderingContext2D) {
+    const cam = this.cam, z = cam.z, w = this.w, t = this.time, hc = this.highContrast, anim = !this.reduceMotion;
+    for (const k of w.krakens) {
+      if (!w.isExplored(k.hex)) continue;
+      const [cx, cy] = hexCenter(k.hex), [sx, sy] = cam.w2s([cx, cy]), R = HEX * 1.12 * z;
+      if (sx < -R * 2.4 || sy < -R * 2.4 || sx > cam.vw + R * 2.4 || sy > cam.vh + R * 2.4) continue;
+      if (!k.active) {                                    // lurking: fading ripple on the water
+        const ph = anim ? (t * .5 + k.id * .37) % 1 : .45, rr = R * (.35 + .35 * ph);
+        ctx.strokeStyle = `rgba(150,240,180,${(0.32 * (1 - ph)).toFixed(2)})`; ctx.lineWidth = Math.max(1, 1.6 * z);
+        ctx.beginPath(); ctx.ellipse(sx, sy, rr, rr * .62, 0, 0, Math.PI * 2); ctx.stroke();
+        continue;
+      }
+      const pulse = anim ? .5 + .5 * Math.sin(t * 3 + k.id * 2.1) : .5, sq = .66;
+      ctx.save(); ctx.translate(sx, sy); ctx.scale(1, sq);
+      const g = ctx.createRadialGradient(0, 0, R * .05, 0, 0, R * 1.05);
+      g.addColorStop(0, 'rgba(6,34,30,0.62)'); g.addColorStop(.6, 'rgba(10,52,44,0.34)'); g.addColorStop(1, 'rgba(16,74,62,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R * 1.05, 0, Math.PI * 2); ctx.fill();
+      ctx.lineCap = 'round';                                         // five swaying arms
+      for (let i = 0; i < 5; i++) {
+        const a0 = i * Math.PI * 2 / 5 + k.id * .8, sway = anim ? Math.sin(t * 1.7 + i * 1.3 + k.id) * .3 : 0;
+        const a1 = a0 + sway, len = R * (.72 + .16 * pulse + .06 * i % .1);
+        ctx.strokeStyle = hc ? 'rgba(150,245,185,0.95)' : 'rgba(64,150,118,0.92)'; ctx.lineWidth = Math.max(1.4, 3.2 * z);
+        ctx.beginPath(); ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(Math.cos(a0 - .45) * len * .6, Math.sin(a0 - .45) * len * .6, Math.cos(a1) * len, Math.sin(a1) * len);
+        ctx.stroke();
+        circle(ctx, hc ? [190, 255, 210] : [108, 200, 158], [Math.cos(a1) * len, Math.sin(a1) * len], Math.max(1, 1.9 * z));
+      }
+      circle(ctx, [24, 72, 62], [0, 0], R * .44);                    // head mound
+      circle(ctx, [48, 122, 100], [0, -R * .05], R * .32);
+      circle(ctx, [250, 226, 120], [-R * .13, -R * .02], Math.max(1.2, 2.2 * z + pulse * z));   // eyes
+      circle(ctx, [250, 226, 120], [R * .13, -R * .02], Math.max(1.2, 2.2 * z + pulse * z));
+      ctx.restore();
+      const gs = k.grab >= 0 ? w.ships.get(k.grab) : undefined;
+      if (gs) {                                                       // tendrils reaching the grabbed hull
+        const [gx, gy] = cam.w2s([gs.x, gs.y]);
+        ctx.strokeStyle = hc ? 'rgba(170,250,200,0.95)' : 'rgba(80,170,132,0.9)'; ctx.lineWidth = Math.max(1.2, 2.3 * z); ctx.lineCap = 'round';
+        for (let i = -1; i <= 1; i++) {
+          const bend = (anim ? Math.sin(t * 6 + i * 2) : 0) * 12 * z;
+          ctx.beginPath(); ctx.moveTo(sx, sy);
+          ctx.quadraticCurveTo((sx + gx) / 2 + bend + i * 10 * z, (sy + gy) / 2 - 10 * z + i * bend, gx + i * 5 * z, gy + i * 4 * z);
+          ctx.stroke();
+        }
+      }
+    }
+  }
+
   /** 0.15 whirlpools: slow rotating spiral on the water (static swirl when lowQ / reduceMotion). */
   private drawWhirls(ctx: CanvasRenderingContext2D) {
     const cam = this.cam, z = cam.z, w = this.w, hc = this.highContrast, t = this.time;
@@ -692,6 +749,34 @@ export class Renderer {
       ctx.strokeStyle = flipped ? 'rgb(255,214,90)' : rgb(hf > .5 ? col : [245, 96, 80]); ctx.lineWidth = Math.max(2, 2.8 * z);
       ctx.beginPath(); ctx.arc(sx, sy, rr, a0, a0 + Math.PI * 2 * Math.max(hf, .012)); ctx.stroke();
       if (flipped) { ctx.setLineDash([4 * z, 4 * z]); ctx.lineDashOffset = -tnow * 10 * z; ctx.strokeStyle = 'rgba(255,232,150,0.85)'; ctx.lineWidth = Math.max(1.2, 1.8 * z); ctx.beginPath(); ctx.arc(sx, sy, rr + Math.max(2, 4 * z), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0; }
+    }
+  }
+
+  /** 0.16 trade convoys: neutral merchant brigs flying their escort's colours (grey when unclaimed); hp ring when hurt. */
+  private drawConvoys(ctx: CanvasRenderingContext2D) {
+    const cam = this.cam, z = cam.z, w = this.w, tnow = this.time, hc = this.highContrast;
+    for (const c of w.convoys.values()) {
+      const [sx, sy] = cam.w2s([c.x, c.y]);
+      if (sx < -140 || sy < -140 || sx > cam.vw + 140 || sy > cam.vh + 140) continue;
+      const spr = shipSprites(c.escort, 0, 0, 0, 'brig');
+      const bob = Math.sin(tnow * 1.7 + c.id * .7) * 1.2, ang = c.heading + bob * 1.1 * Math.PI / 180;
+      const W = spr.sprite.width, H = spr.sprite.height, k = z / K;
+      ctx.imageSmoothingEnabled = true;
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang); ctx.scale(k, k);
+      ctx.drawImage(spr.sprite as CanvasImageSource, -W / 2, -H / 2); ctx.restore();
+      const fcol = FCOL[c.escort] ?? FCOL[NEUTRAL]!, hf = clamp(c.hp / Math.max(1, c.maxHp), 0, 1);
+      if (hf < .999) {                                             // hp bar like towns
+        const bw = 34 * z, by = sy - 30 * z, hcCol: RGB = hf > .5 ? fcol : [245, 96, 80];
+        rect(ctx, [12, 18, 26], sx - bw / 2 - 1, by - 1, bw + 2, 7, 0, 3); rect(ctx, hcCol, sx - bw / 2, by, bw * hf, 5, 0, 2);
+        if (hc) rect(ctx, [255, 255, 255], sx - bw / 2 - 1, by - 1, bw + 2, 7, 1, 3);
+      }
+      // small gold pennant: escorted convoys are worth protecting, unclaimed ones a prize
+      const pen: RGB = hc ? [255, 236, 150] : [245, 214, 96];
+      circle(ctx, pen, [sx, sy - 24 * z], Math.max(2, 3 * z));
+      if (c.escort === NEUTRAL) {                                  // neutral: dotted halo hint that nobody escorts it
+        ctx.setLineDash([4 * z, 4 * z]); ctx.strokeStyle = 'rgba(235,235,240,0.55)'; ctx.lineWidth = Math.max(1, 1.6 * z);
+        ctx.beginPath(); ctx.ellipse(sx, sy, 26 * z, 17 * z, 0, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      }
     }
   }
 
@@ -928,10 +1013,23 @@ export class Renderer {
       ctx.fillStyle = 'rgba(12,26,48,0.42)'; ctx.beginPath(); ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = 'rgba(150,190,230,0.26)'; ctx.lineWidth = 1; ctx.stroke();
     }
+    for (const k of w.krakens) {                            // 0.16 krakens: green ring (hollow while lurking) on explored hexes
+      if (!w.isExplored(k.hex)) continue;
+      const c = hexCenter(k.hex), px = mx(c[0]), py = my(c[1]);
+      circle(ctx, [4, 20, 16], [px, py], 3.4);
+      if (k.active) circle(ctx, [110, 232, 160], [px, py], 2.4);
+      else { ctx.strokeStyle = 'rgba(110,232,160,0.8)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(px, py, 2.2, 0, Math.PI * 2); ctx.stroke(); }
+    }
     for (const h of w.whirls) {                             // whirlpools: tiny cyan swirl dots on explored hexes
       if (!w.isExplored(h)) continue;
       const c = hexCenter(h), px = mx(c[0]), py = my(c[1]);
       circle(ctx, [8, 26, 46], [px, py], 2.6); circle(ctx, [142, 232, 248], [px, py], 1.6);
+    }
+    for (const c of w.convoys.values()) {                   // 0.16 convoys: gold square rimmed by the escort's colour
+      const px = mx(c.x), py = my(c.y), col = FCOL[c.escort] ?? FCOL[NEUTRAL]!;
+      rect(ctx, [0, 0, 0], px - 3.4, py - 3.4, 6.8, 6.8, 1.4, 2);
+      rect(ctx, [245, 214, 96], px - 2, py - 2, 4, 4);
+      if (c.escort !== NEUTRAL) rect(ctx, col, px - 3.4, py - 3.4, 6.8, 6.8, 1.4, 2);
     }
     for (const t of w.towns.values()) {                     // towns: square markers sized by tier (bigger for home ports)
       const c = hexCenter(t.hex), tx = mx(c[0]), ty = my(c[1]), q = 3 + t.tier * 1.15 + (t.kind === 'home' ? .9 : 0);

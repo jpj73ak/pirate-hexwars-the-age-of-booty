@@ -6,7 +6,7 @@ Runs fixed-seed rooms for each typical configuration and prints CPU per tick and
 Works against the Python implementation (booty/). The Blood server/bench should be compared to these
 numbers using the same configs and seeds.
 """
-import argparse, gc, json, os, resource, sys, time, tracemalloc
+import argparse, gc, os, resource, sys, time, tracemalloc
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 sys.path.insert(0, ROOT)

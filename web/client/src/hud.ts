@@ -11,6 +11,8 @@ import { ARCH, CAPTAINS, portrait } from './art/portrait';
 import { circle, line, polygon, rect } from './draw';
 import { skull } from './art/helpers';
 import { structIcon } from './art/structs';
+import { starsFor } from './campaign';
+import { EMOTES, QUICK_LINES } from './quickchat';
 
 export interface LogLine { text: string; col: RGB; t: number }
 export interface Comm { name: string; ship: string; faction: number; text: string; t: number }
@@ -185,7 +187,7 @@ export class Hud {
   private buildRow(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, tipY?: number) {
     const W = this.w, inp = this.input, [g, wd] = W.myRes(), full = W.myShips().length >= MAX_SHIPS, col = FCOL[W.me] ?? FCOL[NEUTRAL]!;
     this.text(ctx, 'Build', x + 2, y + h / 2 + 5, { size: 12, col: [190, 210, 230] });
-    const bx0 = x + 44, gap = 6, bw = Math.min(178, Math.max(120, (w - 44 - gap * 2 - 104) / 3));
+    const nC = CLASS_ORDER.length, bx0 = x + 44, gap = 6, bw = Math.min(178, Math.max(104, (w - 44 - gap * (nC - 1) - 104) / nC));
     CLASS_ORDER.forEach((kind, i) => {
       const ci = CLASSES[kind], cost = ci.cost, canAfford = g >= cost[0] && wd >= cost[1], ok = canAfford && !full, r: Rect = { x: bx0 + i * (bw + gap), y, w: bw, h }, hov = this.hover(r);
       const pulse = ok ? .5 + .5 * Math.sin(this.time * 6) : 0;
@@ -198,7 +200,8 @@ export class Hud {
       this.buttons.push({ r, fn: () => { if (ok) inp.build(kind); else this.note(full ? `Fleet full (${MAX_SHIPS} ships)` : `Need ${cost[0]}g ${cost[1]}w for a ${ci.name}`); } });
     });
     const hint = full ? 'Fleet full' : 'Click a class to build';
-    if (x + w - (bx0 + 3 * (bw + gap)) > this.tw(ctx, hint, 11) + 8) this.text(ctx, hint, bx0 + 3 * (bw + gap) + 2, y + h / 2 + 4, { size: 11, col: full ? [255, 170, 130] : [150, 175, 200] });
+    const endX = bx0 + nC * bw + (nC - 1) * gap;
+    if (x + w - endX > this.tw(ctx, hint, 11) + 8) this.text(ctx, hint, endX + 2, y + h / 2 + 4, { size: 11, col: full ? [255, 170, 130] : [150, 175, 200] });
   }
   /** 0.15 island panel: an existing fort / watchtower / harbour (info only), or build buttons on an empty island. */
   private structPanel(ctx: CanvasRenderingContext2D, r: Rect, hex: Hex) {
@@ -296,6 +299,7 @@ export class Hud {
       rect(ctx, [120, 200, 255, 40], x, y, ww, hh); rect(ctx, [150, 220, 255], x, y, ww, hh, 2);
     }
     this.drawPad(ctx);
+    if (this.input.quickOpen && !this.paused && !this.showHelp && !this.briefOpen && w.winner === null) this.quickChatPanel(ctx);
     this.drawAlerts(ctx);
     this.tooltip(ctx, mm);
     if (this.briefOpen && !this.paused && !this.showHelp && w.winner === null) this.briefScreen(ctx);
@@ -525,15 +529,33 @@ export class Hud {
     const ulTxt = chap.unlocks ? (/^unlocks\b/i.test(chap.unlocks) ? chap.unlocks : `Unlocks: ${chap.unlocks}`) : '';
     const unlockLines = ulTxt ? wrapLines(ctx, ulTxt, ulS, intW, false, 3) : [];
     const t = Math.trunc(w.time), mmss = `${Math.trunc(t / 60)}:${String(t % 60).padStart(2, '0')}`;
-    const subTop = pad + titleS + 8, objTop = subTop + subS + 14, timeTop = objTop + rows.length * rowH + 16, ulTop = timeTop + 10;
-    const btnTop = unlockLines.length ? ulTop + unlockLines.length * 17 + 12 : timeTop + 14;
-    const hh = btnTop + 44 + pad, r: Rect = { x: lw / 2 - ww / 2, y: Math.max(6, lh / 2 - hh / 2), w: ww, h: hh };
+    const stars = mine ? starsFor(chap.key ?? '', w.time) : 0;
+    const epS = compact ? 12 : 14, epRowH = compact ? 16 : 19;
+    const epilogue = mine && chap.epilogue ? wrapLines(ctx, chap.epilogue, epS, intW, false, 3) : [];
+    const subTop = pad + titleS + 8;
+    let cy = subTop + subS + 10;
+    const starTop = cy, starH = stars > 0 ? (compact ? 24 : 30) : 0; cy += starH;
+    const epiTop = cy; cy += epilogue.length * epRowH + (epilogue.length ? 8 : 0);
+    const objTop = cy; cy += rows.length * rowH + 12;
+    const timeTop = cy; cy += 14;
+    const ulTop = cy + 4; cy += unlockLines.length ? unlockLines.length * 17 + 8 : 0;
+    const btnTop = cy + 8;
+    const hh = btnTop + 44 + pad, r: Rect = { x: lw / 2 - ww / 2, y: Math.max(6, Math.min(lh - hh - 6, lh / 2 - hh / 2)), w: ww, h: hh };
     const col: RGB = mine ? [255, 215, 90] : [240, 90, 90], mem = w.winFs.length ? w.winFs : w.teamMembers(w.winner!);
     this.panel(ctx, r, .96, FCOL[mem[0] ?? NEUTRAL] ?? [90, 150, 200], 18);
     const word = mine ? 'Chapter complete!' : 'Chapter failed';
     this.text(ctx, word, r.x + r.w / 2 + 3, r.y + pad + titleS, { size: titleS, bold: true, col: [0, 0, 0], align: 'center' });
     this.text(ctx, word, r.x + r.w / 2, r.y + pad + titleS - 2, { size: titleS, bold: true, col, align: 'center' });
     this.text(ctx, fitText(ctx, chap.title || '', subS, intW, true), r.x + r.w / 2, r.y + subTop + subS, { size: subS, bold: true, col: [235, 240, 250], align: 'center' });
+    if (stars > 0) {
+      const ss = compact ? 19 : 24, gapS = compact ? 28 : 34, cx0 = r.x + r.w / 2;
+      for (let i = 0; i < 3; i++) {
+        const on = i < stars, sx = cx0 + (i - 1) * gapS, sy = r.y + starTop + ss - 4;
+        this.text(ctx, on ? '★' : '☆', sx + 2, sy + 2, { size: ss, bold: true, col: [10, 20, 34], align: 'center' });
+        this.text(ctx, on ? '★' : '☆', sx, sy, { size: ss, bold: true, col: on ? [255, 215, 90] : [92, 110, 132], align: 'center' });
+      }
+    }
+    epilogue.forEach((l, i) => this.text(ctx, l, r.x + r.w / 2, r.y + epiTop + (i + 1) * epRowH - 2, { size: epS, col: [214, 240, 222], align: 'center' }));
     rows.forEach((rw, i) => this.checkRow(ctx, r.x + pad + 8, r.y + objTop + i * rowH + rowH - 5, rw.text, rw.done, objS, intW - 16));
     this.text(ctx, `Time ${mmss}   -   Castaways rescued ${w.rescued}`, r.x + r.w / 2, r.y + timeTop, { size: compact ? 12 : 13, col: [190, 208, 228], align: 'center' });
     unlockLines.forEach((l, i) => this.text(ctx, l, r.x + pad, r.y + ulTop + (i + 1) * 17, { size: ulS, col: [170, 235, 190] }));
@@ -723,11 +745,36 @@ export class Hud {
 
   private commBanner(ctx: CanvasRenderingContext2D) {
     const c = this.comm; if (!c) return;
-    const tw = Math.max(this.tw(ctx, c.text, 17, true), this.tw(ctx, `${c.name}  -  ${c.ship}`, 12)) + 92, r = { x: this.lw / 2 - tw / 2, y: this.top + 18, w: tw, h: 62 };
+    const head = c.ship ? `${c.name}  -  ${c.ship}` : c.name;
+    const tw = Math.max(this.tw(ctx, c.text, 17, true), this.tw(ctx, head, 12)) + 92, r = { x: this.lw / 2 - tw / 2, y: this.top + 18, w: tw, h: 62 };
     this.panel(ctx, r, .92, FCOL[c.faction] ?? [90, 150, 200], 10);
     ctx.drawImage(portrait(c.name, 46, c.faction) as CanvasImageSource, r.x + 9, r.y + 8, 46, 46);
-    this.text(ctx, `${c.name}  -  ${c.ship}`, r.x + 66, r.y + 22, { size: 12, col: mix(FCOL[c.faction] ?? [200, 200, 200], [255, 255, 255], .45) });
+    this.text(ctx, head, r.x + 66, r.y + 22, { size: 12, col: mix(FCOL[c.faction] ?? [200, 200, 200], [255, 255, 255], .45) });
     this.text(ctx, c.text, r.x + 66, r.y + 46, { size: 17, bold: true });
+  }
+  /** 0.16 quick-chat strip: 6 canned lines + 4 emotes, fixed vocabulary (no free text). */
+  private quickChatPanel(ctx: CanvasRenderingContext2D) {
+    const lw = this.lw, lh = this.lh, compact = this.compact || this.input.mode === 'touch';
+    const ww = Math.min(lw - 16, compact ? 520 : 600), pad = 10, intW = ww - pad * 2;
+    const colW = (intW - 8) / 2, bh = compact ? 26 : 30, emoteH = compact ? 34 : 38;
+    const hh = pad + 22 + 3 * (bh + 6) + 8 + emoteH + pad;
+    const r: Rect = { x: lw / 2 - ww / 2, y: Math.max(this.top + 8, lh - hh - 12), w: ww, h: hh };
+    this.panel(ctx, r, .95, [120, 190, 240], 12); this.blockers.push(r);
+    this.text(ctx, fitText(ctx, 'Quick chat  -  tap a line, or press 1-6 / 7-0 (R or Esc closes)', compact ? 11 : 12, intW, true), r.x + pad, r.y + pad + 13, { size: compact ? 11 : 12, bold: true, col: [190, 225, 250] });
+    const y0 = r.y + pad + 24;
+    for (let i = 0; i < 6; i++) {
+      const rr: Rect = { x: r.x + pad + (i % 2) * (colW + 8), y: y0 + Math.floor(i / 2) * (bh + 6), w: colW, h: bh };
+      rect(ctx, [18, 40, 64], rr.x, rr.y, rr.w, rr.h, 0, 8); rect(ctx, [90, 150, 200], rr.x, rr.y, rr.w, rr.h, 1.5, 8);
+      this.text(ctx, fitText(ctx, `${i + 1}. ${QUICK_LINES[i]}`, compact ? 11 : 12, rr.w - 16), rr.x + 8, rr.y + rr.h / 2 + 4.5, { size: compact ? 11 : 12, col: [235, 244, 252] });
+      this.buttons.push({ r: rr, fn: () => this.input.say(i) });
+    }
+    const ey = y0 + 3 * (bh + 6) + 2, ew = (intW - 3 * 6) / 4, keys = ['7', '8', '9', '0'];
+    for (let i = 0; i < 4; i++) {
+      const rr: Rect = { x: r.x + pad + i * (ew + 6), y: ey, w: ew, h: emoteH };
+      rect(ctx, [26, 44, 70], rr.x, rr.y, rr.w, rr.h, 0, 8); rect(ctx, [130, 170, 210], rr.x, rr.y, rr.w, rr.h, 1.5, 8);
+      this.text(ctx, `${keys[i]}  ${EMOTES[i]}`, rr.x + rr.w / 2, rr.y + rr.h / 2 + 5, { size: compact ? 14 : 16, col: [240, 248, 255], align: 'center' });
+      this.buttons.push({ r: rr, fn: () => this.input.say(6 + i) });
+    }
   }
   private netBanner(ctx: CanvasRenderingContext2D) {
     const msg = this.reconnecting ? 'Connection lost - reconnecting...' : (this.netRtt && this.netRtt > 400 ? `Slow connection (${Math.round(this.netRtt)} ms)` : '');
@@ -859,7 +906,7 @@ export class Hud {
       if (w.classesOn) {
         const fw = Math.min(160, (right - left) * .3);
         this.button(ctx, { x: left, y, w: fw, h: bh }, uc ? `Fortify ${uc[0]}g ${uc[1]}w` : 'Fortified (max)', () => inp.fortify(), { border: canF ? [120, 255, 140] : [90, 100, 110], pulse: canF, size: 13, dim: !canF });
-        const bx = left + fw + gap, cw = Math.min(174, (right - bx - gap * 2) / 3);
+        const bx = left + fw + gap, cw = Math.min(150, (right - bx - gap * (CLASS_ORDER.length - 1)) / CLASS_ORDER.length);
         CLASS_ORDER.forEach((kind, i) => classBtn(kind, bx + i * (cw + gap), y, cw));
         this.text(ctx, `${town.name} ${town.tier}/3`, left, y - 8, { size: 13, bold: true });
       } else {
@@ -877,7 +924,7 @@ export class Hud {
     } else if (!sel.length) {
       y -= 34 + gap; this.text(ctx, 'Tap a ship, then tap the sea to sail.', left, y + 22, { size: 14, col: [190, 210, 230] });
       if (w.classesOn) {
-        const cw = Math.min(174, (right - left - gap * 2) / 3);
+        const cw = Math.min(150, (right - left - gap * (CLASS_ORDER.length - 1)) / CLASS_ORDER.length);
         if (g >= CLASSES.sloop.cost[0] && wd >= CLASSES.sloop.cost[1] && !full) { y -= bh + gap; CLASS_ORDER.forEach((kind, i) => classBtn(kind, left + i * (cw + gap), y, cw)); }
       } else if (g >= SHIP_COST[0] && wd >= SHIP_COST[1] && !full) {
         y -= bh + gap; this.button(ctx, { x: right - 190, y, w: 190, h: bh }, `Build ship ${SHIP_COST[0]}g ${SHIP_COST[1]}w`, () => inp.build(), { border: [120, 255, 140], pulse: true, size: 14 });
@@ -1067,7 +1114,10 @@ export class Hud {
       'Right-click X / bottle / raft: go on a MISSION', 'P + click ................ PATROL   C stop   T to port',
       ...(ammoOn ? ['1 / 2 / 3 / 4 ............ ammo: Round / Chain / Grape / Mortar', 'Chain slows, Grape splashes, Mortar lobs 3 hexes', 'Mortar cannot fire while moving'] : ['1 / 2 / 3 ................ upgrade Sails / Cannons / Hull']),
       'Click upgrade cards ....... Sails / Cannons / Hull',
-      ...(clsOn ? ['Click own town / Build ... Sloop, Brig or Galleon'] : ['Click own town ........... U fortify, B build ship']),
+      ...(clsOn ? ['Click own town / Build ... Sloop, Brig, Galleon or Boarder'] : ['Click own town ........... U fortify, B build ship']),
+      'R ........................ quick chat (1-6 lines, 7-0 emotes)',
+      'Kraken (when on) ......... keep clear of the tentacles near wrecks',
+      'Trade convoys ............ sail beside one to escort (8 g/s) or sink it for 120 gold',
       'Click an island + ship .... build Fort / Watchtower / Harbour', 'Fort fires 3 hexes, Watchtower sees far, Harbour repairs',
       'Hold Tab .................. scoreboard (teams, towns, ships)', 'G ......................... next idle ship', 'L ........................ Right of Parley (ally)  K leave alliance', 'Esc menu    N show / hide the minimap'];
     if (w.weatherOn) left.push('Storms .................... ships sluggish, reloads slower');

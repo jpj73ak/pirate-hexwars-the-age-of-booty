@@ -54,6 +54,10 @@ export interface MissionView { id: number; kind: string; hex: Hex; name: string;
 export interface GiftView { id: number; hex: Hex; kind: string; phase: number }
 export interface ShotView { x0: number; y0: number; x1: number; y1: number; dur: number; t: number; firework?: boolean; ammo?: string }
 /** 0.15: an island structure (fort / watchtower / harbour). */
+/** 0.16 Kraken hazard: hex it lurks on, whether it is surfaced, and the sid it is holding (-1 = none). */
+export interface KrakenView { id: number; hex: Hex; active: boolean; grab: number }
+/** 0.16 Trade convoy: neutral merchant ship; escort is the fleet whose flag it flies (NEUTRAL = 8 when unclaimed). */
+export interface ConvoyView { id: number; x: number; y: number; heading: number; hp: number; maxHp: number; escort: number }
 export interface StructView { id: number; hex: Hex; kind: string; owner: number; hp: number; maxHp: number; visible: boolean; flash: number; orig: number }
 export interface ObjectiveView { id: string; prog: number; need: number; done: boolean }
 
@@ -77,6 +81,8 @@ export class ClientWorld {
   expl = new Set<number>(); fogAdd: number[] = []; vis = new Set<number>(); seen = new Map<number, number>(); looted = new Set<string>(); fogDirty = true; fogVersion = 0;
   shots: ShotView[] = []; events: GameEvent[] = []; time = 0; winner: number | null = null; winFs: number[] = [];
   structs = new Map<number, StructView>(); whirls: Hex[] = []; whirlSet = new Set<string>();
+  krakens: KrakenView[] = [];
+  convoys = new Map<number, ConvoyView>();
   storms: Array<[number, number, number]> = []; wind: number | null = null; objectives: ObjectiveView[] = []; chap: ChapMeta | null = null;
   cutscene: { t: number; dur: number; kind: 'xmas' | 'angels' } | null = null;
   pending: { from: number; t: number } | null = null; hailing: { to: number; t: number } | null = null; breakArmed = false; nearHumans: number[] = [];
@@ -101,6 +107,7 @@ export class ClientWorld {
   get ammoOn(): boolean { return (this.cfg.ammo ?? 1) !== 0; }         // false = round shot only
   get weatherOn(): boolean { return (this.cfg.weather ?? 0) !== 0; }
   get windOn(): boolean { return (this.cfg.wind ?? 0) !== 0; }
+  get krakenOn(): boolean { return (this.cfg.kraken ?? 0) !== 0; }
   structAt(h: Hex): StructView | undefined { for (const s of this.structs.values()) if (s.hex[0] === h[0] && s.hex[1] === h[1]) return s; return undefined; }
   isWhirl(h: Hex): boolean { return this.whirlSet.has(`${h[0]},${h[1]}`); }
   inStorm(p: [number, number]): boolean { for (const [x, y, r] of this.storms) if ((p[0] - x) ** 2 + (p[1] - y) ** 2 < r * r) return true; return false; }
@@ -175,6 +182,9 @@ export class ClientWorld {
       if (vis === 1) { if (hp < s.hp - 0.5) s.flash = 0.15; if (prevOwner !== owner) s.flash = 0.2; s.hp = hp; }
     }
     if (m.wx) { this.storms = m.wx.storm ?? []; this.wind = m.wx.wind ?? null; } else { this.storms = []; this.wind = null; }
+    this.krakens = (m.kr ?? []).map(([id, q, r, act, grab]) => ({ id, hex: [q, r] as Hex, active: act === 1, grab }));
+    this.convoys.clear();
+    for (const [id, x, y, h, hp, mh, esc] of m.cv ?? []) this.convoys.set(id, { id, x, y, heading: h, hp, maxHp: mh, escort: esc });
     if (m.obj) this.objectives = m.obj.map(([id, prog, need, done]) => ({ id, prog, need, done: done === 1 }));
     this.missions = m.missions.map((r: MissionRow, i): MissionView => ({ id: r[0], kind: r[1], hex: [r[2], r[3]], name: r[4], prog: r[5], big: r[6] === 1, need: r[7], known: r[8] === 1, phase: (r[0] * 1.7 + i) % 6.28 }));
     this.gifts = (m.gifts ?? []).map(([id, q, r, kind]): GiftView => ({ id, hex: [q, r], kind, phase: (id * 1.9) % 6.283 }));

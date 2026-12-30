@@ -49,6 +49,7 @@ pub fn Scenario.from_chapter(ch: booty.core.Chapter) -> Scenario {
         shipcls: .Some(ch.shipcls),
         ammo: .Some(ch.ammo),
         chat: .None,
+        kraken: ch.kraken,
         gold: .Some(ch.gold.to_i64()),
         wood: .Some(ch.wood.to_i64()),
         ships: ch.ships.clone(),

@@ -1,6 +1,6 @@
 namespace booty.sim
 
-@derive(Copy, Eq, Hash, Show) pub enum OrderMode { Attack, Quest, Guard, Patrol }
+@derive(Copy, Eq, Hash, Show) pub enum OrderMode { Attack, Quest, Guard, Patrol, Convoy }
 @derive(Copy, Eq, Hash, Show) pub enum AiState { Seek, Retreat, Engage, Upgrade }
 @derive(Copy, Eq, Show) pub enum Target { Ship(u32), Town(u32), Struct(u32) }
 @derive(Copy, Eq, Show) pub enum Src { Ship(u32), Town(u32), Struct(u32) }
@@ -20,7 +20,8 @@ pub fn OrderMode.as_str(m: OrderMode) -> view str {
         .Attack => "attack",
         .Quest => "quest",
         .Guard => "guard",
-        .Patrol => "patrol"
+        .Patrol => "patrol",
+    .Convoy => "convoy"
     }
 }
 
@@ -56,6 +57,7 @@ pub enum Cmd {
     ParleyAnswer { f: u32, accept: bool }
     Break { f: u32 }
     Hail { f: u32, sid: u64 }
+    Say { f: u32, idx: u32 }
     CutsceneNext { f: u32 }
 }
 
@@ -75,6 +77,7 @@ pub fn Cmd.faction(c: Cmd) -> u32 {
         .ParleyAnswer { f, .. } => f,
         .Break { f } => f,
         .Hail { f, .. } => f,
+        .Say { f, .. } => f,
         .CutsceneNext { f } => f
     }
 }
@@ -106,6 +109,8 @@ pub enum Event {
     Won { team: u32 }
     CutStart { dur: f64, ckind: str }
     CutEnd
+    Say { f: u32, idx: u32 }
+    Kraken { pos: (f64, f64), a: str }
 }
 
 /// Python event key `k`.
@@ -135,7 +140,9 @@ pub fn Event.kind(ev: Event) -> view str {
         .Break { .. } => "break",
         .Won { .. } => "won",
         .CutStart { .. } => "cut_start",
-        .CutEnd => "cut_end"
+        .CutEnd => "cut_end",
+        .Say { .. } => "say",
+        .Kraken { .. } => "kraken"
     }
 }
 
@@ -165,7 +172,9 @@ pub fn Event.pos_opt(ev: Event) -> Option<(f64, f64)> {
         .Break { .. } => .None,
         .Won { .. } => .None,
         .CutStart { .. } => .None,
-        .CutEnd => .None
+        .CutEnd => .None,
+        .Say { .. } => .None,
+        .Kraken { pos, .. } => .Some(pos)
     }
 }
 
@@ -182,6 +191,18 @@ pub fn Event.team_ok(ev: Event, tid: u32) -> bool {
         .Bark { teams, .. } => teams.contains(tid),
         _ => true
     }
+}
+
+/// 0.16 Kraken hazard state: hex, grabbed ship sid, grab time left, respawn timer, active flag, candidate index.
+@derive(Copy, Show)
+pub struct Kraken {
+    pub id: u32
+    pub hex: booty.core.Hex
+    pub grab: Option<u64>
+    pub t: f64
+    pub cd: f64
+    pub active: bool
+    pub ci: u32
 }
 
 // ------------------------------------------------------------------ scenario data (runtime)
@@ -215,6 +236,7 @@ pub fn Event.team_ok(ev: Event, tid: u32) -> bool {
     pub shipcls: Option<u32> = .None
     pub ammo: Option<u32> = .None
     pub chat: Option<u32> = .None
+    pub kraken: u32 = 0
     pub gold: Option<i64> = .None
     pub wood: Option<i64> = .None
     pub ships: Vec<booty.core.ShipClass> = []

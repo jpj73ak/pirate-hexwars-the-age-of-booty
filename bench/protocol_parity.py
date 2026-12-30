@@ -18,7 +18,7 @@ Wire-equivalence normalizations (both sides follow the JSON data model / protoco
 Everything else (key sets, array order of ships/towns/events/objectives, strings, booleans) is exact.
 Exit code 0 on match, 1 on mismatch/error.
 """
-import argparse, copy, json, os, signal, socket, subprocess, sys, tempfile, time, urllib.request
+import argparse, json, os, signal, socket, subprocess, sys, time, urllib.request
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 try:

@@ -37,9 +37,10 @@ test "welcome shape and no leaks" {
     let h0: booty.core.Hex = ix.order[0u64]
     let t0: booty.core.Terrain = w.grid.cells.lookup(h0) ?? booty.core.Terrain.Sea
     assert cells.byte(0u64) == terrain_code(t0)
-    // art_seed differs from seed; no seed revealed
+    // art_seed differs from seed; no map seed revealed (cfg.seed is the requested seed: 0 = random)
     assert (jget_int(v, "art_seed") ?? 0i64) != w.seed.to_i64()
-    assert !raw.contains("\"seed\"")
+    assert jget(v, "seed") is Option.None
+    match jget(v, "cfg") { Option.Some(cv) => assert (jget_int(cv, "seed") ?? -1i64) == 0i64, _ => assert false }
     assert !raw.contains("\"towns\"")
     assert !raw.contains("\"ships\"")
     assert !raw.contains("\"res\"")
@@ -102,7 +103,7 @@ test "welcome weather wind whirls and chapter meta" {
     let chap: Jv = jget(vs, "chap") ?? Jv.Null
     assert (jget_str(chap, "key") ?? "") == "ch1"
     assert (jget_str(chap, "title") ?? "") == "The First Watch"
-    assert !raw.contains("\"seed\"")
+    assert jget(vs, "seed") is Option.None
     assert jget(chap, "objectives") is Option.Some(Jv.Arr(_))
     assert (jget_int(vs, "proto") ?? 0i64) == 1i64
 }
@@ -645,4 +646,88 @@ priv fn first_ship_sid(w: booty.sim.World, f: u32) -> u64 {
         if s.faction == f { return s.sid }
     }
     0u64
+}
+
+test "quick chat say sanitize bounds" {
+    match sanitize_str(1u32, "[\"say\",0]") {
+        .Some(cmd) => match cmd {
+            .Say { f, idx } => { assert f == 1u32; assert idx == 0u32 },
+            _ => assert false
+        },
+        .None => assert false
+    }
+    match sanitize_str(2u32, "[\"say\",9]") {
+        .Some(cmd) => match cmd { .Say { f, idx } => { assert f == 2u32; assert idx == 9u32 }, _ => assert false },
+        .None => assert false
+    }
+    assert sanitize_str(1u32, "[\"say\",10]") is .None
+    assert sanitize_str(1u32, "[\"say\",-1]") is .None
+    assert sanitize_str(1u32, "[\"say\",1.5]") is .None
+    assert sanitize_str(1u32, "[\"say\",true]") is .None
+    assert sanitize_str(1u32, "[\"say\"]") is .None
+    assert sanitize_str(1u32, "[\"say\",0,1]") is .None
+}
+
+
+test "state convoy rows are cv entries and fog filtered" {
+    let cfg = booty.core.Cfg { humans: 1, ai: 1, diff: 1, shipcls: 1, ..booty.core.Cfg.new() }
+    let w: booty.sim.World = mk(cfg, 12345u64)
+    let f: u32 = w.human_f[0]
+    let cs: ConnState = ConnState.new(w, f)
+    w.spawn_convoy()
+    let ci = 0u64
+    let ns = w.ships.len()
+    let i: u64 = 0
+    while i < ns {
+        if w.ships[i].convoy { ci = i; break }
+        i += 1
+    }
+    assert ci < ns
+    let sid_c = w.ships[ci].sid
+    let a = first_own_sid(w, f)
+    let ai_idx = w.by_sid.lookup(a) ?? 0u32
+    let chex = w.ships[ci].hex
+    let cpos = w.ships[ci].pos
+    w.ships[ai_idx.to_u64()].hex = chex
+    w.ships[ai_idx.to_u64()].pos = cpos
+    w.ships[ai_idx.to_u64()].path = []
+    w.ships[ai_idx.to_u64()].moving = false
+    w.update_fog(false)
+    let v: Jv = parse_json_str(build_state(w, mut cs, w.pop_events())) ?? Jv.Null
+    match jget(v, "ships") {
+        Option.Some(Jv.Arr(ships)) => {
+            for sh in ships { assert (jget_int(sh, "f") ?? -1i64) != booty.core.NEUTRAL.to_i64() }
+        },
+        _ => assert false,
+    }
+    match jget(v, "cv") {
+        Option.Some(Jv.Arr(rows)) => {
+            assert rows.len() == 1u64
+            match rows[0u64] {
+                Jv.Arr(u) => {
+                    assert (jint(u[0u64]) ?? -1i64) == sid_c.to_i64()
+                    assert (jint(u[6u64]) ?? -1i64) == booty.core.NEUTRAL.to_i64()
+                },
+                _ => assert false,
+            }
+        },
+        _ => assert false,
+    }
+    w.update_convoys(0.5)
+    let v2: Jv = parse_json_str(build_state(w, mut cs, w.pop_events())) ?? Jv.Null
+    match jget(v2, "cv") {
+        Option.Some(Jv.Arr(rows)) => {
+            match rows[0u64] {
+                Jv.Arr(u) => assert (jint(u[6u64]) ?? -1i64) == f.to_i64(),
+                _ => assert false,
+            }
+        },
+        _ => assert false,
+    }
+    // an empty visibility set hides the convoy entirely, so no cv field
+    let tid = w.team_id(f)
+    let fg = booty.sim.TeamFog.new()
+    w.fogs.insert(tid, fg)
+    let v3: Jv = parse_json_str(build_state(w, mut cs, w.pop_events())) ?? Jv.Null
+    assert jget(v3, "cv") is Option.None
 }

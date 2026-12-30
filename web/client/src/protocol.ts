@@ -12,12 +12,12 @@ export interface Left { t: 'left' }
 export interface Over { t: 'over'; reason: string }
 export interface Pong { t: 'pong'; c: number }
 
-export type ShipClass = 'sloop' | 'brig' | 'galleon';
+export type ShipClass = 'sloop' | 'brig' | 'galleon' | 'boarder';
 export type Ammo = 'round' | 'chain' | 'grape' | 'mortar';
 export type StructKind = 'fort' | 'tower' | 'dock';
-export interface LobbyCfg { humans: number; ai: number; allies: number; aiteam: number; diff: number; listed?: number; chat?: number; shipcls?: number; ammo?: number; weather?: number; wind?: number; chapter?: string }
+export interface LobbyCfg { humans: number; ai: number; allies: number; aiteam: number; diff: number; listed?: number; chat?: number; shipcls?: number; ammo?: number; weather?: number; wind?: number; chapter?: string; seed?: number; kraken?: number }
 /** 0.15: story chapter description (welcome.chap / GET /campaign). objectives: [id, text, optional] */
-export interface ChapMeta { key: string; title: string; sub: string; blurb: string; brief: string; objectives: Array<[string, string, 0 | 1]>; unlocks?: string; order?: number }
+export interface ChapMeta { key: string; title: string; sub: string; blurb: string; brief: string; objectives: Array<[string, string, 0 | 1]>; epilogue?: string; unlocks?: string; order?: number }
 /** One entry of GET /games: a lobby that is waiting for more captains. */
 export interface GameRow { room: string; host: string; players: number; max: number; ai: number; diff: number; allies: number }
 export interface Lobby {
@@ -70,6 +70,8 @@ export interface State {
   cut?: [number, number, ('xmas' | 'angels')?];   // cut scene active: [elapsed seconds, total duration, which one]
   fog?: FogMsg; ev?: GameEvent[];
   st?: StructRow[]; wx?: WxMsg; obj?: Array<[string, number, number, 0 | 1]>;   // 0.15: structures, weather/wind, campaign objectives
+  kr?: Array<[number, number, number, 0 | 1, number]>;   // 0.16: krakens [id, q, r, active, grabbed ship id or -1] on explored hexes
+  cv?: Array<[number, number, number, number, number, number, number]>;   // 0.16: visible trade convoys [id, x, y, heading, hp, maxHp, escort faction or 8]
 }
 
 export type ServerMsg = Hi | Err | Left | Over | Pong | Lobby | Joined | Welcome | State;
@@ -79,7 +81,7 @@ export type Cmd =
   | ['smart', number[], [number, number]] | ['patrol', number[], [number, number]]
   | ['move', number[], Hex] | ['stop', number[]] | ['dock', number[]]
   | ['upgrade', number[], 'sails' | 'cannons' | 'hull'] | ['build', number | null, ShipClass?] | ['ammo', number[], Ammo] | ['build_struct', StructKind, Hex] | ['fortify', number]
-  | ['parley', number | null] | ['parley_answer', boolean] | ['break'] | ['hail', number] | ['cutscene_next'];
+  | ['parley', number | null] | ['parley_answer', boolean] | ['break'] | ['hail', number] | ['say', number] | ['cutscene_next'];
 
 export type ClientMsg =
   | { t: 'hello'; proto: number; name: string } | { t: 'create'; cfg: Partial<LobbyCfg> } | { t: 'join'; room: string }

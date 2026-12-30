@@ -19,7 +19,9 @@
     "chat": 1,
     "diff": 2,
     "humans": 1,
+    "kraken": 1,
     "listed": 1,
+    "seed": 0,
     "shipcls": 1,
     "weather": 1,
     "wind": 1
@@ -49,6 +51,8 @@
     "chat": 1,
     "diff": 2,
     "humans": 1,
+    "kraken": 1,
+    "seed": 0,
     "shipcls": 1,
     "weather": 1,
     "wind": 1
@@ -57,6 +61,7 @@
     "ai": 2,
     "blurb": "Every fleet, every fort, every squall and wind in the bay, all at once for one last race. Hold five towns and keep the home harbor ninety seconds - and hear good news before the bells ring.",
     "brief": "This is it, captain: every fleet in the bay, every fort and tower, storms and turning winds, all at once for one last free-for-all. Hold five towns at once and keep every home port in friendly hands for 90 seconds to win the day. Raise forts and watchtowers where they will do the most good, choose your shot from round, chain, grape and mortar, and keep friends close. Here is a trustworthy saying, worthy of full acceptance: Christ Jesus came into the world to save sinners - of whom I am the foremost. (1 Timothy 1:15)",
+    "epilogue": "Five flags, one harbor, and every ship in the bay singing the same song. You sailed through storms and wars to a table set with grace - and there is room for one more seat. The Age of Booty has begun.",
     "humans_max": 6,
     "key": "ch8",
     "objectives": [

@@ -52,7 +52,12 @@ pub struct Ship {
     pub start_hex: Option<booty.core.Hex>
     pub seg_t: f64
     pub seg_from: (f64, f64)
+    pub hold_t: f64
     pub last_dmg_from: Option<u32>
+    pub convoy: bool
+    pub escort: Option<u32>
+    pub cv_dest: u32
+    pub cv_pay: f64
 }
 
 pub fn Ship.mode_name(s: Ship) -> view str {

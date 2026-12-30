@@ -13,6 +13,8 @@ export interface MenuActions {
   create(name: string): void; join(name: string, code: string): void; start(): void; setCfg(c: Partial<LobbyCfg>): void; leave(): void; uiSize(delta: number): void; sound(name: string, vol?: number): void;
   /** 0.15 story campaign screen (only drawn when provided by main.ts). */
   story?: () => void;
+  /** 0.16 Voyage of the Day: a solo game on today's fixed seed. */
+  daily?: (name: string) => void;
 }
 /** One entry of GET /campaign: the public description of a story chapter. */
 export interface ChapEntry { key: string; order?: number; title: string; sub?: string; blurb?: string; brief?: string; objectives?: Array<[string, string, 0 | 1]>; unlocks?: string; ai?: number; humans_max?: number }
@@ -86,7 +88,7 @@ export class Menu {
 
   draw(ctx: CanvasRenderingContext2D, vw: number, vh: number, dt: number) {
     this.t += dt; this.hits = [];
-    const storyDy = this.actions.story ? 54 : 0;
+    const storyDy = (this.actions.story ? 54 : 0) + (this.actions.daily ? 54 : 0);
     const need = this.screen === 'lobby' ? (this.lobby ? this.lobbyNeed() : 520) : 490 + storyDy + this.listH();
     const u = clamp(clamp(Math.min(vw / 760, vh / need), .5, 1.15) * this.scale, .4, 2); this.u = u; const lw = vw / u, lh = vh / u; this.lw = lw; this.lh = lh;
     // animated sea backdrop with sailing ships
@@ -130,18 +132,19 @@ export class Menu {
   private placeInputs() {
     const show = this.screen === 'main'; this.nameEl.style.display = this.codeEl.style.display = show ? 'block' : 'none';
     if (!show) return;
-    const u = this.u, lw = this.lw, px = (lw / 2 - 220) * u, py = this.rowY * u, dy = this.actions.story ? 54 : 0;
+    const u = this.u, lw = this.lw, px = (lw / 2 - 220) * u, py = this.rowY * u, dy = (this.actions.story ? 54 : 0) + (this.actions.daily ? 54 : 0);
     Object.assign(this.nameEl.style, { left: `${px}px`, top: `${py}px`, width: `${440 * u}px`, height: `${44 * u}px`, fontSize: `${Math.max(15, 20 * u)}px` });
     Object.assign(this.codeEl.style, { left: `${(lw / 2 - 112) * u}px`, top: `${(332 + dy) * u}px`, width: `${124 * u}px`, height: `${44 * u}px`, fontSize: `${Math.max(15, 22 * u)}px`, textAlign: 'center' });
   }
   private rowY = 150;
   private drawMain(ctx: CanvasRenderingContext2D) {
-    const lw = this.lw, x = lw / 2 - 230, w = 460, story = this.actions.story, dy = story ? 54 : 0;
+    const lw = this.lw, x = lw / 2 - 230, w = 460, story = this.actions.story, daily = this.actions.daily, dy = (story ? 54 : 0) + (daily ? 54 : 0);
     const ph = 322 + dy + this.listH();
     rect(ctx, [8, 22, 38, 225], x - 20, 140, w + 40, ph, 0, 16); rect(ctx, [90, 150, 200], x - 20, 140, w + 40, ph, 2, 16);
     this.rowY = 178; this.txt(ctx, 'Your captain name', lw / 2 - 220, 170, { size: 14, col: [190, 210, 230] });
     this.btn(ctx, x, 242, w, 52, this.busy ? 'Connecting...' : 'Create a new game', () => this.actions.create(this.name), { col: [120, 230, 140], big: true, off: this.busy });
     if (story) this.btn(ctx, x, 300, w, 46, 'Story: The Age of Booty', () => this.actions.story?.(), { col: [255, 190, 90], big: true });
+    if (daily) this.btn(ctx, x, story ? 354 : 300, w, 46, 'Voyage of the Day', () => this.actions.daily?.(this.name), { col: [130, 200, 255], big: true });
     this.txt(ctx, 'or join a friend:', lw / 2, 326 + dy, { size: 14, col: [190, 210, 230], align: 'center' });
     this.txt(ctx, 'Game code', lw / 2 - 220, 360 + dy, { size: 17, bold: true });
     const codeOk = this.code.length === 4;
@@ -184,7 +187,7 @@ export class Menu {
     const chapOn = !!chapKey(cfg);
     let n = host && this.chapList() ? 1 : 0;                       // Voyage row (host, chapters loaded)
     if (chapOn) n += 4;                                              // Captains, chapter line, Chatter, Shown
-    else n += 9 + (cfg.humans >= 2 ? 1 : 0);                         // Captains, Computer, (Captains are), Shown, Difficulty, Chatter, Ships, Ammo, Weather, Wind
+    else n += 10 + (cfg.humans >= 2 ? 1 : 0);                        // Captains, Computer, (Captains are), Shown, Difficulty, Chatter, Ships, Ammo, Weather, Wind, Kraken
     return n;
   }
   private lobbyNeed(): number {
@@ -239,6 +242,8 @@ export class Menu {
       const wea = (cfg.weather ?? 0) ? 1 : 0, wnd = (cfg.wind ?? 0) ? 1 : 0;
       row('Weather', wea ? 'on' : 'off', () => this.actions.setCfg({ weather: wea ? 0 : 1 }), () => this.actions.setCfg({ weather: wea ? 0 : 1 }));
       row('Wind', wnd ? 'on' : 'off', () => this.actions.setCfg({ wind: wnd ? 0 : 1 }), () => this.actions.setCfg({ wind: wnd ? 0 : 1 }));
+      const krk = (cfg.kraken ?? 0) ? 1 : 0;
+      row('Kraken', krk ? 'on' : 'off', () => this.actions.setCfg({ kraken: krk ? 0 : 1 }), () => this.actions.setCfg({ kraken: krk ? 0 : 1 }));
     }
     if (host) this.btn(ctx, x, y + 6, w - 190, 50, 'Start the game!', () => this.actions.start(), { col: [120, 230, 140], big: true });
     else this.txt(ctx, 'Waiting for the host to start...', x + (w - 190) / 2, y + 38, { size: 17, bold: true, col: [255, 224, 130], align: 'center' });

@@ -1,0 +1,1348 @@
+[
+ [
+  "hi",
+  {
+   "proto": 1,
+   "t": "hi",
+   "version": "0.15.0"
+  }
+ ],
+ [
+  "pre-start:lobby",
+  {
+   "cfg": {
+    "ai": 2,
+    "aiteam": 0,
+    "allies": 0,
+    "ammo": 1,
+    "chapter": "ch7",
+    "chat": 1,
+    "diff": 1,
+    "humans": 1,
+    "kraken": 0,
+    "listed": 1,
+    "seed": 0,
+    "shipcls": 1,
+    "weather": 1,
+    "wind": 1
+   },
+   "host": 0,
+   "need": 1,
+   "players": [
+    "Parity"
+   ],
+   "room": "ROOM",
+   "state": "lobby",
+   "t": "lobby",
+   "you": 0
+  }
+ ],
+ [
+  "welcome",
+  {
+   "art_seed": 0,
+   "cells": "ssssssssssssssssssssrsssssssssssssssssssssssssswsssssssssssrsssssssssssstsssssissssssssstsssrsssssssiisssssssssssssssssssssswrsssssssisssssssrssssssssssssssssrsssssssssssssssssssssssssssssssssssssssssssssssssssswsssisssssssssssssssssssssssssssssssssssssrssrsssssssssssssssssssssssssssssrrsssrssssssssrssssssssssssssssssssssrssssssssrswssssssssssssssssssrsssssssssswssssssssssssssssissssrssstsssssssssssssssssstsssisssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssrrssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssissssssssssssssiiiisssssiissssssssstssssssssswssssissssssirsssssssssssssssssssssssssissssirsssssssssssssisstssssssswsissssssssssssssssssisssssssssssssssrsssiiissssssssssssssssssssssrrsssssiisssssssssssssssssssssssssssssssssssssssisssssssssssssssssssssssssssiisissssssssssssssssssssssssssssiisssssssstsssssssssssssssssssssssissssssssssssssssssssssssssssssssisssssssssssssssssssssssssssssssssssssssssssssssrssssssssssssssssssssssssssssssssrssssssssssssssssssssssssssssssssssssswssssrssssissssstsssssssssssssssssssssssssisssssssssssssssssssssssssssssssssssssssssssstssssssssssssssssssrssssssiisssssssssssssisssiisssssssssssisssssssssssssssssiissssssssssiisssssssssssssssssssrssssssssssiisssssssssssssssssssssssssssssssssssrssssssssssssssssstsssssssssissssrssstssssssssssssssssssssssssssssssssswsssssssssssssssssssssssssssssssssssissssssssssssssssssssssssssssississsssssssssssssiissssssssssiisssssissssssssiissssssssssssssissssssiiisssssssisssssssssssssssssswssiissssssssisssssssssssssssswsssiwssssssssssssssssssssssssrsssssissssssssswssssssssssssssrssssssissssssissssssstsssssssssssssssssssssssissssssssssssssssssssssssisssssssswssssssssssssssswsssssiissssissssssssssrrsssssssssssss",
+   "cfg": {
+    "ai": 2,
+    "aiteam": 0,
+    "allies": 0,
+    "ammo": 1,
+    "chapter": "ch7",
+    "chat": 1,
+    "diff": 1,
+    "humans": 1,
+    "kraken": 0,
+    "seed": 0,
+    "shipcls": 1,
+    "weather": 1,
+    "wind": 1
+   },
+   "chap": {
+    "ai": 2,
+    "blurb": "New Year's Eve, and Father Time and Baby New Year have each raised a fleet to race you across the winter bay. Keep the home harbor, take two towns, and outlast the old year.",
+    "brief": "It is New Year's Eve on the bay, and Father Time and Baby New Year are each leading a fleet against you. Keep every home port in friendly hands for 60 seconds, capture two towns, and sink three enemy ships to see the new year in. Winter storms drift across the water and the wind is turning, so mind the clouds and run before the tempest. If anyone is in Christ, the new creation has come: the old has gone, the new is here! (2 Corinthians 5:17)",
+    "epilogue": "The old year slips beneath the waves with Father Time's last salute, and the bells of the new year ring out across the winter bay. What is past is past; a new morning is already on the horizon.",
+    "humans_max": 6,
+    "key": "ch7",
+    "objectives": [
+     [
+      "home",
+      "Keep every home port for 60 seconds",
+      0
+     ],
+     [
+      "towns",
+      "Capture 2 towns",
+      0
+     ],
+     [
+      "sunk",
+      "Sink 3 enemy ships",
+      0
+     ]
+    ],
+    "sub": "Outlast Father Time and Baby New Year in the winter storm",
+    "title": "The Old Has Gone",
+    "unlocks": "Unlocks: Chapter 8 - Grace Abounds"
+   },
+   "diff": 1,
+   "factions": [
+    0,
+    1,
+    3
+   ],
+   "human_f": [
+    0
+   ],
+   "n_towns": 12,
+   "names": {
+    "0": "Parity"
+   },
+   "proto": 1,
+   "room": "ROOM",
+   "t": "welcome",
+   "team": {
+    "0": 0,
+    "1": 1,
+    "3": 3,
+    "8": 99
+   },
+   "whirls": [
+    1542,
+    0,
+    168,
+    998,
+    26,
+    1600,
+    1426,
+    1153,
+    417,
+    799
+   ],
+   "wrecks": [
+    47,
+    124,
+    211,
+    334,
+    364,
+    594,
+    664,
+    1024,
+    1339,
+    1503,
+    1533,
+    1538,
+    1579,
+    1674,
+    1690
+   ],
+   "you": 0
+  }
+ ],
+ [
+  "joined",
+  {
+   "faction": 0,
+   "room": "ROOM",
+   "slot": 0,
+   "t": "joined",
+   "token": "TOKEN"
+  }
+ ],
+ [
+  "s",
+  {
+   "ais": [
+    1,
+    3
+   ],
+   "dom": {},
+   "fog": {
+    "add": [
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     36,
+     37,
+     38,
+     39,
+     40,
+     41,
+     42,
+     43,
+     44,
+     68,
+     69,
+     70,
+     71,
+     72,
+     73,
+     74,
+     75,
+     76,
+     100,
+     101,
+     102,
+     103,
+     104,
+     105,
+     106,
+     107,
+     133,
+     134,
+     135,
+     136,
+     137,
+     138,
+     139,
+     165,
+     166,
+     167,
+     168,
+     169,
+     170,
+     198,
+     199,
+     200,
+     201,
+     202
+    ],
+    "seen": {
+     "0": 0
+    },
+    "vis": [
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     36,
+     37,
+     38,
+     39,
+     40,
+     41,
+     42,
+     43,
+     44,
+     68,
+     69,
+     70,
+     71,
+     72,
+     73,
+     74,
+     75,
+     76,
+     100,
+     101,
+     102,
+     103,
+     104,
+     105,
+     106,
+     107,
+     133,
+     134,
+     135,
+     136,
+     137,
+     138,
+     139,
+     165,
+     166,
+     167,
+     168,
+     169,
+     170,
+     198,
+     199,
+     200,
+     201,
+     202
+    ]
+   },
+   "gifts": [],
+   "lw": [],
+   "missions": [],
+   "nt": [
+    [
+     0,
+     2,
+     7,
+     "home",
+     "Foggy Hollow",
+     0
+    ]
+   ],
+   "obj": [
+    [
+     "home",
+     0,
+     60,
+     0
+    ],
+    [
+     "towns",
+     0,
+     2,
+     0
+    ],
+    [
+     "sunk",
+     0,
+     3,
+     0
+    ]
+   ],
+   "res": {
+    "0": [
+     130,
+     100
+    ]
+   },
+   "rescued": 0,
+   "ships": [
+    {
+     "al": 1,
+     "am": "round",
+     "ar": 0.0,
+     "bd": 4.0,
+     "ca": 0,
+     "cd": 0.6,
+     "ch": 0.0,
+     "cl": "brig",
+     "cp": "Mabel Quill",
+     "f": 0,
+     "fl": 0,
+     "h": 0.0,
+     "hp": 120,
+     "hu": 0,
+     "i": 0,
+     "id": 1,
+     "md": "",
+     "mh": 120,
+     "mv": 0,
+     "nm": "Salty Mary",
+     "pa": [],
+     "rt": 0.0,
+     "sa": 0,
+     "sp": 0.85,
+     "st": 0.0,
+     "sv": 8.0,
+     "vn": 4,
+     "x": 170.0,
+     "y": 693.5
+    },
+    {
+     "al": 1,
+     "am": "round",
+     "ar": 0.0,
+     "bd": 4.4,
+     "ca": 0,
+     "cd": 0.16,
+     "ch": 0.0,
+     "cl": "brig",
+     "cp": "Jack Holt",
+     "f": 0,
+     "fl": 0,
+     "h": 0.0,
+     "hp": 120,
+     "hu": 0,
+     "i": 1,
+     "id": 2,
+     "md": "",
+     "mh": 120,
+     "mv": 0,
+     "nm": "Sea Wolf",
+     "pa": [],
+     "rt": 0.0,
+     "sa": 0,
+     "sp": 0.85,
+     "st": 0.0,
+     "sv": 8.8,
+     "vn": 3,
+     "x": 290.0,
+     "y": 624.3
+    },
+    {
+     "al": 1,
+     "am": "round",
+     "ar": 0.2,
+     "bd": 4.4,
+     "ca": 0,
+     "cd": 0.69,
+     "ch": 0.0,
+     "cl": "galleon",
+     "cp": "Barnaby Crook",
+     "f": 0,
+     "fl": 0,
+     "h": 0.0,
+     "hp": 186,
+     "hu": 0,
+     "i": 2,
+     "id": 3,
+     "md": "",
+     "mh": 186,
+     "mv": 0,
+     "nm": "Blue Barnacle",
+     "pa": [],
+     "rt": 0.0,
+     "sa": 0,
+     "sp": 0.63,
+     "st": 0.0,
+     "sv": 13.2,
+     "vn": 3,
+     "x": 230.0,
+     "y": 589.6
+    }
+   ],
+   "sunk": {
+    "0": 0,
+    "1": 0,
+    "3": 0
+   },
+   "t": "s",
+   "team": {
+    "0": 0,
+    "1": 1,
+    "3": 3,
+    "8": 99
+   },
+   "tm": 0.07,
+   "towns": [
+    [
+     0,
+     0,
+     700,
+     0,
+     1,
+     0
+    ]
+   ],
+   "wx": {
+    "storm": [
+     [
+      155,
+      108,
+      210
+     ],
+     [
+      1426,
+      820,
+      210
+     ],
+     [
+      2703,
+      1532,
+      210
+     ]
+    ],
+    "wind": 5.313
+   }
+  }
+ ],
+ [
+  "s",
+  {
+   "ais": [
+    1,
+    3
+   ],
+   "dom": {},
+   "gifts": [],
+   "lw": [],
+   "missions": [],
+   "nt": [],
+   "obj": [
+    [
+     "home",
+     0,
+     60,
+     0
+    ],
+    [
+     "towns",
+     0,
+     2,
+     0
+    ],
+    [
+     "sunk",
+     0,
+     3,
+     0
+    ]
+   ],
+   "res": {
+    "0": [
+     130,
+     100
+    ]
+   },
+   "rescued": 0,
+   "ships": [
+    {
+     "al": 1,
+     "am": "round",
+     "ar": 0.0,
+     "bd": 4.0,
+     "ca": 0,
+     "cd": 0.54,
+     "ch": 0.0,
+     "cl": "brig",
+     "cp": "Mabel Quill",
+     "f": 0,
+     "fl": 0,
+     "h": 0.0,
+     "hp": 120,
+     "hu": 0,
+     "i": 0,
+     "id": 1,
+     "md": "",
+     "mh": 120,
+     "mv": 0,
+     "nm": "Salty Mary",
+     "pa": [],
+     "rt": 0.0,
+     "sa": 0,
+     "sp": 0.85,
+     "st": 0.0,
+     "sv": 8.0,
+     "vn": 4,
+     "x": 170.0,
+     "y": 693.5
+    },
+    {
+     "al": 1,
+     "am": "round",
+     "ar": 0.0,
+     "bd": 4.4,
+     "ca": 0,
+     "cd": 0.1,
+     "ch": 0.0,
+     "cl": "brig",
+     "cp": "Jack Holt",
+     "f": 0,
+     "fl": 0,
+     "h": 0.0,
+     "hp": 120,
+     "hu": 0,
+     "i": 1,
+     "id": 2,
+     "md": "",
+     "mh": 120,
+     "mv": 0,
+     "nm": "Sea Wolf",
+     "pa": [],
+     "rt": 0.0,
+     "sa": 0,
+     "sp": 0.85,
+     "st": 0.0,
+     "sv": 8.8,
+     "vn": 3,
+     "x": 290.0,
+     "y": 624.3
+    },
+    {
+     "al": 1,
+     "am": "round",
+     "ar": 0.2,
+     "bd": 4.4,
+     "ca": 0,
+     "cd": 0.62,
+     "ch": 0.0,
+     "cl": "galleon",
+     "cp": "Barnaby Crook",
+     "f": 0,
+     "fl": 0,
+     "h": 0.0,
+     "hp": 186,
+     "hu": 0,
+     "i": 2,
+     "id": 3,
+     "md": "",
+     "mh": 186,
+     "mv": 0,
+     "nm": "Blue Barnacle",
+     "pa": [],
+     "rt": 0.0,
+     "sa": 0,
+     "sp": 0.63,
+     "st": 0.0,
+     "sv": 13.2,
+     "vn": 3,
+     "x": 230.0,
+     "y": 589.6
+    }
+   ],
+   "sunk": {
+    "0": 0,
+    "1": 0,
+    "3": 0
+   },
+   "t": "s",
+   "team": {
+    "0": 0,
+    "1": 1,
+    "3": 3,
+    "8": 99
+   },
+   "tm": 0.13,
+   "towns": [
+    [
+     0,
+     0,
+     700,
+     0,
+     1,
+     0
+    ]
+   ],
+   "wx": {
+    "storm": [
+     [
+      157,
+      109,
+      210
+     ],
+     [
+      1424,
+      821,
+      210
+     ],
+     [
+      2705,
+      1533,
+      210
+     ]
+    ],
+    "wind": 5.314
+   }
+  }
+ ],
+ [
+  "s",
+  {
+   "ais": [
+    1,
+    3
+   ],
+   "dom": {},
+   "gifts": [],
+   "lw": [],
+   "missions": [],
+   "nt": [],
+   "obj": [
+    [
+     "home",
+     0,
+     60,
+     0
+    ],
+    [
+     "towns",
+     0,
+     2,
+     0
+    ],
+    [
+     "sunk",
+     0,
+     3,
+     0
+    ]
+   ],
+   "res": {
+    "0": [
+     130,
+     100
+    ]
+   },
+   "rescued": 0,
+   "ships": [
+    {
+     "al": 1,
+     "am": "round",
+     "ar": 0.0,
+     "bd": 4.0,
+     "ca": 0,
+     "cd": 0.47,
+     "ch": 0.0,
+     "cl": "brig",
+     "cp": "Mabel Quill",
+     "f": 0,
+     "fl": 0,
+     "h": 0.0,
+     "hp": 120,
+     "hu": 0,
+     "i": 0,
+     "id": 1,
+     "md": "",
+     "mh": 120,
+     "mv": 0,
+     "nm": "Salty Mary",
+     "pa": [],
+     "rt": 0.0,
+     "sa": 0,
+     "sp": 0.85,
+     "st": 0.0,
+     "sv": 8.0,
+     "vn": 4,
+     "x": 170.0,
+     "y": 693.5
+    },
+    {
+     "al": 1,
+     "am": "round",
+     "ar": 0.0,
+     "bd": 4.4,
+     "ca": 0,
+     "cd": 0.03,
+     "ch": 0.0,
+     "cl": "brig",
+     "cp": "Jack Holt",
+     "f": 0,
+     "fl": 0,
+     "h": 0.0,
+     "hp": 120,
+     "hu": 0,
+     "i": 1,
+     "id": 2,
+     "md": "",
+     "mh": 120,
+     "mv": 0,
+     "nm": "Sea Wolf",
+     "pa": [],
+     "rt": 0.0,
+     "sa": 0,
+     "sp": 0.85,
+     "st": 0.0,
+     "sv": 8.8,
+     "vn": 3,
+     "x": 290.0,
+     "y": 624.3
+    },
+    {
+     "al": 1,
+     "am": "round",
+     "ar": 0.2,
+     "bd": 4.4,
+     "ca": 0,
+     "cd": 0.55,
+     "ch": 0.0,
+     "cl": "galleon",
+     "cp": "Barnaby Crook",
+     "f": 0,
+     "fl": 0,
+     "h": 0.0,
+     "hp": 186,
+     "hu": 0,
+     "i": 2,
+     "id": 3,
+     "md": "",
+     "mh": 186,
+     "mv": 0,
+     "nm": "Blue Barnacle",
+     "pa": [],
+     "rt": 0.0,
+     "sa": 0,
+     "sp": 0.63,
+     "st": 0.0,
+     "sv": 13.2,
+     "vn": 3,
+     "x": 230.0,
+     "y": 589.6
+    }
+   ],
+   "sunk": {
+    "0": 0,
+    "1": 0,
+    "3": 0
+   },
+   "t": "s",
+   "team": {
+    "0": 0,
+    "1": 1,
+    "3": 3,
+    "8": 99
+   },
+   "tm": 0.2,
+   "towns": [
+    [
+     0,
+     0,
+     700,
+     0,
+     1,
+     0
+    ]
+   ],
+   "wx": {
+    "storm": [
+     [
+      158,
+      110,
+      210
+     ],
+     [
+      1422,
+      822,
+      210
+     ],
+     [
+      2707,
+      1534,
+      210
+     ]
+    ],
+    "wind": 5.315
+   }
+  }
+ ],
+ [
+  "s",
+  {
+   "ais": [
+    1,
+    3
+   ],
+   "dom": {},
+   "gifts": [],
+   "lw": [],
+   "missions": [],
+   "nt": [],
+   "obj": [
+    [
+     "home",
+     0,
+     60,
+     0
+    ],
+    [
+     "towns",
+     0,
+     2,
+     0
+    ],
+    [
+     "sunk",
+     0,
+     3,
+     0
+    ]
+   ],
+   "res": {
+    "0": [
+     130,
+     100
+    ]
+   },
+   "rescued": 0,
+   "ships": [
+    {
+     "al": 1,
+     "am": "round",
+     "ar": 0.0,
+     "bd": 4.0,
+     "ca": 0,
+     "cd": 0.4,
+     "ch": 0.0,
+     "cl": "brig",
+     "cp": "Mabel Quill",
+     "f": 0,
+     "fl": 0,
+     "h": 0.0,
+     "hp": 120,
+     "hu": 0,
+     "i": 0,
+     "id": 1,
+     "md": "",
+     "mh": 120,
+     "mv": 0,
+     "nm": "Salty Mary",
+     "pa": [],
+     "rt": 0.0,
+     "sa": 0,
+     "sp": 0.85,
+     "st": 0.0,
+     "sv": 8.0,
+     "vn": 4,
+     "x": 170.0,
+     "y": 693.5
+    },
+    {
+     "al": 1,
+     "am": "round",
+     "ar": 0.0,
+     "bd": 4.4,
+     "ca": 0,
+     "cd": 0.0,
+     "ch": 0.0,
+     "cl": "brig",
+     "cp": "Jack Holt",
+     "f": 0,
+     "fl": 0,
+     "h": 0.0,
+     "hp": 120,
+     "hu": 0,
+     "i": 1,
+     "id": 2,
+     "md": "",
+     "mh": 120,
+     "mv": 0,
+     "nm": "Sea Wolf",
+     "pa": [],
+     "rt": 0.0,
+     "sa": 0,
+     "sp": 0.85,
+     "st": 0.0,
+     "sv": 8.8,
+     "vn": 3,
+     "x": 290.0,
+     "y": 624.3
+    },
+    {
+     "al": 1,
+     "am": "round",
+     "ar": 0.2,
+     "bd": 4.4,
+     "ca": 0,
+     "cd": 0.49,
+     "ch": 0.0,
+     "cl": "galleon",
+     "cp": "Barnaby Crook",
+     "f": 0,
+     "fl": 0,
+     "h": 0.0,
+     "hp": 186,
+     "hu": 0,
+     "i": 2,
+     "id": 3,
+     "md": "",
+     "mh": 186,
+     "mv": 0,
+     "nm": "Blue Barnacle",
+     "pa": [],
+     "rt": 0.0,
+     "sa": 0,
+     "sp": 0.63,
+     "st": 0.0,
+     "sv": 13.2,
+     "vn": 3,
+     "x": 230.0,
+     "y": 589.6
+    }
+   ],
+   "sunk": {
+    "0": 0,
+    "1": 0,
+    "3": 0
+   },
+   "t": "s",
+   "team": {
+    "0": 0,
+    "1": 1,
+    "3": 3,
+    "8": 99
+   },
+   "tm": 0.27,
+   "towns": [
+    [
+     0,
+     0,
+     700,
+     0,
+     1,
+     0
+    ]
+   ],
+   "wx": {
+    "storm": [
+     [
+      160,
+      110,
+      210
+     ],
+     [
+      1420,
+      823,
+      210
+     ],
+     [
+      2709,
+      1535,
+      210
+     ]
+    ],
+    "wind": 5.317
+   }
+  }
+ ],
+ [
+  "s",
+  {
+   "ais": [
+    1,
+    3
+   ],
+   "dom": {},
+   "gifts": [],
+   "lw": [],
+   "missions": [],
+   "nt": [],
+   "obj": [
+    [
+     "home",
+     0,
+     60,
+     0
+    ],
+    [
+     "towns",
+     0,
+     2,
+     0
+    ],
+    [
+     "sunk",
+     0,
+     3,
+     0
+    ]
+   ],
+   "res": {
+    "0": [
+     130,
+     100
+    ]
+   },
+   "rescued": 0,
+   "ships": [
+    {
+     "al": 1,
+     "am": "round",
+     "ar": 0.0,
+     "bd": 4.0,
+     "ca": 0,
+     "cd": 0.34,
+     "ch": 0.0,
+     "cl": "brig",
+     "cp": "Mabel Quill",
+     "f": 0,
+     "fl": 0,
+     "h": 0.0,
+     "hp": 120,
+     "hu": 0,
+     "i": 0,
+     "id": 1,
+     "md": "",
+     "mh": 120,
+     "mv": 0,
+     "nm": "Salty Mary",
+     "pa": [],
+     "rt": 0.0,
+     "sa": 0,
+     "sp": 0.85,
+     "st": 0.0,
+     "sv": 8.0,
+     "vn": 4,
+     "x": 170.0,
+     "y": 693.5
+    },
+    {
+     "al": 1,
+     "am": "round",
+     "ar": 0.0,
+     "bd": 4.4,
+     "ca": 0,
+     "cd": 0.0,
+     "ch": 0.0,
+     "cl": "brig",
+     "cp": "Jack Holt",
+     "f": 0,
+     "fl": 0,
+     "h": 0.0,
+     "hp": 120,
+     "hu": 0,
+     "i": 1,
+     "id": 2,
+     "md": "",
+     "mh": 120,
+     "mv": 0,
+     "nm": "Sea Wolf",
+     "pa": [],
+     "rt": 0.0,
+     "sa": 0,
+     "sp": 0.85,
+     "st": 0.0,
+     "sv": 8.8,
+     "vn": 3,
+     "x": 290.0,
+     "y": 624.3
+    },
+    {
+     "al": 1,
+     "am": "round",
+     "ar": 0.2,
+     "bd": 4.4,
+     "ca": 0,
+     "cd": 0.42,
+     "ch": 0.0,
+     "cl": "galleon",
+     "cp": "Barnaby Crook",
+     "f": 0,
+     "fl": 0,
+     "h": 0.0,
+     "hp": 186,
+     "hu": 0,
+     "i": 2,
+     "id": 3,
+     "md": "",
+     "mh": 186,
+     "mv": 0,
+     "nm": "Blue Barnacle",
+     "pa": [],
+     "rt": 0.0,
+     "sa": 0,
+     "sp": 0.63,
+     "st": 0.0,
+     "sv": 13.2,
+     "vn": 3,
+     "x": 230.0,
+     "y": 589.6
+    }
+   ],
+   "sunk": {
+    "0": 0,
+    "1": 0,
+    "3": 0
+   },
+   "t": "s",
+   "team": {
+    "0": 0,
+    "1": 1,
+    "3": 3,
+    "8": 99
+   },
+   "tm": 0.33,
+   "towns": [
+    [
+     0,
+     0,
+     700,
+     0,
+     1,
+     0
+    ]
+   ],
+   "wx": {
+    "storm": [
+     [
+      161,
+      111,
+      210
+     ],
+     [
+      1418,
+      824,
+      210
+     ],
+     [
+      2711,
+      1537,
+      210
+     ]
+    ],
+    "wind": 5.318
+   }
+  }
+ ],
+ [
+  "s",
+  {
+   "ais": [
+    1,
+    3
+   ],
+   "dom": {},
+   "gifts": [],
+   "lw": [],
+   "missions": [],
+   "nt": [],
+   "obj": [
+    [
+     "home",
+     0,
+     60,
+     0
+    ],
+    [
+     "towns",
+     0,
+     2,
+     0
+    ],
+    [
+     "sunk",
+     0,
+     3,
+     0
+    ]
+   ],
+   "res": {
+    "0": [
+     130,
+     100
+    ]
+   },
+   "rescued": 0,
+   "ships": [
+    {
+     "al": 1,
+     "am": "round",
+     "ar": 0.0,
+     "bd": 4.0,
+     "ca": 0,
+     "cd": 0.27,
+     "ch": 0.0,
+     "cl": "brig",
+     "cp": "Mabel Quill",
+     "f": 0,
+     "fl": 0,
+     "h": 0.0,
+     "hp": 120,
+     "hu": 0,
+     "i": 0,
+     "id": 1,
+     "md": "",
+     "mh": 120,
+     "mv": 0,
+     "nm": "Salty Mary",
+     "pa": [],
+     "rt": 0.0,
+     "sa": 0,
+     "sp": 0.85,
+     "st": 0.0,
+     "sv": 8.0,
+     "vn": 4,
+     "x": 170.0,
+     "y": 693.5
+    },
+    {
+     "al": 1,
+     "am": "round",
+     "ar": 0.0,
+     "bd": 4.4,
+     "ca": 0,
+     "cd": 0.0,
+     "ch": 0.0,
+     "cl": "brig",
+     "cp": "Jack Holt",
+     "f": 0,
+     "fl": 0,
+     "h": 0.0,
+     "hp": 120,
+     "hu": 0,
+     "i": 1,
+     "id": 2,
+     "md": "",
+     "mh": 120,
+     "mv": 0,
+     "nm": "Sea Wolf",
+     "pa": [],
+     "rt": 0.0,
+     "sa": 0,
+     "sp": 0.85,
+     "st": 0.0,
+     "sv": 8.8,
+     "vn": 3,
+     "x": 290.0,
+     "y": 624.3
+    },
+    {
+     "al": 1,
+     "am": "round",
+     "ar": 0.2,
+     "bd": 4.4,
+     "ca": 0,
+     "cd": 0.35,
+     "ch": 0.0,
+     "cl": "galleon",
+     "cp": "Barnaby Crook",
+     "f": 0,
+     "fl": 0,
+     "h": 0.0,
+     "hp": 186,
+     "hu": 0,
+     "i": 2,
+     "id": 3,
+     "md": "",
+     "mh": 186,
+     "mv": 0,
+     "nm": "Blue Barnacle",
+     "pa": [],
+     "rt": 0.0,
+     "sa": 0,
+     "sp": 0.63,
+     "st": 0.0,
+     "sv": 13.2,
+     "vn": 3,
+     "x": 230.0,
+     "y": 589.6
+    }
+   ],
+   "sunk": {
+    "0": 0,
+    "1": 0,
+    "3": 0
+   },
+   "t": "s",
+   "team": {
+    "0": 0,
+    "1": 1,
+    "3": 3,
+    "8": 99
+   },
+   "tm": 0.4,
+   "towns": [
+    [
+     0,
+     0,
+     700,
+     0,
+     1,
+     0
+    ]
+   ],
+   "wx": {
+    "storm": [
+     [
+      163,
+      112,
+      210
+     ],
+     [
+      1417,
+      825,
+      210
+     ],
+     [
+      2713,
+      1538,
+      210
+     ]
+    ],
+    "wind": 5.319
+   }
+  }
+ ]
+]

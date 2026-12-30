@@ -9,7 +9,7 @@ import { serverUrl } from './net';
 
 export interface ChapInfo {
   key: string; order: number; title: string; sub: string; blurb: string; brief: string;
-  objectives: Array<[string, string, 0 | 1]>; unlocks?: string; ai: number; humans_max: number;
+  objectives: Array<[string, string, 0 | 1]>; epilogue?: string; unlocks?: string; ai: number; humans_max: number;
 }
 
 const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -56,11 +56,11 @@ export async function loadChapters(): Promise<ChapInfo[]> {
           const id = strOf(o[0]); if (!id) continue;
           objectives.push([id, strOf(o[1], id), o[2] ? 1 : 0]);
         }
-        const unlocks = strOf(r.unlocks);
+        const unlocks = strOf(r.unlocks), epilogue = strOf(r.epilogue);
         out.push({
           key, order: Math.max(1, Math.trunc(numOf(r.order, i + 1))), title: strOf(r.title, key), sub: strOf(r.sub),
           blurb: strOf(r.blurb), brief: strOf(r.brief), objectives, ai, humans_max: clamp(hm, 1, 8),
-          ...(unlocks ? { unlocks } : {}),
+          ...(epilogue ? { epilogue } : {}), ...(unlocks ? { unlocks } : {}),
         });
       });
       chapterCache = out;
@@ -72,19 +72,28 @@ export async function loadChapters(): Promise<ChapInfo[]> {
 }
 
 // ---------------------------------------------------------------- progress (localStorage 'booty.campaign')
-export interface Progress { cleared: string[]; best: Record<string, number> }
+export interface Progress { cleared: string[]; best: Record<string, number>; stars: Record<string, number> }
+
+/** Par times (seconds) for a 3-star chapter clear; 2 stars up to 1.6x par, 1 star otherwise. */
+const PAR: Record<string, number> = { ch1: 300, ch2: 330, ch3: 360, ch4: 420, ch5: 450, ch6: 480, ch7: 480, ch8: 540 };
+export function starsFor(key: string, time: number): number {
+  if (!Number.isFinite(time) || time < 0) return 1;
+  const par = PAR[key] ?? 420;
+  return time <= par ? 3 : time <= par * 1.6 ? 2 : 1;
+}
+export function totalStars(p: Progress): number { return Object.values(p.stars).reduce((a, v) => a + (Number.isFinite(v) ? v : 0), 0); }
 const PROGRESS_KEY = 'booty.campaign';
 const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 /** Saved story progress; missing or corrupt data gives an empty progress. */
 export function loadProgress(): Progress {
-  const cleared: string[] = [], best: Record<string, number> = {};
+  const cleared: string[] = [], best: Record<string, number> = {}, stars: Record<string, number> = {};
   let raw: string | null = null;
   try { if (typeof localStorage !== 'undefined') raw = localStorage.getItem(PROGRESS_KEY); } catch { /* private mode */ }
-  if (!raw) return { cleared, best };
+  if (!raw) return { cleared, best, stars };
   try {
     const o: unknown = JSON.parse(raw);
-    if (!o || typeof o !== 'object' || Array.isArray(o)) return { cleared, best };
+    if (!o || typeof o !== 'object' || Array.isArray(o)) return { cleared, best, stars };
     const rec = o as Record<string, unknown>;
     if (Array.isArray(rec.cleared)) for (const k of rec.cleared) {
       if (typeof k === 'string' && k && !cleared.includes(k)) cleared.push(k);
@@ -97,8 +106,15 @@ export function loadProgress(): Progress {
         if (Number.isFinite(n) && n >= 0) best[k] = n;
       }
     }
+    if (rec.stars && typeof rec.stars === 'object' && !Array.isArray(rec.stars)) {
+      for (const [k, v] of Object.entries(rec.stars as Record<string, unknown>)) {
+        if (!k || BAD_KEYS.has(k)) continue;
+        const n = Math.trunc(Number(v));
+        if (Number.isFinite(n) && n >= 1 && n <= 3) stars[k] = n;
+      }
+    }
   } catch { /* corrupt progress: start fresh */ }
-  return { cleared, best };
+  return { cleared, best, stars };
 }
 
 /** Marks a chapter cleared (once) and keeps the best (lowest) clear time; saves to localStorage. */
@@ -109,6 +125,8 @@ export function markCleared(key: string, time: number): void {
   if (typeof time === 'number' && Number.isFinite(time) && time >= 0) {
     const prev = p.best[key];
     if (prev === undefined || time < prev) p.best[key] = time;
+    const st = starsFor(key, time);
+    if ((p.stars[key] ?? 0) < st) p.stars[key] = st;
   }
   try { if (typeof localStorage !== 'undefined') localStorage.setItem(PROGRESS_KEY, JSON.stringify(p)); } catch { /* private mode */ }
 }
@@ -123,7 +141,7 @@ export function nextChapterKey(key: string): string | null {
 interface Hit { x: number; y: number; w: number; h: number; fn: () => void; label: string }
 interface Pill { text: string; col: RGB; w: number }
 interface CardLay {
-  c: ChapInfo; idx: number; unlocked: boolean; cleared: boolean; best: number | null; lockNote: string;
+  c: ChapInfo; idx: number; unlocked: boolean; cleared: boolean; best: number | null; stars: number; lockNote: string;
   blurb: string[]; objs: Array<{ lines: string[]; opt: boolean }>; tagRows: Pill[][];
   naturalH: number; relY: number; rowH: number;
 }
@@ -166,7 +184,7 @@ export class StoryScreen {
   u = 1; lw = 0; lh = 0;
   private scroll = 0; private maxScroll = 0; private viewH = 0;
   private loading = false; private failed = false; private gen = 0;
-  private prog: Progress = { cleared: [], best: {} };
+  private prog: Progress = { cleared: [], best: {}, stars: {} };
   private ships: Array<ReturnType<typeof shipSprites>> | null = null;
 
   constructor(actions: { play(key: string, crew: boolean): void; back(): void; sound?(name: string): void }) {
@@ -258,7 +276,7 @@ export class StoryScreen {
     this.btn(ctx, 14, 14, 92, bh, 'Back', () => this.actions.back());
     if (list.length && lw > 760) {
       const done = list.filter(c => this.prog.cleared.includes(c.key)).length;
-      this.txt(ctx, `${done} / ${list.length} cleared`, lw - 16, 44, { size: 12, bold: true, col: [255, 224, 130], align: 'right', maxW: 150 });
+      this.txt(ctx, `${done}/${list.length} cleared  -  ${totalStars(this.prog)}/${list.length * 3} stars`, lw - 16, 44, { size: 11, bold: true, col: [255, 224, 130], align: 'right', maxW: 230 });
     }
     const top = Math.max(90, 14 + bh + 12), bottom = lh - 10;
     const viewH = Math.max(40, bottom - top);
@@ -293,6 +311,7 @@ export class StoryScreen {
       const cleared = prog.cleared.includes(c.key);
       const bt = prog.best[c.key];
       const best = typeof bt === 'number' && Number.isFinite(bt) ? bt : null;
+      const stars = Math.max(0, Math.min(3, Math.trunc(prog.stars[c.key] ?? 0)));
       const lockNote = prev ? `Clear chapter ${prev.order || idx} to unlock` : '';
       const blurb = c.blurb ? wrapText(ctx, c.blurb, innerW, f13) : [];
       const objs = c.objectives.map(([, text, opt]) => ({
@@ -314,7 +333,7 @@ export class StoryScreen {
       cy += tagRows.length * 21 + 4;
       if (!unlocked) cy += 22;
       const naturalH = cy + 8 + btnBlockH + 12;
-      return { c, idx, unlocked, cleared, best, lockNote, blurb, objs, tagRows, naturalH, relY: 0, rowH: naturalH };
+      return { c, idx, unlocked, cleared, best, stars, lockNote, blurb, objs, tagRows, naturalH, relY: 0, rowH: naturalH };
     });
 
     const rows = Math.ceil(lays.length / cols);
@@ -377,10 +396,11 @@ export class StoryScreen {
     this.txt(ctx, c.title, x + pad + 40, y + 28, { size: 18, bold: true, col: [255, 238, 178], maxW: Math.max(50, innerW - 40 - rightRes) });
     this.txt(ctx, c.sub, x + pad + 40, y + 50, { size: 13, col: [170, 200, 225], maxW: Math.max(50, innerW - 40 - rightRes) });
     if (L.cleared) {
-      const pw = 64, ph = 18, px = x + w - pad - pw, py = y + 10;
+      const stTxt = L.stars > 0 ? ' ' + '★'.repeat(L.stars) + '☆'.repeat(3 - L.stars) : '';
+      const pw = stTxt ? 96 : 64, ph = 18, px = x + w - pad - pw, py = y + 10;
       rect(ctx, [22, 70, 46, 235], px, py, pw, ph, 0, 9);
       rect(ctx, [130, 240, 160], px, py, pw, ph, 1, 9);
-      this.txt(ctx, 'Cleared', px + pw / 2, py + 13, { size: 11, bold: true, col: [180, 255, 205], align: 'center' });
+      this.txt(ctx, 'Cleared' + stTxt, px + pw / 2, py + 13, { size: 11, bold: true, col: stTxt ? [255, 226, 120] : [180, 255, 205], align: 'center' });
     }
     if (L.best !== null) {
       this.txt(ctx, `Best time ${fmtTime(L.best)}`, x + w - pad, L.cleared ? y + 44 : y + 26, { size: 11, bold: true, col: [255, 224, 130], align: 'right', maxW: 104 });

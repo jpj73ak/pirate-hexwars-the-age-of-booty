@@ -17,7 +17,7 @@
  "variant": "default",
  "setup": null,
  "dt": 0.03333333333333333,
- "command_count": 53,
+ "command_count": 55,
  "commands": [
   {
    "tick": 1,
@@ -39,6 +39,24 @@
     "kind": "cannons"
    },
    "outcome": "count(0)"
+  },
+  {
+   "tick": 3,
+   "cmd": {
+    "cmd": "say",
+    "f": 0,
+    "idx": 0
+   },
+   "outcome": "none"
+  },
+  {
+   "tick": 4,
+   "cmd": {
+    "cmd": "say",
+    "f": 0,
+    "idx": 7
+   },
+   "outcome": "none"
   },
   {
    "tick": 4,
@@ -742,13 +760,14 @@
    "outcome": "count(4)"
   }
  ],
- "event_count": 256,
+ "event_count": 258,
  "event_kinds": {
   "lightning": 7,
   "snd": 108,
   "floaty": 20,
   "spark": 3,
   "log": 25,
+  "say": 2,
   "order": 16,
   "gift": 2,
   "muzzle": 26,
@@ -768,6 +787,8 @@
   "1|k=log|pos=-|text=Siren Sound fortified to tier 1|col=255,225,120|team=one:0",
   "2|k=snd|pos=-|n=error|vol=1000000|team=one:0",
   "2|k=log|pos=-|text=Dock at a friendly town with enough Gold & Wood (or already max tier)|col=255,180,120|team=one:0",
+  "3|k=say|f=0|idx=0",
+  "4|k=say|f=0|idx=7",
   "4|k=snd|pos=-|n=select|vol=600000|team=one:0",
   "6|k=order|pos=470000000,728179307|col=255,255,160|team=0",
   "6|k=snd|pos=-|n=order|vol=1000000|team=one:0",
@@ -1797,8 +1818,8 @@
     ],
     "objectives": []
    },
-   "canonical": "t=100;w=-|ships=[1:0:2,14:12000:0,0,0:1;2:0:3,14:12000:0,0,0:1;3:0:1,15:12000:0,0,0:1;4:1:48,-9:23200:0,0,0:1;5:1:50,-10:8600:0,0,0:1;6:1:50,-11:12000:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:8:45000:0;3:8:45000:0;4:8:45000:0;5:8:45000:0;6:8:45000:0;7:8:45000:0;8:8:56000:0;9:8:56000:0;10:8:56000:0]|res=[0:10:5;1:80:50]|team=[0:0;1:1;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:0;17:0;18:0]|gifts=[0:9,25:gold:0;1:38,-17:wood:0;2:23,-4:upgrade:0;3:50,-15:festive:0;4:40,-9:gold:0;5:22,1:wood:0;6:18,-7:upgrade:0;7:28,-1:festive:0]|structs=[1:fort:8:30,9:26000;2:fort:8:49,-17:26000;3:tower:8:19,17:16000;4:tower:8:36,0:16000;5:dock:8:45,-5:20000]|obj=[]|out=[bool(true);count(0);count(3);none;none;none;none]",
-   "digest": "59ca9c7cfa7ca852",
+   "canonical": "t=100;w=-|ships=[1:0:2,14:12000:0,0,0:1;2:0:3,14:12000:0,0,0:1;3:0:1,15:12000:0,0,0:1;4:1:48,-9:23200:0,0,0:1;5:1:50,-10:8600:0,0,0:1;6:1:50,-11:12000:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:8:45000:0;3:8:45000:0;4:8:45000:0;5:8:45000:0;6:8:45000:0;7:8:45000:0;8:8:56000:0;9:8:56000:0;10:8:56000:0]|res=[0:10:5;1:80:50]|team=[0:0;1:1;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:0;17:0;18:0]|gifts=[0:9,25:gold:0;1:38,-17:wood:0;2:23,-4:upgrade:0;3:50,-15:festive:0;4:40,-9:gold:0;5:22,1:wood:0;6:18,-7:upgrade:0;7:28,-1:festive:0]|structs=[1:fort:8:30,9:26000;2:fort:8:49,-17:26000;3:tower:8:19,17:16000;4:tower:8:36,0:16000;5:dock:8:45,-5:20000]|obj=[]|out=[bool(true);count(0);none;none;count(3);none;none;none;none]",
+   "digest": "fabe507ebfda05f0",
    "section_digests": {
     "time": "e9b24f866beecd35",
     "ships": "0e0fe9246b9739dc",
@@ -1809,10 +1830,10 @@
     "gifts": "e24f639b83785720",
     "structs": "1ce6e7ac7c7ef718",
     "obj": "e85f309a15088f05",
-    "out": "a10ae1bb6b473088"
+    "out": "494d5d7a0cb707e6"
    },
-   "event_count": 16,
-   "event_digest": "5d35f17b37d65b5e"
+   "event_count": 18,
+   "event_digest": "62669c0960f5f9f2"
   },
   {
    "tick": 90,
@@ -2195,8 +2216,8 @@
     ],
     "objectives": []
    },
-   "canonical": "t=300;w=-|ships=[1:0:3,14:12000:0,0,0:1;2:0:4,14:12000:0,0,0:1;3:0:2,14:12000:0,0,0:1;4:1:47,-9:23200:0,0,0:1;5:1:47,-10:8600:0,0,0:1;6:1:51,-13:12000:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:8:45000:0;3:8:45000:0;4:8:45000:0;5:8:45000:0;6:8:45000:0;7:8:45000:0;8:8:56000:0;9:8:56000:0;10:8:56000:0]|res=[0:10:5;1:80:50]|team=[0:0;1:1;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:0;17:0;18:0]|gifts=[0:9,25:gold:0;1:38,-17:wood:0;2:23,-4:upgrade:0;3:50,-15:festive:0;4:40,-9:gold:0;5:22,1:wood:0;6:18,-7:upgrade:0;7:28,-1:festive:0]|structs=[1:fort:8:30,9:26000;2:fort:8:49,-17:26000;3:tower:8:19,17:16000;4:tower:8:36,0:16000;5:dock:8:45,-5:20000]|obj=[]|out=[bool(true);count(0);count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3)]",
-   "digest": "1c6857dbd899b655",
+   "canonical": "t=300;w=-|ships=[1:0:3,14:12000:0,0,0:1;2:0:4,14:12000:0,0,0:1;3:0:2,14:12000:0,0,0:1;4:1:47,-9:23200:0,0,0:1;5:1:47,-10:8600:0,0,0:1;6:1:51,-13:12000:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:8:45000:0;3:8:45000:0;4:8:45000:0;5:8:45000:0;6:8:45000:0;7:8:45000:0;8:8:56000:0;9:8:56000:0;10:8:56000:0]|res=[0:10:5;1:80:50]|team=[0:0;1:1;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:0;17:0;18:0]|gifts=[0:9,25:gold:0;1:38,-17:wood:0;2:23,-4:upgrade:0;3:50,-15:festive:0;4:40,-9:gold:0;5:22,1:wood:0;6:18,-7:upgrade:0;7:28,-1:festive:0]|structs=[1:fort:8:30,9:26000;2:fort:8:49,-17:26000;3:tower:8:19,17:16000;4:tower:8:36,0:16000;5:dock:8:45,-5:20000]|obj=[]|out=[bool(true);count(0);none;none;count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3)]",
+   "digest": "7ae0e0980dd65f6f",
    "section_digests": {
     "time": "948570e7d1d7a887",
     "ships": "61b41ce215b27640",
@@ -2207,10 +2228,10 @@
     "gifts": "e24f639b83785720",
     "structs": "1ce6e7ac7c7ef718",
     "obj": "e85f309a15088f05",
-    "out": "0aaa73e83ede6a85"
+    "out": "21fb4216e164f2df"
    },
-   "event_count": 36,
-   "event_digest": "740fa1c883cf166d"
+   "event_count": 38,
+   "event_digest": "49e8912388662889"
   },
   {
    "tick": 150,
@@ -2593,8 +2614,8 @@
     ],
     "objectives": []
    },
-   "canonical": "t=500;w=-|ships=[1:0:3,14:12000:0,0,0:1;2:0:4,14:12000:0,0,0:1;3:0:3,14:12000:0,0,0:1;4:1:46,-9:23200:0,0,0:1;5:1:44,-9:8600:0,0,0:1;6:1:51,-14:12000:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:8:45000:0;3:8:45000:0;4:8:45000:0;5:8:45000:0;6:8:45000:0;7:8:45000:0;8:8:56000:0;9:8:56000:0;10:8:56000:0]|res=[0:26:15;1:80:50]|team=[0:0;1:1;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:0;17:0;18:0]|gifts=[0:9,25:gold:0;1:38,-17:wood:0;2:23,-4:upgrade:0;3:50,-15:festive:0;4:40,-9:gold:0;5:22,1:wood:0;6:18,-7:upgrade:0;7:28,-1:festive:0]|structs=[1:fort:8:30,9:26000;2:fort:8:49,-17:26000;3:tower:8:19,17:16000;4:tower:8:36,0:16000;5:dock:8:45,-5:20000]|obj=[]|out=[bool(true);count(0);count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3);none;none;count(0);count(3)]",
-   "digest": "d970ec01f74d942e",
+   "canonical": "t=500;w=-|ships=[1:0:3,14:12000:0,0,0:1;2:0:4,14:12000:0,0,0:1;3:0:3,14:12000:0,0,0:1;4:1:46,-9:23200:0,0,0:1;5:1:44,-9:8600:0,0,0:1;6:1:51,-14:12000:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:8:45000:0;3:8:45000:0;4:8:45000:0;5:8:45000:0;6:8:45000:0;7:8:45000:0;8:8:56000:0;9:8:56000:0;10:8:56000:0]|res=[0:26:15;1:80:50]|team=[0:0;1:1;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:0;17:0;18:0]|gifts=[0:9,25:gold:0;1:38,-17:wood:0;2:23,-4:upgrade:0;3:50,-15:festive:0;4:40,-9:gold:0;5:22,1:wood:0;6:18,-7:upgrade:0;7:28,-1:festive:0]|structs=[1:fort:8:30,9:26000;2:fort:8:49,-17:26000;3:tower:8:19,17:16000;4:tower:8:36,0:16000;5:dock:8:45,-5:20000]|obj=[]|out=[bool(true);count(0);none;none;count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3);none;none;count(0);count(3)]",
+   "digest": "f683aa894583eccc",
    "section_digests": {
     "time": "587009deba3f6989",
     "ships": "e0446d047a6a8768",
@@ -2605,10 +2626,10 @@
     "gifts": "e24f639b83785720",
     "structs": "1ce6e7ac7c7ef718",
     "obj": "e85f309a15088f05",
-    "out": "6b4809c9b611ffb4"
+    "out": "8115db29e284998a"
    },
-   "event_count": 46,
-   "event_digest": "35783f6148e7ff6e"
+   "event_count": 48,
+   "event_digest": "0c0c1798a905a25a"
   },
   {
    "tick": 240,
@@ -2991,8 +3012,8 @@
     ],
     "objectives": []
    },
-   "canonical": "t=800;w=-|ships=[1:0:6,13:12000:0,0,0:1;2:0:7,13:12000:0,0,0:1;3:0:6,13:12000:0,0,0:1;4:1:43,-9:23200:0,0,0:1;5:1:40,-9:8600:0,0,0:1;6:1:51,-17:10944:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:8:45000:0;3:8:45000:0;4:8:45000:0;5:8:45000:0;6:8:45000:0;7:8:45000:0;8:8:56000:0;9:8:56000:0;10:8:56000:0]|res=[0:26:15;1:323:96]|team=[0:0;1:1;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:0;17:0;18:0]|gifts=[0:9,25:gold:0;1:38,-17:wood:0;2:23,-4:upgrade:0;3:50,-15:festive:1;4:40,-9:gold:1;5:22,1:wood:0;6:18,-7:upgrade:0;7:28,-1:festive:0]|structs=[1:fort:8:30,9:26000;2:fort:8:49,-17:26000;3:tower:8:19,17:16000;4:tower:8:36,0:16000;5:dock:8:45,-5:20000]|obj=[]|out=[bool(true);count(0);count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3);none;none;count(0);count(3);bool(false);none;none;none;none;bool(false)]",
-   "digest": "c32836770007d810",
+   "canonical": "t=800;w=-|ships=[1:0:6,13:12000:0,0,0:1;2:0:7,13:12000:0,0,0:1;3:0:6,13:12000:0,0,0:1;4:1:43,-9:23200:0,0,0:1;5:1:40,-9:8600:0,0,0:1;6:1:51,-17:10944:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:8:45000:0;3:8:45000:0;4:8:45000:0;5:8:45000:0;6:8:45000:0;7:8:45000:0;8:8:56000:0;9:8:56000:0;10:8:56000:0]|res=[0:26:15;1:323:96]|team=[0:0;1:1;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:0;17:0;18:0]|gifts=[0:9,25:gold:0;1:38,-17:wood:0;2:23,-4:upgrade:0;3:50,-15:festive:1;4:40,-9:gold:1;5:22,1:wood:0;6:18,-7:upgrade:0;7:28,-1:festive:0]|structs=[1:fort:8:30,9:26000;2:fort:8:49,-17:26000;3:tower:8:19,17:16000;4:tower:8:36,0:16000;5:dock:8:45,-5:20000]|obj=[]|out=[bool(true);count(0);none;none;count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3);none;none;count(0);count(3);bool(false);none;none;none;none;bool(false)]",
+   "digest": "d0905430fd267ae6",
    "section_digests": {
     "time": "914fc7c9c9c8ad3e",
     "ships": "839776e96aa2c335",
@@ -3003,10 +3024,10 @@
     "gifts": "3bd75906cffdfa12",
     "structs": "1ce6e7ac7c7ef718",
     "obj": "e85f309a15088f05",
-    "out": "1c6e7933436794bc"
+    "out": "166c69549af3c202"
    },
-   "event_count": 77,
-   "event_digest": "ff17eb4505326f94"
+   "event_count": 79,
+   "event_digest": "6765add143321dc8"
   },
   {
    "tick": 330,
@@ -3389,8 +3410,8 @@
     ],
     "objectives": []
    },
-   "canonical": "t=1100;w=-|ships=[1:0:8,12:12000:0,0,0:1;2:0:9,12:12000:0,0,0:1;3:0:8,12:12000:0,0,0:1;4:1:42,-9:23200:0,0,0:1;5:1:36,-9:8600:0,0,0:1;6:1:50,-18:10416:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:8:45000:0;3:8:45000:0;4:8:45000:0;5:8:45000:0;6:8:45000:0;7:8:45000:0;8:8:56000:0;9:8:56000:0;10:8:56000:0]|res=[0:57:25;1:363:96]|team=[0:0;1:1;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:1;17:1;18:0]|gifts=[0:9,25:gold:0;1:38,-17:wood:0;2:23,-4:upgrade:0;3:50,-15:festive:1;4:40,-9:gold:1;5:22,1:wood:0;6:18,-7:upgrade:0;7:28,-1:festive:0]|structs=[1:fort:8:30,9:26000;2:fort:8:49,-17:25660;3:tower:8:19,17:16000;4:tower:8:36,0:16000;5:dock:8:45,-5:20000]|obj=[]|out=[bool(true);count(0);count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3);none;none;count(0);count(3);bool(false);none;none;none;none;bool(false);count(3);none;none;none;count(0);none]",
-   "digest": "cb18dba0273b43b0",
+   "canonical": "t=1100;w=-|ships=[1:0:8,12:12000:0,0,0:1;2:0:9,12:12000:0,0,0:1;3:0:8,12:12000:0,0,0:1;4:1:42,-9:23200:0,0,0:1;5:1:36,-9:8600:0,0,0:1;6:1:50,-18:10416:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:8:45000:0;3:8:45000:0;4:8:45000:0;5:8:45000:0;6:8:45000:0;7:8:45000:0;8:8:56000:0;9:8:56000:0;10:8:56000:0]|res=[0:57:25;1:363:96]|team=[0:0;1:1;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:1;17:1;18:0]|gifts=[0:9,25:gold:0;1:38,-17:wood:0;2:23,-4:upgrade:0;3:50,-15:festive:1;4:40,-9:gold:1;5:22,1:wood:0;6:18,-7:upgrade:0;7:28,-1:festive:0]|structs=[1:fort:8:30,9:26000;2:fort:8:49,-17:25660;3:tower:8:19,17:16000;4:tower:8:36,0:16000;5:dock:8:45,-5:20000]|obj=[]|out=[bool(true);count(0);none;none;count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3);none;none;count(0);count(3);bool(false);none;none;none;none;bool(false);count(3);none;none;none;count(0);none]",
+   "digest": "f5693d7d030335de",
    "section_digests": {
     "time": "cdd71179737a9dc0",
     "ships": "5e5f7a42c28d68bc",
@@ -3401,10 +3422,10 @@
     "gifts": "3bd75906cffdfa12",
     "structs": "beb3ef8ba7963095",
     "obj": "e85f309a15088f05",
-    "out": "623990da1c4a4391"
+    "out": "3e2c5424aaf4d0b3"
    },
-   "event_count": 118,
-   "event_digest": "8f83d735b38cfe8e"
+   "event_count": 120,
+   "event_digest": "7e8ac648b591c5b2"
   },
   {
    "tick": 420,
@@ -3787,8 +3808,8 @@
     ],
     "objectives": []
    },
-   "canonical": "t=1400;w=-|ships=[1:0:8,12:12000:0,0,0:1;2:0:10,11:12000:0,0,0:1;3:0:8,12:12000:0,0,0:1;4:1:40,-9:23200:0,0,0:1;5:1:32,-9:8600:0,0,0:1;6:1:50,-18:8304:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:8:45000:0;3:8:45000:0;4:8:45000:0;5:8:45000:0;6:8:45000:0;7:8:45000:0;8:8:56000:0;9:8:56000:0;10:8:56000:0]|res=[0:111:35;1:428:112]|team=[0:0;1:1;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:1;17:1;18:0]|gifts=[0:9,25:gold:0;1:38,-17:wood:0;2:23,-4:upgrade:0;3:50,-15:festive:1;4:40,-9:gold:1;5:22,1:wood:0;6:18,-7:upgrade:0;7:28,-1:festive:0]|structs=[1:fort:8:30,9:26000;2:fort:8:49,-17:25647;3:tower:8:19,17:16000;4:tower:8:36,0:16000;5:dock:8:45,-5:20000]|obj=[]|out=[bool(true);count(0);count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3);none;none;count(0);count(3);bool(false);none;none;none;none;bool(false);count(3);none;none;none;count(0);none;bool(false);none;none;bool(false);none;count(0);count(3)]",
-   "digest": "2ee67943537f47bd",
+   "canonical": "t=1400;w=-|ships=[1:0:8,12:12000:0,0,0:1;2:0:10,11:12000:0,0,0:1;3:0:8,12:12000:0,0,0:1;4:1:40,-9:23200:0,0,0:1;5:1:32,-9:8600:0,0,0:1;6:1:50,-18:8304:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:8:45000:0;3:8:45000:0;4:8:45000:0;5:8:45000:0;6:8:45000:0;7:8:45000:0;8:8:56000:0;9:8:56000:0;10:8:56000:0]|res=[0:111:35;1:428:112]|team=[0:0;1:1;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:1;17:1;18:0]|gifts=[0:9,25:gold:0;1:38,-17:wood:0;2:23,-4:upgrade:0;3:50,-15:festive:1;4:40,-9:gold:1;5:22,1:wood:0;6:18,-7:upgrade:0;7:28,-1:festive:0]|structs=[1:fort:8:30,9:26000;2:fort:8:49,-17:25647;3:tower:8:19,17:16000;4:tower:8:36,0:16000;5:dock:8:45,-5:20000]|obj=[]|out=[bool(true);count(0);none;none;count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3);none;none;count(0);count(3);bool(false);none;none;none;none;bool(false);count(3);none;none;none;count(0);none;bool(false);none;none;bool(false);none;count(0);count(3)]",
+   "digest": "ea75cb2db3f308e7",
    "section_digests": {
     "time": "4eb0ca50cfe90763",
     "ships": "ec2e069c44d2d0ce",
@@ -3799,10 +3820,10 @@
     "gifts": "3bd75906cffdfa12",
     "structs": "079949748bcb8c70",
     "obj": "e85f309a15088f05",
-    "out": "f7451fdbac67417d"
+    "out": "d1a9eca462204ba7"
    },
-   "event_count": 176,
-   "event_digest": "67e69784bb5a4678"
+   "event_count": 178,
+   "event_digest": "402c98c5dc4294ac"
   },
   {
    "tick": 510,
@@ -4185,8 +4206,8 @@
     ],
     "objectives": []
    },
-   "canonical": "t=1700;w=-|ships=[1:0:7,11:12000:0,0,0:1;2:0:8,11:12000:0,0,0:1;3:0:7,11:12000:0,0,0:1;4:1:38,-9:23200:0,0,0:1;5:1:28,-7:8600:0,0,0:1;6:1:50,-18:7248:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:8:45000:0;3:8:45000:0;4:8:45000:0;5:8:45000:0;6:8:45000:0;7:8:45000:0;8:8:56000:0;9:8:56000:0;10:8:56000:0]|res=[0:127:45;1:428:112]|team=[0:0;1:1;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:1;17:1;18:0]|gifts=[0:9,25:gold:0;1:38,-17:wood:0;2:23,-4:upgrade:0;3:50,-15:festive:1;4:40,-9:gold:1;5:22,1:wood:0;6:18,-7:upgrade:0;7:28,-1:festive:0]|structs=[1:fort:8:30,9:26000;2:fort:8:49,-17:25687;3:tower:8:19,17:16000;4:tower:8:36,0:16000;5:dock:8:45,-5:20000]|obj=[]|out=[bool(true);count(0);count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3);none;none;count(0);count(3);bool(false);none;none;none;none;bool(false);count(3);none;none;none;count(0);none;bool(false);none;none;bool(false);none;count(0);count(3);none;none;none;none;bool(false)]",
-   "digest": "e9c6521448199a12",
+   "canonical": "t=1700;w=-|ships=[1:0:7,11:12000:0,0,0:1;2:0:8,11:12000:0,0,0:1;3:0:7,11:12000:0,0,0:1;4:1:38,-9:23200:0,0,0:1;5:1:28,-7:8600:0,0,0:1;6:1:50,-18:7248:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:8:45000:0;3:8:45000:0;4:8:45000:0;5:8:45000:0;6:8:45000:0;7:8:45000:0;8:8:56000:0;9:8:56000:0;10:8:56000:0]|res=[0:127:45;1:428:112]|team=[0:0;1:1;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:1;17:1;18:0]|gifts=[0:9,25:gold:0;1:38,-17:wood:0;2:23,-4:upgrade:0;3:50,-15:festive:1;4:40,-9:gold:1;5:22,1:wood:0;6:18,-7:upgrade:0;7:28,-1:festive:0]|structs=[1:fort:8:30,9:26000;2:fort:8:49,-17:25687;3:tower:8:19,17:16000;4:tower:8:36,0:16000;5:dock:8:45,-5:20000]|obj=[]|out=[bool(true);count(0);none;none;count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3);none;none;count(0);count(3);bool(false);none;none;none;none;bool(false);count(3);none;none;none;count(0);none;bool(false);none;none;bool(false);none;count(0);count(3);none;none;none;none;bool(false)]",
+   "digest": "8cfb99adfdeb5614",
    "section_digests": {
     "time": "bc665a2ee44b74a2",
     "ships": "564d89e9c14c7897",
@@ -4197,10 +4218,10 @@
     "gifts": "3bd75906cffdfa12",
     "structs": "7aaf60cff42e403c",
     "obj": "e85f309a15088f05",
-    "out": "6575190956b1c216"
+    "out": "7d54efee42fca628"
    },
-   "event_count": 212,
-   "event_digest": "dcb9379de85c9896"
+   "event_count": 214,
+   "event_digest": "07a6cf65fbb6ef1a"
   },
   {
    "tick": 600,
@@ -4596,8 +4617,8 @@
     ],
     "objectives": []
    },
-   "canonical": "t=2000;w=-|ships=[1:0:9,11:12000:0,0,0:1;2:0:10,11:12000:0,0,0:1;3:0:9,11:12000:0,0,0:1;4:1:36,-9:23200:0,0,0:1;5:1:25,-4:8600:0,0,0:1;6:1:50,-18:6720:0,0,0:1;7:0:3,14:8600:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:8:45000:0;3:8:45000:0;4:8:45000:0;5:8:45000:0;6:8:45000:0;7:8:45000:0;8:8:56000:0;9:8:56000:0;10:8:56000:0]|res=[0:67:15;1:437:118]|team=[0:0;1:1;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:1;17:1;18:0]|gifts=[0:9,25:gold:0;1:38,-17:wood:0;2:23,-4:upgrade:0;3:50,-15:festive:1;4:40,-9:gold:1;5:22,1:wood:0;6:18,-7:upgrade:0;7:28,-1:festive:0]|structs=[1:fort:8:30,9:26000;2:fort:8:49,-17:25220;3:tower:8:19,17:16000;4:tower:8:36,0:16000;5:dock:8:45,-5:20000]|obj=[]|out=[bool(true);count(0);count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3);none;none;count(0);count(3);bool(false);none;none;none;none;bool(false);count(3);none;none;none;count(0);none;bool(false);none;none;bool(false);none;count(0);count(3);none;none;none;none;bool(false);none;bool(true);bool(false);none;count(4)]",
-   "digest": "6d86ce31c49e2295",
+   "canonical": "t=2000;w=-|ships=[1:0:9,11:12000:0,0,0:1;2:0:10,11:12000:0,0,0:1;3:0:9,11:12000:0,0,0:1;4:1:36,-9:23200:0,0,0:1;5:1:25,-4:8600:0,0,0:1;6:1:50,-18:6720:0,0,0:1;7:0:3,14:8600:0,0,0:1]|towns=[0:0:87500:1;1:1:70000:0;2:8:45000:0;3:8:45000:0;4:8:45000:0;5:8:45000:0;6:8:45000:0;7:8:45000:0;8:8:56000:0;9:8:56000:0;10:8:56000:0]|res=[0:67:15;1:437:118]|team=[0:0;1:1;8:99]|missions=[1:0;2:0;3:0;4:0;5:0;6:0;7:0;8:0;9:0;10:0;11:0;12:0;13:0;14:0;15:0;16:1;17:1;18:0]|gifts=[0:9,25:gold:0;1:38,-17:wood:0;2:23,-4:upgrade:0;3:50,-15:festive:1;4:40,-9:gold:1;5:22,1:wood:0;6:18,-7:upgrade:0;7:28,-1:festive:0]|structs=[1:fort:8:30,9:26000;2:fort:8:49,-17:25220;3:tower:8:19,17:16000;4:tower:8:36,0:16000;5:dock:8:45,-5:20000]|obj=[]|out=[bool(true);count(0);none;none;count(3);none;none;none;none;none;count(0);count(3);bool(false);bool(false);bool(false);none;none;bool(false);bool(false);bool(false);count(0);count(3);none;none;count(0);count(3);bool(false);none;none;none;none;bool(false);count(3);none;none;none;count(0);none;bool(false);none;none;bool(false);none;count(0);count(3);none;none;none;none;bool(false);none;bool(true);bool(false);none;count(4)]",
+   "digest": "59fe8ded5dffd017",
    "section_digests": {
     "time": "e86b95d45189c328",
     "ships": "387743008c4b6f03",
@@ -4608,10 +4629,10 @@
     "gifts": "3bd75906cffdfa12",
     "structs": "429730816fecf13d",
     "obj": "e85f309a15088f05",
-    "out": "8cf8b853a3976f2a"
+    "out": "091de4c7f3e02b60"
    },
-   "event_count": 256,
-   "event_digest": "784eb5bfb48017d4"
+   "event_count": 258,
+   "event_digest": "6165cf32fb977d20"
   }
  ],
  "summary": {

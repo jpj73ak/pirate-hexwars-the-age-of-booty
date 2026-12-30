@@ -3,8 +3,13 @@ import os, sys, time, socket, subprocess, urllib.request
 os.environ.setdefault('BOOTY_CUTSCENE_AT', '-1'); os.environ.setdefault('BOOTY_ANGELS_AT', '-1')
 from playwright.sync_api import sync_playwright
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
+def _server_cmd(root, port):
+    srv = os.environ.get('BOOTY_SERVER')
+    if srv:
+        return [srv, '--port', str(port), '--web-dir', os.path.join(root, 'web', 'dist')]
+    return [sys.executable, os.path.join(root, 'server.py'), '--port', str(port), '--web-dir', os.path.join(root, 'web', 'dist')]
 s = socket.socket(); s.bind(('127.0.0.1', 0)); port = s.getsockname()[1]; s.close()
-proc = subprocess.Popen([sys.executable, os.path.join(ROOT, 'server.py'), '--port', str(port), '--web-dir', os.path.join(ROOT, 'web', 'dist')], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+proc = subprocess.Popen(_server_cmd(ROOT, port), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 fails = []; logs = []
 def check(name, ok, extra=''):
     print(('PASS ' if ok else 'FAIL ') + name + ((' ' + str(extra)) if extra != '' else ''))
@@ -22,7 +27,7 @@ try:
         try: urllib.request.urlopen('http://127.0.0.1:%d/health' % port, timeout=1).read(); break
         except Exception: time.sleep(.2)
     with sync_playwright() as p:
-        b = p.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+        b = p.chromium.launch(executable_path=os.environ.get('CHROME_BIN', '/usr/bin/chromium'), args=['--no-sandbox'])
         def page(name):
             pg = b.new_context(viewport={'width': 1280, 'height': 720}).new_page()
             pg.on('pageerror', lambda e: logs.append('%s: %s' % (name, str(e)[:200]))); return pg

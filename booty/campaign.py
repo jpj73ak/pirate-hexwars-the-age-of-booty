@@ -42,6 +42,7 @@ CHAPTERS = {
                  "'Unless the Lord watches over the city, the watchmen stand guard in vain.' (Psalm 127:1)",
         'seed': 1501, 'ai': 1, 'diff': 0, 'weather': 0, 'wind': 0, 'shipcls': 0, 'ammo': 0, 'gold': 120, 'wood': 80, 'ships': ['brig', 'brig', 'brig'],
         'objectives': [{'id': 'watch', 'type': 'capture', 'need': 2, 'text': 'Capture 2 towns', 'optional': 0}],
+        'epilogue': 'The lanterns of two harbors burn steady tonight, and Old Maggie says the watch was kept well. Rest, captain - the sea will still be there at dawn.',
         'lose': 'no_towns',
         'lines': [
             {'at': 0.5, 'who': 'Old Maggie Flint', 'text': "Easy now, captain. Calm sea and a kind dawn. Let's keep a good watch together."},
@@ -63,6 +64,7 @@ CHAPTERS = {
         'seed': 1502, 'ai': 1, 'diff': 1, 'weather': 1, 'wind': 0, 'shipcls': 1, 'ammo': 1, 'gold': 110, 'wood': 80, 'ships': ['brig', 'brig', 'sloop'],
         'objectives': [{'id': 'stand', 'type': 'defend', 'need': 75, 'text': 'Keep every home port for 75 seconds', 'optional': 0},
                        {'id': 'relief', 'type': 'capture', 'need': 1, 'text': 'Capture 1 town', 'optional': 0}],
+        'epilogue': 'The squall passed and not a plank was lost; the fleet stood by one another until the weather broke. Fair winds always come again to those who keep watch together.',
         'lose': 'no_towns',
         'lines': [
             {'at': 0.6, 'who': 'Old Maggie Flint', 'text': "Storm's coming fast, captain! Keep the home harbor ours and stand by one another."},
@@ -84,6 +86,7 @@ CHAPTERS = {
         'seed': 1503, 'ai': 1, 'diff': 1, 'weather': 0, 'wind': 1, 'shipcls': 1, 'ammo': 1, 'gold': 100, 'wood': 70, 'ships': ['brig', 'brig', 'sloop'],
         'objectives': [{'id': 'hoards', 'type': 'dig', 'need': 2, 'text': 'Dig up 2 treasure hoards', 'optional': 0},
                        {'id': 'port', 'type': 'capture', 'need': 1, 'text': 'Capture 1 town', 'optional': 0}],
+        'epilogue': 'Two chests sit safe in your hold, but it is the crew that shares the sailing that keeps its worth. Gold glitters; a thankful heart glows.',
         'lose': 'no_towns',
         'lines': [
             {'at': 0.6, 'who': 'Lucky Pim', 'text': "Ha! Treasure, captain! Old maps never lie... well, hardly ever. Let's dig two hoards before the others wake up."},
@@ -108,6 +111,7 @@ CHAPTERS = {
         'seed': 1504, 'ai': 1, 'diff': 1, 'weather': 1, 'wind': 1, 'shipcls': 1, 'ammo': 1, 'gold': 110, 'wood': 80, 'ships': ['brig', 'brig', 'sloop'],
         'objectives': [{'id': 'castaways', 'type': 'rescue', 'need': 3, 'text': 'Rescue 3 castaways', 'optional': 0},
                        {'id': 'shelter', 'type': 'hold', 'need': 2, 'text': 'Hold 2 towns at once', 'optional': 0}],
+        'epilogue': 'Three crews sleep warm and dry tonight because you turned back for them. Every hand pulled from the sea is a flag planted in a kinder world.',
         'lose': 'no_towns',
         'lines': [
             {'at': 0.6, 'who': 'Dr. Ines Vale', 'text': "Captain! Wreckage in the swells and crews on the rocks. Sail close and we'll haul them aboard!"},
@@ -131,6 +135,7 @@ CHAPTERS = {
         'seed': 1505, 'ai': 1, 'diff': 1, 'weather': 0, 'wind': 1, 'shipcls': 1, 'ammo': 1, 'gold': 160, 'wood': 120, 'ships': ['brig', 'galleon', 'sloop'],
         'objectives': [{'id': 'ports', 'type': 'capture', 'need': 2, 'text': 'Capture 2 towns', 'optional': 0},
                        {'id': 'raiders', 'type': 'sink', 'need': 2, 'text': 'Sink 2 enemy ships', 'optional': 0}],
+        'epilogue': 'Your fort stands over the harbor and the raiders have slipped away into the fog. A tower keeps a harbor safe; a faithful friend keeps the heart safe.',
         'lose': 'no_towns',
         'lines': [
             {'at': 0.6, 'who': 'Barnaby Crook', 'text': "Raiders comin', captain. Time we put some stone between them and our harbor."},
@@ -155,6 +160,7 @@ CHAPTERS = {
         'seed': 1506, 'ai': 2, 'diff': 1, 'weather': 1, 'wind': 0, 'shipcls': 1, 'ammo': 1, 'gold': 120, 'wood': 90, 'ships': ['brig', 'brig', 'sloop'],
         'objectives': [{'id': 'anchorage', 'type': 'hold', 'need': 3, 'text': 'Hold 3 towns at once', 'optional': 0},
                        {'id': 'treaty', 'type': 'capture', 'need': 3, 'text': 'Capture 3 towns', 'optional': 0}],
+        'epilogue': 'The quarrelling colors fly side by side over three quiet towns. You brought two stubborn fleets to the same table - and the bay is the better for it.',
         'lose': 'no_towns',
         'lines': [
             {'at': 0.6, 'who': 'Old Maggie Flint', 'text': "Look at 'em squabble - Red and Violet at each other's throats over a few harbors."},
@@ -178,6 +184,7 @@ CHAPTERS = {
         'objectives': [{'id': 'home', 'type': 'defend', 'need': 60, 'text': 'Keep every home port for 60 seconds', 'optional': 0},
                        {'id': 'towns', 'type': 'capture', 'need': 2, 'text': 'Capture 2 towns', 'optional': 0},
                        {'id': 'sunk', 'type': 'sink', 'need': 3, 'text': 'Sink 3 enemy ships', 'optional': 0}],
+        'epilogue': "The old year slips beneath the waves with Father Time's last salute, and the bells of the new year ring out across the winter bay. What is past is past; a new morning is already on the horizon.",
         'lose': 'no_towns',
         'lines': [
             {'at': 0.6, 'who': 'Old Maggie Flint', 'text': "New Year's Eve, captain! Father Time and the baby year have each raised a fleet to race us across the bay."},
@@ -198,9 +205,11 @@ CHAPTERS = {
                  'Hold five towns at once and keep every home port in friendly hands for 90 seconds to win the day. '
                  'Raise forts and watchtowers where they will do the most good, choose your shot from round, chain, grape and mortar, and keep friends close. '
                  'Here is a trustworthy saying, worthy of full acceptance: Christ Jesus came into the world to save sinners - of whom I am the foremost. (1 Timothy 1:15)',
-        'seed': 1508, 'ai': 2, 'diff': 2, 'weather': 1, 'wind': 1, 'shipcls': 1, 'ammo': 1, 'gold': 160, 'wood': 120, 'ships': ['galleon', 'brig', 'brig'],
+        'seed': 1508, 'kraken': 1, 'ai': 2, 'diff': 2, 'weather': 1, 'wind': 1, 'shipcls': 1, 'ammo': 1, 'gold': 160, 'wood': 120, 'ships': ['galleon', 'brig', 'brig'],
         'objectives': [{'id': 'crown', 'type': 'hold', 'need': 5, 'text': 'Hold 5 towns at once', 'optional': 0},
                        {'id': 'keep', 'type': 'defend', 'need': 90, 'text': 'Keep every home port for 90 seconds', 'optional': 0}],
+        'epilogue': 'Five flags, one harbor, and every ship in the bay singing the same song. You sailed through storms and wars '
+                    'to a table set with grace - and there is room for one more seat. The Age of Booty has begun.',
         'lose': 'no_towns',
         'lines': [
             {'at': 0.6, 'who': 'Old Maggie Flint', 'text': 'Here it is, captain - one last free-for-all for the whole bay. Every sail, every fort, every squall.'},
@@ -224,6 +233,7 @@ def chapter_meta(key):
     if not c: return None
     return {'key': c['key'], 'title': c.get('title', ''), 'sub': c.get('sub', ''), 'blurb': c.get('blurb', ''), 'brief': c.get('brief', ''),
             'objectives': [[o['id'], o.get('text', o['id']), 1 if o.get('optional') else 0] for o in c.get('objectives', [])],
+            'epilogue': c.get('epilogue', ''),
             'unlocks': c.get('unlocks', ''), 'ai': c.get('ai', 1), 'humans_max': max(1, min(6, MAX_PLAYERS - c.get('ai', 1)))}
 
 

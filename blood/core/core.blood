@@ -120,6 +120,7 @@ pub enum ShipClass {
     Sloop
     Brig
     Galleon
+    Boarder
 }
 
 /// Ammunition kinds ('round', 'chain', 'grape', 'mortar').
@@ -167,7 +168,21 @@ pub enum TownKind {
 
 // ------------------------------------------------------------------ class / ammo / struct / upgrade / diff tables
 
-pub const CLASS_ORDER: [ShipClass; 3] = [ShipClass.Sloop, ShipClass.Brig, ShipClass.Galleon]
+pub const CLASS_ORDER: [ShipClass; 4] = [ShipClass.Sloop, ShipClass.Brig, ShipClass.Galleon, ShipClass.Boarder]
+/// 0.16 Boarder grapple: an adjacent enemy Boarder makes a ship reload this much slower.
+pub const BOARDER_GRAPPLE: f64 = 1.6
+/// 0.16 Boarder shots hit towns and structures this much harder.
+pub const BOARDER_TOWN: f64 = 1.35
+/// 0.16 Kraken hazard: how long it holds a ship, damage per second, and seconds until it resurfaces.
+pub const KRAKEN_GRAB_SEC: f64 = 1.5
+pub const KRAKEN_DPS: f64 = 6.0
+pub const KRAKEN_RESPAWN: f64 = 25.0
+/// 0.16 Trade convoys: one neutral merchant brig every ~75 s; escorted fleets earn 8 g/s, sinking one pays 120 gold.
+pub const CONVOY_EVERY: f64 = 75.0
+pub const CONVOY_FIRST: f64 = 45.0
+pub const CONVOY_PAY: f64 = 8.0
+pub const CONVOY_BOUNTY: i64 = 120
+pub const MAX_CONVOYS: i32 = 3
 pub const AMMO_ORDER: [AmmoKind; 4] = [AmmoKind.Round, AmmoKind.Chain, AmmoKind.Grape, AmmoKind.Mortar]
 pub const STRUCT_ORDER: [StructKind; 3] = [StructKind.Fort, StructKind.Tower, StructKind.Dock]
 pub const UPGRADE_ORDER: [UpgradeKind; 3] = [UpgradeKind.Sails, UpgradeKind.Cannons, UpgradeKind.Hull]
@@ -190,6 +205,7 @@ pub fn class_info(k: ShipClass) -> ClassInfo {
         .Sloop => ClassInfo { name: "Sloop", hull: 0.72, speed: 1.28, ports: -1, arm: 0.0, vis: 1, dmg: 0.85, cost: (60, 30) }
         .Brig => ClassInfo { name: "Brig", hull: 1.0, speed: 1.0, ports: 0, arm: 0.0, vis: 0, dmg: 1.0, cost: (90, 60) }
         .Galleon => ClassInfo { name: "Galleon", hull: 1.55, speed: 0.74, ports: 1, arm: 0.08, vis: 0, dmg: 1.1, cost: (160, 110) }
+        .Boarder => ClassInfo { name: "Boarder", hull: 0.9, speed: 0.95, ports: -1, arm: 0.0, vis: 0, dmg: 0.8, cost: (100, 70) }
     }
 }
 
@@ -199,15 +215,17 @@ pub fn class_key(k: ShipClass) -> str {
         .Sloop => "sloop"
         .Brig => "brig"
         .Galleon => "galleon"
+        .Boarder => "boarder"
     }
 }
 
-/// Parse a CLASSES key ('sloop', 'brig', 'galleon'); None for anything else.
+/// Parse a CLASSES key ('sloop', 'brig', 'galleon', 'boarder'); None for anything else.
 pub fn class_from_key(s: str) -> Option<ShipClass> {
     match s {
         "sloop" => .Some(.Sloop)
         "brig" => .Some(.Brig)
         "galleon" => .Some(.Galleon)
+        "boarder" => .Some(.Boarder)
         _ => .None
     }
 }
@@ -553,6 +571,8 @@ pub struct Cfg {
     pub ammo: u32 = 1
     pub weather: u32 = 0
     pub wind: u32 = 0
+    pub seed: u32 = 0
+    pub kraken: u32 = 0
     pub chapter: str = ""
 }
 
@@ -575,6 +595,8 @@ pub const DEFAULT_CFG: Cfg = Cfg {
     ammo: 1,
     weather: 0,
     wind: 0,
+    seed: 0,
+    kraken: 0,
     chapter: "",
 }
 
@@ -733,11 +755,13 @@ pub fn ShipDims.new(hull: i32, cannons: i32, sails: i32, kind: ShipClass) -> Shi
     let k0: f64 = match kind {
         .Sloop => 0.84
         .Galleon => 1.24
+        .Boarder => 0.96
         _ => 1.0
     }
     let k1: f64 = match kind {
         .Sloop => 0.86
         .Galleon => 1.24
+        .Boarder => 0.94
         _ => 1.0
     }
     let L = (44.0 + 4.0 * hull.to_f64() + 2.0 * sails.to_f64()) * k0

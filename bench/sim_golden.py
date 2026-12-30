@@ -64,6 +64,7 @@ CONFIGS = {
     'quiet_1h1a': {'humans': 1, 'ai': 1, 'diff': 1, 'chat': 0, 'weather': 1, 'wind': 1, 'shipcls': 1, 'ammo': 1},
     'capture_2h0a': {'humans': 2, 'ai': 0, 'diff': 0, 'weather': 1, 'wind': 1, 'shipcls': 1, 'ammo': 1},
     'ch1_coop': {'humans': 2, 'ai': 1, 'diff': 0, 'weather': 0, 'wind': 0, 'shipcls': 0, 'ammo': 0},
+    'kraken_1h1a': {'humans': 1, 'ai': 1, 'diff': 1, 'weather': 1, 'wind': 1, 'shipcls': 1, 'ammo': 1, 'kraken': 1},
 }
 
 # scripted command variants: 'default' (roaming orders), 'structures' (sail to an island and build),
@@ -97,6 +98,7 @@ CASES = [
     {'name': 'capture_2h0a_s1504', 'cfg': 'capture_2h0a', 'seed': 1504, 'scenario': None, 'ticks': 3600, 'variant': 'capture'},
     {'name': 'ch1_2h_capture_s1501', 'cfg': 'ch1_coop', 'seed': 1501, 'scenario': 'ch1', 'ticks': 9000, 'variant': 'capture'},
     {'name': 'cutscene_1h1a_s1508', 'cfg': 'free_1h1a', 'seed': 1508, 'scenario': None, 'ticks': 300, 'variant': 'cutscene', 'setup': 'cutscene'},
+    {'name': 'kraken_1h1a_s12345', 'cfg': 'kraken_1h1a', 'seed': 12345, 'scenario': None, 'ticks': 1200, 'variant': 'default'},
 ]
 
 CHECKPOINTS = [1, 30, 90, 150, 240, 330, 420, 510, 600, 750, 900, 1050, 1200, 1500, 1800, 2400, 3000, 3600, 4500, 6000, 7500, 9000]
@@ -262,6 +264,8 @@ def outcome_str(r):
 #   won: team
 #   cut_start: dur,ckind
 #   cut_end: (no fields)
+#   say: f,idx
+#   kraken: pos,a
 def ev_f(x):
     return '%d' % py_round_int(x * 1000000.0)
 
@@ -345,6 +349,10 @@ def ev_canon(e):
         parts += ['team=' + str(e['team'])]
     elif k == 'cut_start':
         parts += ['dur=' + ev_f(e['dur']), 'ckind=' + e['ckind']]
+    elif k == 'say':
+        parts += ['f=' + str(e['f']), 'idx=' + str(e['idx'])]
+    elif k == 'kraken':
+        parts += ['pos=' + ev_pos(e['pos']), 'a=' + e['a']]
     return '|'.join(parts)
 
 
@@ -429,6 +437,10 @@ def plan_commands(world, tick, variant='default'):
     # --- 'default': roaming orders across the whole command surface ---
     if tick == 1:
         cmds.append({'cmd': 'fortify', 'f': f0, 'town': own_town(f0)})
+    if tick == 3:
+        cmds.append({'cmd': 'say', 'f': f0, 'idx': 0})
+    if tick == 4:
+        cmds.append({'cmd': 'say', 'f': f0, 'idx': 7})
     if tick == 2:
         cmds.append({'cmd': 'upgrade', 'f': f0, 'sids': [first_sid], 'kind': 'cannons'})
     if tick == 4:
@@ -734,6 +746,8 @@ def to_py_cmd(c):
         return (n, f)
     if n == 'hail':
         return (n, f, c['sid'])
+    if n == 'say':
+        return (n, f, c['idx'])
     if n == 'cutscene_next':
         return (n, f)
     raise ValueError('unknown command %r' % (n,))
@@ -920,6 +934,8 @@ def blood_cmd_line(c):
         return 'booty.sim.Cmd.Break { f: %du32 }' % f
     if n == 'hail':
         return 'booty.sim.Cmd.Hail { f: %du32, sid: %du64 }' % (f, c['sid'])
+    if n == 'say':
+        return 'booty.sim.Cmd.Say { f: %du32, idx: %du32 }' % (f, c['idx'])
     if n == 'cutscene_next':
         return 'booty.sim.Cmd.CutsceneNext { f: %du32 }' % f
     raise ValueError('unknown command %r' % (n,))
@@ -1296,7 +1312,11 @@ pub fn ev_canon(e: booty.sim.Event) -> str {
         .CutStart { dur, ckind } =>
             "k=cut_start|dur=${ev_q(dur)}|ckind=${ckind}",
         .CutEnd =>
-            "k=cut_end"
+            "k=cut_end",
+        .Say { f, idx } =>
+            "k=say|f=${f}|idx=${idx}",
+        .Kraken { pos, a } =>
+            "k=kraken|pos=${ev_pos(pos)}|a=${a}"
     }
 }
 
@@ -1328,7 +1348,7 @@ def emit_blood(dirpath, goldens):
     for gi, g in enumerate(goldens):
         cfg = g['cfg']
         cfg_parts = []
-        for k in ('humans', 'ai', 'allies', 'aiteam', 'diff', 'listed', 'chat', 'shipcls', 'ammo', 'weather', 'wind'):
+        for k in ('humans', 'ai', 'allies', 'aiteam', 'diff', 'listed', 'chat', 'shipcls', 'ammo', 'weather', 'wind', 'kraken'):
             if k in cfg:
                 cfg_parts.append('%s: %du32' % (k, cfg[k]))
         cfg_parts.append('chapter: ""')

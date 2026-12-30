@@ -21,7 +21,7 @@ from booty.core import DEFAULT_CFG, MAX_PLAYERS
 from booty.sim import World
 from booty.campaign import CHAPTERS, catalog as campaign_catalog
 from booty import net, __version__
-LOBBY_CFG_KEYS = ('humans', 'ai', 'allies', 'aiteam', 'diff', 'listed', 'chat', 'shipcls', 'ammo', 'weather', 'wind', 'chapter')
+LOBBY_CFG_KEYS = ('humans', 'ai', 'allies', 'aiteam', 'diff', 'listed', 'chat', 'shipcls', 'ammo', 'weather', 'wind', 'chapter', 'seed', 'kraken')
 
 log = logging.getLogger('booty.server')
 SIM_HZ = 30
@@ -49,7 +49,7 @@ def clean_cfg(c):
         v = c.get(k)
         if isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi: out[k] = v
     iv('humans', 1, MAX_PLAYERS); iv('ai', 0, MAX_PLAYERS - 1); iv('allies', 0, 1); iv('aiteam', 0, 1); iv('diff', 0, 2); iv('listed', 0, 1); iv('chat', 0, 2); iv('shipcls', 0, 1); iv('ammo', 0, 1)
-    iv('weather', 0, 1); iv('wind', 0, 1)
+    iv('weather', 0, 1); iv('wind', 0, 1); iv('seed', 0, (1 << 30) - 1); iv('kraken', 0, 1)
     ch = c.get('chapter')
     if isinstance(ch, str) and (ch == '' or ch in CHAPTERS): out['chapter'] = ch
     return out
@@ -329,8 +329,8 @@ class Server:
         if ch:
             # campaign chapter: rules come from the story (co-op up to 6 captains; the rest of the seats are computer fleets)
             c['ai'] = ch.get('ai', 1); c['diff'] = ch.get('diff', 1); c['weather'] = ch.get('weather', 0); c['wind'] = ch.get('wind', 0)
-            c['shipcls'] = ch.get('shipcls', 1); c['ammo'] = ch.get('ammo', 1)
-            c['allies'] = 0; c['aiteam'] = 0; c['humans'] = max(1, min(c['humans'], 6, MAX_PLAYERS - c['ai']))
+            c['shipcls'] = ch.get('shipcls', 1); c['ammo'] = ch.get('ammo', 1); c['kraken'] = ch.get('kraken', 0)
+            c['allies'] = 0; c['aiteam'] = 0; c['humans'] = max(1, min(c['humans'], 6, MAX_PLAYERS - c['ai'])); c['seed'] = 0
             return
         c['humans'] = max(1, min(MAX_PLAYERS, c['humans'])); c['ai'] = max(1 if c['humans'] == 1 else 0, min(c['ai'], MAX_PLAYERS - c['humans']))
         if c['humans'] + c['ai'] < 2: c['ai'] = 1
@@ -354,7 +354,8 @@ class Server:
     # ---------------------------------------------------------------- games
     def start(self, r):
         chap = CHAPTERS.get(r.cfg.get('chapter') or '')
-        r.world = World(r.cfg, seed=(None if chap else random.SystemRandom().randrange(1 << 30)), scenario=chap); r.state = 'play'; self.games_started += 1
+        seed = None if chap else (r.cfg.get('seed') or random.SystemRandom().randrange(1 << 30))
+        r.world = World(r.cfg, seed=seed, scenario=chap); r.state = 'play'; self.games_started += 1
         names = {}
         for i, pl in enumerate(r.players):
             pl.slot = i; pl.faction = r.world.human_f[i]; names[pl.faction] = pl.name

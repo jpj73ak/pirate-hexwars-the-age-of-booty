@@ -248,7 +248,7 @@ test "classes, ammo, structures, upgrades and difficulty tables" {
     let ga = class_info(.Galleon)
     assert ga.name == "Galleon" && ga.hull == 1.55 && ga.speed == 0.74 && ga.ports == 1
     assert ga.arm == 0.08 && ga.vis == 0 && ga.dmg == 1.1 && ga.cost.0 == 160 && ga.cost.1 == 110
-    assert CLASS_ORDER.len() == 3 && class_key(CLASS_ORDER[0]) == "sloop" && class_key(CLASS_ORDER[2]) == "galleon"
+    assert CLASS_ORDER.len() == 4 && class_key(CLASS_ORDER[0]) == "sloop" && class_key(CLASS_ORDER[2]) == "galleon" && class_key(CLASS_ORDER[3]) == "boarder"
     assert class_from_key("brig") is .Some(v) && v == .Brig
     assert class_from_key("frigate") is .None
     for k in CLASS_ORDER {

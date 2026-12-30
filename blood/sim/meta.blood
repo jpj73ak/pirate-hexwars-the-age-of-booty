@@ -131,7 +131,7 @@ pub fn World.update_gifts(mut w: World, dt: f64) {
             let j: u64 = 0
             while j < ns {
                 let s = w.ships[j]
-                if s.alive && booty.core.hdist(s.hex, ghex) <= 1 {
+                if s.alive && !s.convoy && booty.core.hdist(s.hex, ghex) <= 1 {
                     let d = booty.core.hdist(s.hex, ghex)
                     if best is .None || d < bd || (d == bd && s.hp < bhp) {
                         best = .Some(j.to_u32()); bd = d; bhp = s.hp
@@ -222,7 +222,7 @@ pub fn World.drop_gift(mut w: World) {
     let ns = w.ships.len()
     let j: u64 = 0
     while j < ns {
-        if w.ships[j].alive { ships.push(j.to_u32()) }
+        if w.ships[j].alive && !w.ships[j].convoy { ships.push(j.to_u32()) }
         j += 1
     }
     let it: u32 = 0
@@ -298,7 +298,7 @@ pub fn World.update_missions(mut w: World, dt: f64) {
             let j: u64 = 0
             while j < ns {
                 let s = w.ships[j]
-                if s.alive && booty.core.hdist(s.hex, mhex) <= 1 { near.push(j.to_u32()) }
+                if s.alive && !s.convoy && booty.core.hdist(s.hex, mhex) <= 1 { near.push(j.to_u32()) }
                 j += 1
             }
             if near.is_empty() {

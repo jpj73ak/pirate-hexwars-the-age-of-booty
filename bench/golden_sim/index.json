@@ -55,7 +55,8 @@
   "structures_classic_s1503",
   "capture_2h0a_s1504",
   "ch1_2h_capture_s1501",
-  "cutscene_1h1a_s1508"
+  "cutscene_1h1a_s1508",
+  "kraken_1h1a_s12345"
  ],
  "cases_meta": [
   {
@@ -77,9 +78,9 @@
     510,
     600
    ],
-   "final_digest": "6d86ce31c49e2295",
-   "event_count": 256,
-   "final_event_digest": "784eb5bfb48017d4"
+   "final_digest": "59fe8ded5dffd017",
+   "event_count": 258,
+   "final_event_digest": "6165cf32fb977d20"
   },
   {
    "name": "free_1h1a_s1502",
@@ -98,9 +99,9 @@
     330,
     420
    ],
-   "final_digest": "58f479fad0843760",
-   "event_count": 93,
-   "final_event_digest": "9a50e0e933538864"
+   "final_digest": "4e6c823db50a8efe",
+   "event_count": 95,
+   "final_event_digest": "322c92c6712663c8"
   },
   {
    "name": "free_2h2a_s12345",
@@ -119,9 +120,9 @@
     330,
     420
    ],
-   "final_digest": "ebfbd0bfb32b4f51",
-   "event_count": 409,
-   "final_event_digest": "52054b5c8624adae"
+   "final_digest": "38a3e35aa9361c7b",
+   "event_count": 411,
+   "final_event_digest": "a89ebb14dc5033b2"
   },
   {
    "name": "free_2h2a_s1503",
@@ -142,9 +143,9 @@
     510,
     600
    ],
-   "final_digest": "8feb79bcf57a5b86",
-   "event_count": 273,
-   "final_event_digest": "3fc471aaf1b2ad33"
+   "final_digest": "d2c240e764e1e130",
+   "event_count": 275,
+   "final_event_digest": "f9c150c4f2dbe05f"
   },
   {
    "name": "free_2h2a_s1506",
@@ -163,9 +164,9 @@
     330,
     420
    ],
-   "final_digest": "02dd7fce871182ae",
-   "event_count": 308,
-   "final_event_digest": "180d6b971375448a"
+   "final_digest": "146fa26ccefc790c",
+   "event_count": 310,
+   "final_event_digest": "a603ce45c2a138ee"
   },
   {
    "name": "free_4h4a_s12345",
@@ -184,9 +185,9 @@
     330,
     420
    ],
-   "final_digest": "53c4f4422152de6c",
-   "event_count": 560,
-   "final_event_digest": "de8e3d4d88bf6edf"
+   "final_digest": "d38476a5278876c2",
+   "event_count": 562,
+   "final_event_digest": "79e01a460c842f9b"
   },
   {
    "name": "free_4h4a_s1504",
@@ -207,9 +208,9 @@
     510,
     600
    ],
-   "final_digest": "a18aa6c3cd6263a0",
-   "event_count": 1013,
-   "final_event_digest": "b9de3c2c1edb13a6"
+   "final_digest": "ef8ceeaf6fd3956a",
+   "event_count": 1015,
+   "final_event_digest": "cec55093d72fa732"
   },
   {
    "name": "free_4h4a_s1507",
@@ -230,9 +231,9 @@
     510,
     600
    ],
-   "final_digest": "495dafe2ab657999",
-   "event_count": 1230,
-   "final_event_digest": "6dbc23424f668287"
+   "final_digest": "43f8259cf24e49c7",
+   "event_count": 1232,
+   "final_event_digest": "cc907104d8a6c60b"
   },
   {
    "name": "free_1h7a_s12345",
@@ -251,9 +252,9 @@
     330,
     420
    ],
-   "final_digest": "6c1c18f7b3d66c43",
-   "event_count": 817,
-   "final_event_digest": "e5aeca7ba09c4682"
+   "final_digest": "95b50fe9f951f485",
+   "event_count": 819,
+   "final_event_digest": "78e95b82ba1187a6"
   },
   {
    "name": "free_1h7a_s1508",
@@ -274,9 +275,9 @@
     510,
     600
    ],
-   "final_digest": "1e8df64d31d8b661",
-   "event_count": 1583,
-   "final_event_digest": "90b1cbeeb742dfb9"
+   "final_digest": "90f5a3f75aaa4a17",
+   "event_count": 1585,
+   "final_event_digest": "b704de6d201ad5a5"
   },
   {
    "name": "classic_1h1a_s1503",
@@ -295,9 +296,9 @@
     330,
     420
    ],
-   "final_digest": "92e156cc7fc557a5",
-   "event_count": 73,
-   "final_event_digest": "e46f91f8713deb58"
+   "final_digest": "2684fd8ee0fcdcdf",
+   "event_count": 75,
+   "final_event_digest": "5143f28db8b9c5c4"
   },
   {
    "name": "quiet_1h1a_s1507",
@@ -316,9 +317,9 @@
     330,
     420
    ],
-   "final_digest": "a3c5a6cc0fe8e399",
-   "event_count": 124,
-   "final_event_digest": "7cb5e639f7c5855c"
+   "final_digest": "3361bce06f9ef343",
+   "event_count": 126,
+   "final_event_digest": "a1018f337b6d64b0"
   },
   {
    "name": "free_8h0a_s1504",
@@ -337,9 +338,9 @@
     330,
     420
    ],
-   "final_digest": "5ae19e80d60c8ee5",
-   "event_count": 108,
-   "final_event_digest": "08349107bc9beced"
+   "final_digest": "812368139953075f",
+   "event_count": 110,
+   "final_event_digest": "35972240426c5979"
   },
   {
    "name": "teams_2h2a_s1502",
@@ -358,9 +359,9 @@
     330,
     420
    ],
-   "final_digest": "ceafc9ac949788eb",
-   "event_count": 349,
-   "final_event_digest": "71e77037db1ce57c"
+   "final_digest": "84e4552e702e2c1d",
+   "event_count": 351,
+   "final_event_digest": "13156945bf4219b8"
   },
   {
    "name": "parley_2h1a_s1502",
@@ -410,9 +411,9 @@
     1500,
     1800
    ],
-   "final_digest": "c04297871b77e91f",
-   "event_count": 983,
-   "final_event_digest": "4b5a4a63aa8f4c87"
+   "final_digest": "0893265d4eeef2ec",
+   "event_count": 963,
+   "final_event_digest": "8a1751096bf6cc44"
   },
   {
    "name": "missions_classic_s1502",
@@ -487,9 +488,9 @@
     510,
     600
    ],
-   "final_digest": "a7b696ed77293ea3",
-   "event_count": 215,
-   "final_event_digest": "0a86d799876d3de2"
+   "final_digest": "ab26338c9ec1da81",
+   "event_count": 217,
+   "final_event_digest": "5e88c6043ace1cc6"
   },
   {
    "name": "ch2_1h1a_s1502",
@@ -510,9 +511,9 @@
     510,
     600
    ],
-   "final_digest": "3452e93b17de0c83",
-   "event_count": 189,
-   "final_event_digest": "5bb67eb91dd0615c"
+   "final_digest": "d3f027d3194b4809",
+   "event_count": 191,
+   "final_event_digest": "ff5effbcf64c2e90"
   },
   {
    "name": "ch5_2h2a_s1505",
@@ -556,9 +557,9 @@
     510,
     600
    ],
-   "final_digest": "26d31a34fef11c1c",
-   "event_count": 764,
-   "final_event_digest": "58b777582a96a82e"
+   "final_digest": "a31572280f2bf3a6",
+   "event_count": 766,
+   "final_event_digest": "c98fa4353c319d82"
   },
   {
    "name": "ch8_1h7a_s1508",
@@ -579,9 +580,9 @@
     510,
     600
    ],
-   "final_digest": "7835bc8ca38ed8fe",
-   "event_count": 830,
-   "final_event_digest": "39a1b3c781cfe103"
+   "final_digest": "87e7c397d49cf31c",
+   "event_count": 832,
+   "final_event_digest": "8144336aa918e80f"
   },
   {
    "name": "ch1_classic_s1503",
@@ -600,9 +601,9 @@
     330,
     420
    ],
-   "final_digest": "8dc7e2dc2f249594",
-   "event_count": 183,
-   "final_event_digest": "dc880b4ad5b7c9c3"
+   "final_digest": "b993d00c3ab1870a",
+   "event_count": 185,
+   "final_event_digest": "3fa6169dbd62892f"
   },
   {
    "name": "structures_classic_s1503",
@@ -655,9 +656,9 @@
     3000,
     3600
    ],
-   "final_digest": "c1c46c8b22a395e5",
-   "event_count": 4727,
-   "final_event_digest": "0688c5bc9450a7f0"
+   "final_digest": "547513278c5ec0e6",
+   "event_count": 4958,
+   "final_event_digest": "3dbfa389eec42724"
   },
   {
    "name": "ch1_2h_capture_s1501",
@@ -691,9 +692,9 @@
     7500,
     9000
    ],
-   "final_digest": "bee1d132cf7b5ae0",
-   "event_count": 15771,
-   "final_event_digest": "82b334910602ea10"
+   "final_digest": "7589491adf9c01fa",
+   "event_count": 16527,
+   "final_event_digest": "80a0ca694992a247"
   },
   {
    "name": "cutscene_1h1a_s1508",
@@ -713,6 +714,33 @@
    "final_digest": "40463e9ed5ea030e",
    "event_count": 67,
    "final_event_digest": "0030f927a3f5c1fd"
+  },
+  {
+   "name": "kraken_1h1a_s12345",
+   "cfg_key": "kraken_1h1a",
+   "seed": 12345,
+   "scenario": null,
+   "ticks": 1200,
+   "variant": "default",
+   "setup": null,
+   "checkpoints": [
+    1,
+    30,
+    90,
+    150,
+    240,
+    330,
+    420,
+    510,
+    600,
+    750,
+    900,
+    1050,
+    1200
+   ],
+   "final_digest": "9583ebbf2925da57",
+   "event_count": 443,
+   "final_event_digest": "44712f3df2cda74d"
   }
  ]
 }

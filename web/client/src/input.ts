@@ -41,6 +41,8 @@ export class Input {
   mode: InputMode = 'mouse'; cursor: [number, number] = [400, 300]; padName = '';
   /** Set while a client-side cut-scene overlay pauses local gameplay. */
   blocked = false;
+  /** 0.16: quick-chat strip open (R opens it, 1-6 lines, 7-0 emotes, Esc closes). */
+  quickOpen = false;
   private lastPan: [number, number] = [0, 0];
   private touches = new Map<number, Touch>(); private pinch: { d: number; cx: number; cy: number } | null = null;
   private padPrev: boolean[] = []; private padHeld = false; private padStick = 0;
@@ -138,6 +140,8 @@ export class Input {
   armPatrol() { if (!this.selected.size) { this.hooks.message('Select ships first'); return; } this.patrolArm = !this.patrolArm; if (this.patrolArm) this.hooks.message('Patrol: pick the far end of the route'); }
   parley() { this.send(parleyCommand(this.world)); }
   answerParley(accept: boolean) { this.send(['parley_answer', accept]); }
+  /** Send a quick chat line / emote by vocabulary index 0..9 (see quickchat.ts). */
+  say(idx: number) { this.quickOpen = false; this.send(['say', Math.trunc(idx)] as Cmd); }
   /** Esc / B / the cancel button: close things in order, then clear the selection. */
   cancel() { if (this.hooks.escape()) return; if (this.patrolArm) this.patrolArm = false; else { this.selected.clear(); this.selTown = null; this.selHex = null; } }
 
@@ -155,6 +159,7 @@ export class Input {
   private down(p: [number, number], button: number) {
     if (this.miniChrome(p, button)) return;
     if (this.uiClick(p[0], p[1], button === 0)) return;
+    if (this.quickOpen) { this.quickOpen = false; return; }
     const m = this.minimap();
     if (button === 0) {
       if (this.miniOn() && inRect(m, p[0], p[1])) { this.miniDrag = true; this.cam.center(this.mapPoint(p)); return; }
@@ -245,7 +250,9 @@ export class Input {
   // ---- touch: one finger taps or pans, two fingers pan and pinch-zoom. Buttons fire on touch-down like on any phone app.
   private touchDown(id: number, p: [number, number]) {
     if (this.miniChrome(p, 0)) { this.touches.set(id, { x: p[0], y: p[1], sx: p[0], sy: p[1], t0: performance.now(), moved: true, ui: true, mini: false }); return; }
-    const ui = this.uiClick(p[0], p[1], true), m = this.minimap(), mini = !ui && this.miniOn() && inRect(m, p[0], p[1]);
+    const hitUi = this.uiClick(p[0], p[1], true);
+    if (this.quickOpen && !hitUi) { this.quickOpen = false; this.touches.set(id, { x: p[0], y: p[1], sx: p[0], sy: p[1], t0: performance.now(), moved: true, ui: true, mini: false }); return; }
+    const ui = hitUi, m = this.minimap(), mini = !ui && this.miniOn() && inRect(m, p[0], p[1]);
     this.touches.set(id, { x: p[0], y: p[1], sx: p[0], sy: p[1], t0: performance.now(), moved: false, ui, mini });
     if (mini) this.cam.center(this.mapPoint(p));
     if (this.touches.size === 2) { this.pinch = this.pinchState(); for (const t of this.touches.values()) t.moved = true; }
@@ -284,6 +291,17 @@ export class Input {
   private onKeyDown = (e: KeyboardEvent) => {
     if (this.world.cutscene || this.blocked) return;
     const target = e.target as HTMLElement | null; if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+    if (this.quickOpen) {                                               // 0.16 quick chat: 1-6 lines, 7-0 emotes, R/Esc closes
+      e.preventDefault();
+      const kq = e.key.toLowerCase();
+      if (kq === 'escape' || kq === 'r') { this.quickOpen = false; return; }
+      const dq = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
+      if (dq) { const d = Number(dq[1]!); this.say(d === 0 ? 9 : d - 1); }
+      return;
+    }
+    if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey && this.world.winner === null) {
+      e.preventDefault(); this.quickOpen = true; return;
+    }
     if (e.code === 'Tab') {
       e.preventDefault();
       if (e.shiftKey) { this.cycleShip(-1); return; }

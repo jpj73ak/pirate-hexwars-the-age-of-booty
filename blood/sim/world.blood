@@ -48,6 +48,10 @@ pub struct World {
     pub vis_ver: u64
     pub whirls: Vec<booty.core.Hex>
     pub whirl_set: Set<booty.core.Hex>
+    pub krakens: Vec<Kraken>
+    pub kraken_cands: Vec<booty.core.Hex>
+    pub convoy_t: f64
+    pub crng: booty.core.Rng
     pub storm_phase: f64
     pub wind_phase: f64
     pub light_k: i64
@@ -87,12 +91,14 @@ pub fn World.new(cfg: booty.core.Cfg, seed: u64, art_seed: u64, scenario: Option
         if s.shipcls is .Some(v) { c.shipcls = v }
         if s.ammo is .Some(v) { c.ammo = v }
         if s.chat is .Some(v) { c.chat = v }
+        if s.kraken != 0u32 { c.kraken = s.kraken }
     }
     let useed: u64 = match sc {
         .Some(s) => s.seed ?? seed,
         .None => seed
     }
     let rng = booty.core.Rng.new(useed)
+    let crng = booty.core.Rng.new(useed ^ 0x5f3a2b1c)
     let maxp = booty.core.MAX_PLAYERS
     let nh: u32 = std.num.max(1u32, std.num.min(maxp, c.humans))
     let na: u32 = std.num.min(c.ai, maxp - nh)
@@ -165,7 +171,7 @@ pub fn World.new(cfg: booty.core.Cfg, seed: u64, art_seed: u64, scenario: Option
         scenario: sc, chap: chap, objectives: objectives, story_done: story_done,
         caps: Map.new(), dug: Map.new(), rescues: Map.new(), sunk_by: Map.new(),
         time: 0.0, fog_t: 0.0, fog_ver: 0, vis_ver: 0,
-        whirls: [], whirl_set: Set.new(), storm_phase: 0.0, wind_phase: 0.0, light_k: -1,
+        whirls: [], whirl_set: Set.new(), krakens: [], kraken_cands: [], convoy_t: booty.core.CONVOY_FIRST, crng: crng, storm_phase: 0.0, wind_phase: 0.0, light_k: -1,
         gift_t: 35.0, gid: 0,
         cutscene_at: booty.core.CUTSCENE_AT, xmas_dur: booty.core.CUTSCENE_DUR,
         cutscene_dur: booty.core.CUTSCENE_DUR, cutscene_t: .None, cutscene_done: false,
@@ -238,6 +244,7 @@ pub fn World.new(cfg: booty.core.Cfg, seed: u64, art_seed: u64, scenario: Option
     w.light_k = -1
     w.make_structures()
     w.make_whirls()
+    w.make_krakens()
     w.make_missions()
     w.gift_t = 35.0
     w.make_gifts()
@@ -374,7 +381,8 @@ pub fn World.new_ship(mut w: World, faction: u32, idx: u32, spawn: Option<u32>, 
         moving: false, path: [], mode: .None, atk: .None, guard: .None, quest: .None, target_town: .None,
         state: .Seek, think: 0.0, retarget: 0.0, pts: [h0, h0], pt: 1, bark_t: 0.0, low_said: false,
         fire_t: 0.0, desired: .None, say_text: .None, say_t: 0.0, spawn_once: spawn, start_hex: start_hex,
-        seg_t: 0.0, seg_from: (0.0, 0.0), last_dmg_from: .None
+        seg_t: 0.0, seg_from: (0.0, 0.0), last_dmg_from: .None, hold_t: 0.0,
+        convoy: false, escort: .None, cv_dest: 0u32, cv_pay: 0.0
     }
     // rest of __init__: bark_t / think before reset
     let bark_t = w.rng.uniform(3.0, 8.0)
@@ -413,6 +421,45 @@ pub fn World.ship_reset(mut w: World, si: u32) -> bool {
 
 pub fn World.reset_ship_at(mut w: World, si: u32, first: bool) -> bool {
     let faction = w.ships[si.to_u64()].faction
+    if w.ships[si.to_u64()].convoy {
+        let start_hex = w.ships[si.to_u64()].start_hex
+        w.ships[si.to_u64()].start_hex = .None
+        let hx: booty.core.Hex = match start_hex { .Some(h) => h, .None => booty.core.Hex { q: 0, r: 0 } }
+        let p = booty.core.hex_center(hx)
+        w.ships[si.to_u64()].hex = hx
+        w.ships[si.to_u64()].pos = p
+        w.recalc_ship(si)
+        let mh = w.ships[si.to_u64()].max_hp
+        w.ships[si.to_u64()].hp = mh.to_f64()
+        w.ships[si.to_u64()].path = []
+        w.ships[si.to_u64()].moving = false
+        w.ships[si.to_u64()].seg_t = 0.0
+        w.ships[si.to_u64()].seg_from = p
+        w.ships[si.to_u64()].heading = 0.0
+        w.ships[si.to_u64()].alive = true
+        w.ships[si.to_u64()].sink_t = 0.0
+        w.ships[si.to_u64()].respawn_t = 0.0
+        w.ships[si.to_u64()].hold_t = 0.0
+        w.ships[si.to_u64()].cd = 999.0
+        w.ships[si.to_u64()].flash = 0.0
+        w.ships[si.to_u64()].state = .Seek
+        w.ships[si.to_u64()].target_town = .None
+        w.ships[si.to_u64()].chill_t = 0.0
+        w.ships[si.to_u64()].fire_t = 999.0
+        w.ships[si.to_u64()].desired = .None
+        w.ships[si.to_u64()].last_dmg_from = .None
+        w.ships[si.to_u64()].mode = .None
+        w.ships[si.to_u64()].atk = .None
+        w.ships[si.to_u64()].guard = .None
+        w.ships[si.to_u64()].pts = [hx, hx]
+        w.ships[si.to_u64()].pt = 1
+        w.ships[si.to_u64()].retarget = 0.0
+        w.ships[si.to_u64()].say_text = .None
+        w.ships[si.to_u64()].say_t = 0.0
+        w.ships[si.to_u64()].low_said = false
+        w.ships[si.to_u64()].quest = .None
+        return true
+    }
     let sp = w.ships[si.to_u64()].spawn_once
     w.ships[si.to_u64()].spawn_once = .None
     let home: Option<u32> = .None
@@ -499,6 +546,7 @@ pub fn World.reset_ship_at(mut w: World, si: u32, first: bool) -> bool {
     w.ships[si.to_u64()].alive = true
     w.ships[si.to_u64()].sink_t = 0.0
     w.ships[si.to_u64()].respawn_t = 0.0
+    w.ships[si.to_u64()].hold_t = 0.0
     let cd = w.rng.random()
     w.ships[si.to_u64()].cd = cd
     w.ships[si.to_u64()].flash = 0.0
@@ -589,6 +637,200 @@ pub fn World.make_structures(mut w: World) {
     }
 }
 
+pub fn World.spawn_convoy(mut w: World) {
+    let alive_c: i32 = 0
+    let js: u64 = 0u64
+    while js < w.ships.len() {
+        if w.ships[js].convoy && w.ships[js].alive { alive_c += 1 }
+        js += 1u64
+    }
+    if alive_c >= booty.core.MAX_CONVOYS { return }
+    let n = w.towns.len()
+    if n < 2u64 { return }
+    let a = (w.crng.random() * n.to_f64()).to_i64().to_u64() % n
+    let b0 = (w.crng.random() * (n - 1u64).to_f64()).to_i64().to_u64() % (n - 1u64)
+    let b = if b0 >= a { b0 + 1u64 } else { b0 }
+    let ah = w.towns[a].hex
+    let cells_ = w.grid.radius_cells(ah, 1)
+    let starts: Vec<booty.core.Hex> = []
+    for h in cells_ {
+        if booty.core.hdist(h, ah) == 1 && w.grid.walkable(h) { starts.push(h) }
+    }
+    starts.sort_by_key { h => h.q.to_i64() * 1000i64 + h.r.to_i64() + 500i64 }
+    if starts.is_empty() { return }
+    let sx = starts[(w.crng.random() * starts.len().to_f64()).to_i64().to_u64() % starts.len()]
+    let path = w.grid.astar(sx, w.towns[b].hex)
+    if path.is_empty() { return }
+    let cap = captain_for(0u32, 0u32)
+    let ship0 = w.new_ship(booty.core.NEUTRAL, 0u32, .None, .Some(sx), .Some(cap), .Some("Merchantman"), .Brig)
+    ship0.convoy = true
+    ship0.cv_dest = b.to_u32()
+    let si = w.ships.len().to_u32()
+    let sid = ship0.sid
+    w.ships.push(ship0)
+    w.by_sid.insert(sid, si)
+    w.reset_ship_at(si, true)
+    w.ships[si.to_u64()].path = path
+    w.ships[si.to_u64()].moving = false
+    w.ships[si.to_u64()].seg_t = 0.0
+    w.ships[si.to_u64()].seg_from = w.ships[si.to_u64()].pos
+    w.ships[si.to_u64()].escort = .None
+    w.ships[si.to_u64()].cv_pay = 0.0
+}
+
+pub fn World.update_convoys(mut w: World, dt: f64) {
+    w.convoy_t -= dt
+    if w.convoy_t <= 0.0 {
+        w.convoy_t = booty.core.CONVOY_EVERY
+        w.spawn_convoy()
+    }
+    let n = w.ships.len()
+    let i: u64 = 0u64
+    while i < n {
+        if w.ships[i].convoy && w.ships[i].alive {
+            if w.ships[i].escort is .None {
+                let ch = w.ships[i].hex
+                let j: u64 = 0u64
+                let claimed = false
+                while j < n && !claimed {
+                    let o = w.ships[j]
+                    if o.alive && !o.convoy && booty.core.hdist(o.hex, ch) <= 1 {
+                        w.ships[i].escort = .Some(o.faction)
+                        claimed = true
+                    }
+                    j += 1
+                }
+            }
+            let esc = w.ships[i].escort
+            if esc is .Some(ef) {
+                let pay = w.ships[i].cv_pay + booty.core.CONVOY_PAY * dt
+                let whole = pay.to_i64()
+                if whole > 0 {
+                    w.ships[i].cv_pay = pay - whole.to_f64()
+                    if w.res.contains(ef) { w.add_res(ef, whole, 0) }
+                } else { w.ships[i].cv_pay = pay }
+            }
+            let dest = w.ships[i].cv_dest.to_u64()
+            if w.ships[i].path.is_empty() && dest < w.towns.len() {
+                if booty.core.hdist(w.ships[i].hex, w.towns[dest].hex) <= 1 {
+                    w.ships[i].alive = false
+                    w.ships[i].sink_t = 0.0
+                    w.ships[i].respawn_t = 999.0
+                }
+            }
+        }
+        i += 1u64
+    }
+}
+
+pub fn World.make_krakens(mut w: World) {
+    w.krakens = []
+    w.kraken_cands = []
+    if w.cfg.kraken == 0u32 { return }
+    let keys = w.grid.cells.keys()
+    let all: Vec<booty.core.Hex> = []
+    for h in keys {
+        if !w.grid.walkable(h) { continue }
+        let near = for wr in w.grid.wreck_list {
+            let d = booty.core.hdist(h, wr.0)
+            if d <= 2 && d >= 1 { break true }
+        } else { false }
+        if near { all.push(h) }
+    }
+    all.sort_by_key { h => h.q.to_i64() * 1000i64 + h.r.to_i64() + 500i64 }
+    w.kraken_cands = all
+    let n = w.kraken_cands.len()
+    if n == 0u64 { return }
+    let half: u64 = if n / 2u64 < 1u64 { 1u64 } else { n / 2u64 }
+    let i: u64 = 0
+    while i < 2u64 {
+        let ci: u64 = (i * half) % n
+        let hx = w.kraken_cands[ci]
+        w.krakens.push(Kraken { id: i.to_u32(), hex: hx, grab: .None, t: 0.0, cd: 0.0, active: true, ci: ci.to_u32() })
+        i += 1
+    }
+}
+
+pub fn World.update_krakens(mut w: World, dt: f64) {
+    if w.cfg.kraken == 0u32 { return }
+    let nk = w.krakens.len()
+    let ki: u64 = 0
+    while ki < nk {
+        if !w.krakens[ki].active {
+            w.krakens[ki].cd -= dt
+            if w.krakens[ki].cd <= 0.0 {
+                if !w.kraken_cands.is_empty() {
+                    let ci = (w.krakens[ki].ci.to_u64() + 1u64) % w.kraken_cands.len()
+                    w.krakens[ki].ci = ci.to_u32()
+                    w.krakens[ki].hex = w.kraken_cands[ci]
+                }
+                w.krakens[ki].active = true
+                w.krakens[ki].grab = .None
+                w.krakens[ki].t = 0.0
+                let pos = booty.core.hex_center(w.krakens[ki].hex)
+                w.push_event(Event.Kraken { pos: pos, a: "spawn" })
+                w.snd_at_vol("splash", pos, 0.7)
+            }
+            ki += 1
+            continue
+        }
+        if w.krakens[ki].grab is .Some(gsid) {
+            let si_opt = w.by_sid.lookup(gsid)
+            if si_opt is .None {
+                w.krakens[ki].grab = .None; w.krakens[ki].t = 0.0
+            } else {
+                let si = si_opt ?? 0u32
+                if si.to_u64() >= w.ships.len() || !w.ships[si.to_u64()].alive {
+                    w.krakens[ki].grab = .None; w.krakens[ki].t = 0.0
+                } else {
+                    w.krakens[ki].t -= dt
+                    let dmg = booty.core.KRAKEN_DPS * dt
+                    let hp = w.ships[si.to_u64()].hp
+                    if hp - dmg <= 0.0 {
+                        w.ship_take_hit(si, hp * 2.0 + 5.0, .None, .None)
+                    } else {
+                        w.ships[si.to_u64()].hp = hp - dmg
+                    }
+                    if w.krakens[ki].t <= 0.0 || !w.ships[si.to_u64()].alive {
+                        if w.ships[si.to_u64()].alive { w.ships[si.to_u64()].hold_t = 0.0 }
+                        w.krakens[ki].grab = .None
+                        w.krakens[ki].active = false
+                        w.krakens[ki].cd = booty.core.KRAKEN_RESPAWN
+                        w.krakens[ki].t = 0.0
+                        let pos = booty.core.hex_center(w.krakens[ki].hex)
+                        w.push_event(Event.Kraken { pos: pos, a: "release" })
+                        w.snd_at_vol("splash", pos, 0.6)
+                    }
+                }
+            }
+            ki += 1
+            continue
+        }
+        let ns = w.ships.len()
+        let si: u64 = 0
+        let grabbed = false
+        while si < ns && !grabbed {
+            let s = w.ships[si]
+            if s.alive && !s.convoy && s.hold_t <= 0.0 && booty.core.hdist(s.hex, w.krakens[ki].hex) <= 1 {
+                let sid = s.sid
+                let sname = s.name.clone()
+                let sfac = s.faction
+                w.krakens[ki].grab = .Some(sid)
+                w.krakens[ki].t = booty.core.KRAKEN_GRAB_SEC
+                w.ships[si].hold_t = booty.core.KRAKEN_GRAB_SEC
+                let pos = booty.core.hex_center(w.krakens[ki].hex)
+                w.push_event(Event.Kraken { pos: pos, a: "grab" })
+                w.snd_at_vol("creak", pos, 0.7)
+                let tid = w.team_id(sfac)
+                w.log_team("${sname} is caught in a kraken's grip!", booty.core.Rgb { r: 150, g: 240, b: 180 }, .Some(tid), .None)
+                grabbed = true
+            }
+            si += 1
+        }
+        ki += 1
+    }
+}
+
 pub fn World.make_whirls(mut w: World) {
     let keys = w.grid.cells.keys()
     let sea: Vec<booty.core.Hex> = []
@@ -670,6 +912,22 @@ pub fn World.env_speed(w: World, si: u32) -> f64 {
 }
 
 // ------------------------------------------------------------------ WorldBase rules helpers
+pub fn World.ship_foe(w: World, a: u32, tgt: Target) -> bool {
+    match tgt {
+        .Ship(j) => {
+            if j.to_u64() >= w.ships.len() { false }
+            else {
+                let s = w.ships[j.to_u64()]
+                if s.convoy {
+                    match s.escort { .Some(e) => !w.same_team(e, a), .None => true }
+                } else { w.hostile(a, s.faction) }
+            }
+        }
+        .Town(j) => if j.to_u64() < w.towns.len() { w.hostile(a, w.towns[j.to_u64()].owner) } else { false },
+        .Struct(j) => if j.to_u64() < w.structs.len() { w.hostile(a, w.structs[j.to_u64()].owner) } else { false }
+    }
+}
+
 pub fn World.hostile(w: World, a: u32, b: u32) -> bool {
     w.team_id(a) != w.team_id(b)
 }

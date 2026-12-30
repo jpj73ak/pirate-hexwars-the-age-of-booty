@@ -45,12 +45,14 @@ pub struct Chapter {
     pub wind: u32
     pub shipcls: u32
     pub ammo: u32
+    pub kraken: u32
     pub gold: u32
     pub wood: u32
     pub ships: Vec<ShipClass>
     pub objectives: Vec<ChapterObjective>
     pub lose: str
     pub lines: Vec<ChapterLine>
+    pub epilogue: str
     pub unlocks: str
 }
 
@@ -72,6 +74,7 @@ pub struct ChapterMeta {
     pub blurb: str
     pub brief: str
     pub objectives: Vec<MetaObjective>
+    pub epilogue: str
     pub unlocks: str
     pub ai: u32
     pub humans_max: u32
@@ -93,12 +96,14 @@ priv fn build_ch1() -> Chapter {
     lines.push(ChapterLine { at: .None, on: .Some("capture"), n: .Some(2), id: .None, who: "Old Maggie Flint", text: "Two ports! Well kept, captain. A faithful watch blesses every ship in the fleet." })
     lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("watch"), who: "Old Maggie Flint", text: "That's the watch kept. Rest easy tonight - tomorrow we sail into rougher weather." })
     Chapter {
+        kraken: 0,
         key: "ch1", title: "The First Watch", sub: "Learn the helm with Old Maggie Flint",
         blurb: "A calm dawn, a wise old mentor, and two harbors waiting for a steady hand. Every voyage of faith begins with a faithful first watch.",
         brief: "Welcome aboard, captain! Old Maggie Flint has sailed these waters for forty years, and today she is teaching you the ropes. Sail your three brigs out and capture two towns for the fleet: fire on a port until she strikes her colors, then move in close to raise your flag. Stay near your ships, keep a weather eye on the horizon, and remember that a good watch is a gift to the whole crew. 'Unless the Lord watches over the city, the watchmen stand guard in vain.' (Psalm 127:1)",
         seed: 1501, ai: 1, diff: 0, weather: 0, wind: 0, shipcls: 0, ammo: 0,
         gold: 120, wood: 80,
         ships: ships, objectives: objectives, lose: "no_towns", lines: lines,
+        epilogue: "The lanterns of two harbors burn steady tonight, and Old Maggie says the watch was kept well. Rest, captain - the sea will still be there at dawn.",
         unlocks: "Unlocks: Chapter 2 - Bearing One Another's Burdens",
     }
 }
@@ -119,12 +124,14 @@ priv fn build_ch2() -> Chapter {
     lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("stand"), who: "Old Maggie Flint", text: "The home harbor held! Seventy-five seconds and not a plank lost." })
     lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("relief"), who: "Old Maggie Flint", text: "Relief has come, and it came on our sails. Bear one another's burdens - that's the whole of it." })
     Chapter {
+        kraken: 0,
         key: "ch2", title: "Bearing One Another's Burdens", sub: "Hold the home harbor through the storm",
         blurb: "A squall has swept in over the bay, and a raider fleet means to starve the home harbor out. Stand fast together until the weather breaks.",
         brief: "Storm clouds are rolling across the bay and the enemy means to cut us off. Keep every home port in friendly hands for a full 75 seconds, and take one town for the fleet while you are at it. Inside a storm your ships slow down and their guns reload more slowly, so give the black clouds a wide berth when you can. No sailor stands this watch alone: bear one another's burdens, and so fulfill the law of Christ. (Galatians 6:2)",
         seed: 1502, ai: 1, diff: 1, weather: 1, wind: 0, shipcls: 1, ammo: 1,
         gold: 110, wood: 80,
         ships: ships, objectives: objectives, lose: "no_towns", lines: lines,
+        epilogue: "The squall passed and not a plank was lost; the fleet stood by one another until the weather broke. Fair winds always come again to those who keep watch together.",
         unlocks: "Unlocks: Chapter 3 - Where Your Treasure Is",
     }
 }
@@ -147,12 +154,14 @@ priv fn build_ch3() -> Chapter {
     lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("hoards"), who: "Lucky Pim", text: "The hoards are ours! Still, the best treasure is the crew that shares the sailing." })
     lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("port"), who: "Old Maggie Flint", text: "Town and treasure both. Keep your heart set on what lasts, captain." })
     Chapter {
+        kraken: 0,
         key: "ch3", title: "Where Your Treasure Is", sub: "Race for buried treasure on the turning wind",
         blurb: "Rumors of buried chests are flying across the bay, and every fleet wants the lion's share. Follow the maps, dig two hoards, and take a town while you are at it.",
         brief: "Buried chests are turning up on these islands, and every fleet wants the lion's share. Follow the treasure map markers to dig up two hoards, and capture one town for the fleet on your way. The trade wind turns slowly across the bay - run before it and your ships fly, fight against it and they crawl. So mind where your heart is set: where your treasure is, there your heart will be also. (Matthew 6:21)",
         seed: 1503, ai: 1, diff: 1, weather: 0, wind: 1, shipcls: 1, ammo: 1,
         gold: 100, wood: 70,
         ships: ships, objectives: objectives, lose: "no_towns", lines: lines,
+        epilogue: "Two chests sit safe in your hold, but it is the crew that shares the sailing that keeps its worth. Gold glitters; a thankful heart glows.",
         unlocks: "Unlocks: Chapter 4 - The Least of These",
     }
 }
@@ -174,12 +183,14 @@ priv fn build_ch4() -> Chapter {
     lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("shelter"), who: "Old Maggie Flint", text: "Two towns in friendly hands. Now every rescued sailor has a roof and a fire." })
     lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("castaways"), who: "Dr. Ines Vale", text: "All three safe. Whatever ye do for the least of these, captain, ye do for the One who made the sea." })
     Chapter {
+        kraken: 0,
         key: "ch4", title: "The Least of These", sub: "Rescue storm castaways and shelter them well",
         blurb: "A storm has scattered three friendly crews onto the rocks. Pull them from the water, bring them home, and hold two towns together.",
         brief: "A squall has wrecked three friendly ships along the coast, and their crews are clinging to the rocks. Sail close to a castaway to pull them aboard - every rescued captain joins your fleet with a ship of their own. Rescue three castaways, and hold two towns at once so there is a safe harbor to bring them home to. The storm still slows ships and reloads alike, and the wind is turning, so choose your course with care. Whatever you did for one of the least of these, you did for me. (Matthew 25:40)",
         seed: 1504, ai: 1, diff: 1, weather: 1, wind: 1, shipcls: 1, ammo: 1,
         gold: 110, wood: 80,
         ships: ships, objectives: objectives, lose: "no_towns", lines: lines,
+        epilogue: "Three crews sleep warm and dry tonight because you turned back for them. Every hand pulled from the sea is a flag planted in a kinder world.",
         unlocks: "Unlocks: Chapter 5 - A Strong Tower",
     }
 }
@@ -202,12 +213,14 @@ priv fn build_ch5() -> Chapter {
     lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("ports"), who: "Old Maggie Flint", text: "Two towns flying our flag, and now a stout wall beside the home harbor. Run to the Lord, captain, and ye shall be safe." })
     lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("raiders"), who: "Barnaby Crook", text: "The raid is broken! Proverbs was right - a strong tower is a mighty good neighbor." })
     Chapter {
+        kraken: 0,
         key: "ch5", title: "A Strong Tower", sub: "Raise a fort beside the home island",
         blurb: "Raiders are prowling the coast of the home island. Raise an island fort or watchtower of your own, take two towns, and send two enemy ships to the bottom.",
         brief: "Word has come that the raiders are coming for our islands, so it is time to raise some stone. On your home island, build an island fort (120 gold, 80 wood) to keep the raiders off your harbor, or a watchtower (60 gold, 40 wood) to spot them early and a harbour (90 gold, 70 wood) to patch your ships. Capture two towns and sink two enemy ships to break the raid. The name of the Lord is a strong tower; the righteous run to it and are safe. (Proverbs 18:10)",
         seed: 1505, ai: 1, diff: 1, weather: 0, wind: 1, shipcls: 1, ammo: 1,
         gold: 160, wood: 120,
         ships: ships, objectives: objectives, lose: "no_towns", lines: lines,
+        epilogue: "Your fort stands over the harbor and the raiders have slipped away into the fog. A tower keeps a harbor safe; a faithful friend keeps the heart safe.",
         unlocks: "Unlocks: Chapter 6 - Blessed Are the Peacemakers",
     }
 }
@@ -229,12 +242,14 @@ priv fn build_ch6() -> Chapter {
     lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("anchorage"), who: "Lady Amethyst", text: "Three harbors held at once, and Blue still sails straight. Perhaps there's a better way to settle a bay." })
     lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("treaty"), who: "Blackheart Dredge", text: "Peace, then, Lady Amethyst - and peace with you, Blue. Blessed are the peacemakers, for they shall be called children of God." })
     Chapter {
+        kraken: 0,
         key: "ch6", title: "Blessed Are the Peacemakers", sub: "Make peace between two quarrelling fleets",
         blurb: "Red and violet fleets are fighting over the same bay, and both are spoiling for a fight. Hold three towns at once, capture three, and prove there is a better way.",
         brief: "Two rival fleets are quarrelling over these waters, and both are spoiling for a fight. Hold three towns at once and capture three in all to steady the bay and bring the quarrel to an end. If friends sail with you, send them a hail and make peace with the Right of Parley - one team of friends is stronger than two lonely crews. Storms are drifting through as well, so keep clear of the clouds when you can. Blessed are the peacemakers, for they will be called children of God. (Matthew 5:9)",
         seed: 1506, ai: 2, diff: 1, weather: 1, wind: 0, shipcls: 1, ammo: 1,
         gold: 120, wood: 90,
         ships: ships, objectives: objectives, lose: "no_towns", lines: lines,
+        epilogue: "The quarrelling colors fly side by side over three quiet towns. You brought two stubborn fleets to the same table - and the bay is the better for it.",
         unlocks: "Unlocks: Chapter 7 - The Old Has Gone",
     }
 }
@@ -258,12 +273,14 @@ priv fn build_ch7() -> Chapter {
     lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("home"), who: "Baby New Year", text: "Sixty seconds safe! The new year's off to a good start!" })
     lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("sunk"), who: "Old Maggie Flint", text: "The old has gone and the new has come! Happy New Year, captain - sail on in hope." })
     Chapter {
+        kraken: 0,
         key: "ch7", title: "The Old Has Gone", sub: "Outlast Father Time and Baby New Year in the winter storm",
         blurb: "New Year's Eve, and Father Time and Baby New Year have each raised a fleet to race you across the winter bay. Keep the home harbor, take two towns, and outlast the old year.",
         brief: "It is New Year's Eve on the bay, and Father Time and Baby New Year are each leading a fleet against you. Keep every home port in friendly hands for 60 seconds, capture two towns, and sink three enemy ships to see the new year in. Winter storms drift across the water and the wind is turning, so mind the clouds and run before the tempest. If anyone is in Christ, the new creation has come: the old has gone, the new is here! (2 Corinthians 5:17)",
         seed: 1507, ai: 2, diff: 1, weather: 1, wind: 1, shipcls: 1, ammo: 1,
         gold: 130, wood: 100,
         ships: ships, objectives: objectives, lose: "no_towns", lines: lines,
+        epilogue: "The old year slips beneath the waves with Father Time's last salute, and the bells of the new year ring out across the winter bay. What is past is past; a new morning is already on the horizon.",
         unlocks: "Unlocks: Chapter 8 - Grace Abounds",
     }
 }
@@ -286,12 +303,14 @@ priv fn build_ch8() -> Chapter {
     lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("crown"), who: "Blackheart Dredge", text: "Five towns... I've done dark deeds in these waters, captain, and ye answered with kindness. Forgive me, and I'll sail a better course." })
     lines.push(ChapterLine { at: .None, on: .Some("obj"), n: .None, id: .Some("crown"), who: "Old Maggie Flint", text: "Neither do I condemn ye, old friend - go, and sail a new one. Grace abounds! Thank ye for playing The Age of Booty!" })
     Chapter {
+        kraken: 1,
         key: "ch8", title: "Grace Abounds", sub: "One last free-for-all for the whole bay",
         blurb: "Every fleet, every fort, every squall and wind in the bay, all at once for one last race. Hold five towns and keep the home harbor ninety seconds - and hear good news before the bells ring.",
         brief: "This is it, captain: every fleet in the bay, every fort and tower, storms and turning winds, all at once for one last free-for-all. Hold five towns at once and keep every home port in friendly hands for 90 seconds to win the day. Raise forts and watchtowers where they will do the most good, choose your shot from round, chain, grape and mortar, and keep friends close. Here is a trustworthy saying, worthy of full acceptance: Christ Jesus came into the world to save sinners - of whom I am the foremost. (1 Timothy 1:15)",
         seed: 1508, ai: 2, diff: 2, weather: 1, wind: 1, shipcls: 1, ammo: 1,
         gold: 160, wood: 120,
         ships: ships, objectives: objectives, lose: "no_towns", lines: lines,
+        epilogue: "Five flags, one harbor, and every ship in the bay singing the same song. You sailed through storms and wars to a table set with grace - and there is room for one more seat. The Age of Booty has begun.",
         unlocks: "Unlocks: The Age of Booty - thank you for playing!",
     }
 }
@@ -304,6 +323,7 @@ priv fn meta_ch1(order: Option<u32>) -> ChapterMeta {
         key: "ch1", title: "The First Watch", sub: "Learn the helm with Old Maggie Flint",
         blurb: "A calm dawn, a wise old mentor, and two harbors waiting for a steady hand. Every voyage of faith begins with a faithful first watch.",
         brief: "Welcome aboard, captain! Old Maggie Flint has sailed these waters for forty years, and today she is teaching you the ropes. Sail your three brigs out and capture two towns for the fleet: fire on a port until she strikes her colors, then move in close to raise your flag. Stay near your ships, keep a weather eye on the horizon, and remember that a good watch is a gift to the whole crew. 'Unless the Lord watches over the city, the watchmen stand guard in vain.' (Psalm 127:1)",
+        epilogue: "The lanterns of two harbors burn steady tonight, and Old Maggie says the watch was kept well. Rest, captain - the sea will still be there at dawn.",
         objectives: objectives, unlocks: "Unlocks: Chapter 2 - Bearing One Another's Burdens", ai: 1, humans_max: 6, order: order,
     }
 }
@@ -316,6 +336,7 @@ priv fn meta_ch2(order: Option<u32>) -> ChapterMeta {
         key: "ch2", title: "Bearing One Another's Burdens", sub: "Hold the home harbor through the storm",
         blurb: "A squall has swept in over the bay, and a raider fleet means to starve the home harbor out. Stand fast together until the weather breaks.",
         brief: "Storm clouds are rolling across the bay and the enemy means to cut us off. Keep every home port in friendly hands for a full 75 seconds, and take one town for the fleet while you are at it. Inside a storm your ships slow down and their guns reload more slowly, so give the black clouds a wide berth when you can. No sailor stands this watch alone: bear one another's burdens, and so fulfill the law of Christ. (Galatians 6:2)",
+        epilogue: "The squall passed and not a plank was lost; the fleet stood by one another until the weather broke. Fair winds always come again to those who keep watch together.",
         objectives: objectives, unlocks: "Unlocks: Chapter 3 - Where Your Treasure Is", ai: 1, humans_max: 6, order: order,
     }
 }
@@ -328,6 +349,7 @@ priv fn meta_ch3(order: Option<u32>) -> ChapterMeta {
         key: "ch3", title: "Where Your Treasure Is", sub: "Race for buried treasure on the turning wind",
         blurb: "Rumors of buried chests are flying across the bay, and every fleet wants the lion's share. Follow the maps, dig two hoards, and take a town while you are at it.",
         brief: "Buried chests are turning up on these islands, and every fleet wants the lion's share. Follow the treasure map markers to dig up two hoards, and capture one town for the fleet on your way. The trade wind turns slowly across the bay - run before it and your ships fly, fight against it and they crawl. So mind where your heart is set: where your treasure is, there your heart will be also. (Matthew 6:21)",
+        epilogue: "Two chests sit safe in your hold, but it is the crew that shares the sailing that keeps its worth. Gold glitters; a thankful heart glows.",
         objectives: objectives, unlocks: "Unlocks: Chapter 4 - The Least of These", ai: 1, humans_max: 6, order: order,
     }
 }
@@ -340,6 +362,7 @@ priv fn meta_ch4(order: Option<u32>) -> ChapterMeta {
         key: "ch4", title: "The Least of These", sub: "Rescue storm castaways and shelter them well",
         blurb: "A storm has scattered three friendly crews onto the rocks. Pull them from the water, bring them home, and hold two towns together.",
         brief: "A squall has wrecked three friendly ships along the coast, and their crews are clinging to the rocks. Sail close to a castaway to pull them aboard - every rescued captain joins your fleet with a ship of their own. Rescue three castaways, and hold two towns at once so there is a safe harbor to bring them home to. The storm still slows ships and reloads alike, and the wind is turning, so choose your course with care. Whatever you did for one of the least of these, you did for me. (Matthew 25:40)",
+        epilogue: "Three crews sleep warm and dry tonight because you turned back for them. Every hand pulled from the sea is a flag planted in a kinder world.",
         objectives: objectives, unlocks: "Unlocks: Chapter 5 - A Strong Tower", ai: 1, humans_max: 6, order: order,
     }
 }
@@ -352,6 +375,7 @@ priv fn meta_ch5(order: Option<u32>) -> ChapterMeta {
         key: "ch5", title: "A Strong Tower", sub: "Raise a fort beside the home island",
         blurb: "Raiders are prowling the coast of the home island. Raise an island fort or watchtower of your own, take two towns, and send two enemy ships to the bottom.",
         brief: "Word has come that the raiders are coming for our islands, so it is time to raise some stone. On your home island, build an island fort (120 gold, 80 wood) to keep the raiders off your harbor, or a watchtower (60 gold, 40 wood) to spot them early and a harbour (90 gold, 70 wood) to patch your ships. Capture two towns and sink two enemy ships to break the raid. The name of the Lord is a strong tower; the righteous run to it and are safe. (Proverbs 18:10)",
+        epilogue: "Your fort stands over the harbor and the raiders have slipped away into the fog. A tower keeps a harbor safe; a faithful friend keeps the heart safe.",
         objectives: objectives, unlocks: "Unlocks: Chapter 6 - Blessed Are the Peacemakers", ai: 1, humans_max: 6, order: order,
     }
 }
@@ -364,6 +388,7 @@ priv fn meta_ch6(order: Option<u32>) -> ChapterMeta {
         key: "ch6", title: "Blessed Are the Peacemakers", sub: "Make peace between two quarrelling fleets",
         blurb: "Red and violet fleets are fighting over the same bay, and both are spoiling for a fight. Hold three towns at once, capture three, and prove there is a better way.",
         brief: "Two rival fleets are quarrelling over these waters, and both are spoiling for a fight. Hold three towns at once and capture three in all to steady the bay and bring the quarrel to an end. If friends sail with you, send them a hail and make peace with the Right of Parley - one team of friends is stronger than two lonely crews. Storms are drifting through as well, so keep clear of the clouds when you can. Blessed are the peacemakers, for they will be called children of God. (Matthew 5:9)",
+        epilogue: "The quarrelling colors fly side by side over three quiet towns. You brought two stubborn fleets to the same table - and the bay is the better for it.",
         objectives: objectives, unlocks: "Unlocks: Chapter 7 - The Old Has Gone", ai: 2, humans_max: 6, order: order,
     }
 }
@@ -377,6 +402,7 @@ priv fn meta_ch7(order: Option<u32>) -> ChapterMeta {
         key: "ch7", title: "The Old Has Gone", sub: "Outlast Father Time and Baby New Year in the winter storm",
         blurb: "New Year's Eve, and Father Time and Baby New Year have each raised a fleet to race you across the winter bay. Keep the home harbor, take two towns, and outlast the old year.",
         brief: "It is New Year's Eve on the bay, and Father Time and Baby New Year are each leading a fleet against you. Keep every home port in friendly hands for 60 seconds, capture two towns, and sink three enemy ships to see the new year in. Winter storms drift across the water and the wind is turning, so mind the clouds and run before the tempest. If anyone is in Christ, the new creation has come: the old has gone, the new is here! (2 Corinthians 5:17)",
+        epilogue: "The old year slips beneath the waves with Father Time's last salute, and the bells of the new year ring out across the winter bay. What is past is past; a new morning is already on the horizon.",
         objectives: objectives, unlocks: "Unlocks: Chapter 8 - Grace Abounds", ai: 2, humans_max: 6, order: order,
     }
 }
@@ -389,6 +415,7 @@ priv fn meta_ch8(order: Option<u32>) -> ChapterMeta {
         key: "ch8", title: "Grace Abounds", sub: "One last free-for-all for the whole bay",
         blurb: "Every fleet, every fort, every squall and wind in the bay, all at once for one last race. Hold five towns and keep the home harbor ninety seconds - and hear good news before the bells ring.",
         brief: "This is it, captain: every fleet in the bay, every fort and tower, storms and turning winds, all at once for one last free-for-all. Hold five towns at once and keep every home port in friendly hands for 90 seconds to win the day. Raise forts and watchtowers where they will do the most good, choose your shot from round, chain, grape and mortar, and keep friends close. Here is a trustworthy saying, worthy of full acceptance: Christ Jesus came into the world to save sinners - of whom I am the foremost. (1 Timothy 1:15)",
+        epilogue: "Five flags, one harbor, and every ship in the bay singing the same song. You sailed through storms and wars to a table set with grace - and there is room for one more seat. The Age of Booty has begun.",
         objectives: objectives, unlocks: "Unlocks: The Age of Booty - thank you for playing!", ai: 2, humans_max: 6, order: order,
     }
 }

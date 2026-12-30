@@ -594,7 +594,11 @@ def main(argv=None):
                 counts=counts, ticks=a.memory_ticks,
                 rss_method='std.perf.rss_bytes() reads /proc/self/statm resident pages; peak is std.perf.peak_rss_bytes() (/proc/self/status VmHWM)',
                 heap_method='std.perf.heap_bytes() is cumulative allocated bytes (not live); blood profile --heap-live reports peak live heap bytes from the instrumented counting allocator',
-                limitations='RSS deltas are page-granular and include allocator arena retention/overhead; measure N=1/10/40 kept alive simultaneously and divide by N; process base and std library overhead are not removed from RSS (peak heap profile subtracts the N=0 run)'),
+                limitations=(
+                    'RSS deltas are page-granular and include allocator arena retention/overhead; '
+                    'measure N=1/10/40 kept alive simultaneously and divide by N; process base and std '
+                    'library overhead are not removed from RSS (peak heap profile subtracts the N=0 run)'
+                )),
             script_wall_s=round(time.time() - started, 2),
         )
         results = dict(meta=meta, python_baseline=PYTHON_BASELINE, configs=configs_out,

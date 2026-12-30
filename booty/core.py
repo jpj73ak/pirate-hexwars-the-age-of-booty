@@ -46,8 +46,17 @@ SHIP_COST = (90, 60)
 CLASSES = {
     'sloop':   dict(name='Sloop',   hull=.72, speed=1.28, ports=-1, arm=.00, vis=1, dmg=.85, cost=(60, 30)),
     'brig':    dict(name='Brig',    hull=1.,  speed=1.,   ports=0,  arm=.00, vis=0, dmg=1.,  cost=(90, 60)),
-    'galleon': dict(name='Galleon', hull=1.55, speed=.74, ports=1,  arm=.08, vis=0, dmg=1.1, cost=(160, 110))}
-CLASS_ORDER = ('sloop', 'brig', 'galleon')
+    'galleon': dict(name='Galleon', hull=1.55, speed=.74, ports=1,  arm=.08, vis=0, dmg=1.1, cost=(160, 110)),
+    'boarder': dict(name='Boarder', hull=.9,  speed=.95, ports=-1, arm=.00, vis=0, dmg=.8,  cost=(100, 70))}
+CLASS_ORDER = ('sloop', 'brig', 'galleon', 'boarder')
+BOARDER_GRAPPLE = 1.6        # 0.16: an adjacent enemy Boarder makes a ship reload 1.6x slower
+BOARDER_TOWN = 1.35          # 0.16: a Boarder's shots hit towns and structures 1.35x harder
+# 0.16 Trade convoys: one neutral merchant brig every ~75 s, escorted fleets earn 8 g/s, sinking it pays 120 gold.
+CONVOY_EVERY = 75.0
+CONVOY_FIRST = 45.0
+CONVOY_PAY = 8.0
+CONVOY_BOUNTY = 120
+MAX_CONVOYS = 3
 # per-ammo: reload multiplier, hex range, ship dmg x ball_dmg, town dmg x ball_dmg, slow seconds, splash multiplier + radius (hexes), may fire while moving, flight seconds
 AMMO = {
     'round':  dict(name='Round shot', reload=1.,   rng=1, ship=1.,  town=1.,  slow=0., splash=0.,  splash_r=0, moving=1, dur=.55),
@@ -67,7 +76,10 @@ STORM_SLOW, STORM_RELOAD = .8, 1.2                 # inside a storm: speed x.8 a
 WIND_BONUS, WIND_TURN = .15, .02                   # trade wind: +-15 % speed, slowly turning (rad/s)
 K = 3  # sprite supersampling
 # chat: 0 quiet, 1 normal, 2 chatty; shipcls/ammo: 1 = classes / all ammo, 0 = classic; weather/wind: 0 off, 1 on; chapter: '' = free play or a campaign key
-DEFAULT_CFG = dict(humans=1, ai=1, allies=0, aiteam=0, diff=0, tv=0, sound=0, chat=1, shipcls=1, ammo=1, weather=0, wind=0, chapter='')
+DEFAULT_CFG = dict(humans=1, ai=1, allies=0, aiteam=0, diff=0, tv=0, sound=0, chat=1, shipcls=1, ammo=1, weather=0, wind=0, chapter='', seed=0, kraken=0)
+KRAKEN_GRAB_SEC = 1.5      # 0.16: how long the kraken holds a ship
+KRAKEN_DPS = 6.0           # 0.16: damage per second while held
+KRAKEN_RESPAWN = 25.0      # 0.16: seconds until the kraken resurfaces at another wreck hex
 PARLEY_RANGE = 7
 HOSTILE_EV = ('attack', 'kill', 'sink', 'capture', 'hit', 'low')
 SEA_DEEP, SEA_SHALLOW = (20, 84, 148), (72, 196, 196)
@@ -106,7 +118,7 @@ def hull_w(t, B):
 
 class ShipDims:
     def __init__(self, hull, cannons, sails, kind='brig'):
-        cl = CLASSES.get(kind, CLASSES['brig']); k = {'sloop': (.84, .86), 'galleon': (1.24, 1.24)}.get(kind, (1., 1.))
+        cl = CLASSES.get(kind, CLASSES['brig']); k = {'sloop': (.84, .86), 'galleon': (1.24, 1.24), 'boarder': (.96, .94)}.get(kind, (1., 1.))
         self.L = (44 + 4 * hull + 2 * sails) * k[0]
         self.B = (11 + 1.4 * hull) * k[1]
         self.ports = max(1, 2 + cannons + cl['ports'])

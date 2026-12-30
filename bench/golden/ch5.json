@@ -19,7 +19,9 @@
     "chat": 1,
     "diff": 1,
     "humans": 1,
+    "kraken": 0,
     "listed": 1,
+    "seed": 0,
     "shipcls": 1,
     "weather": 0,
     "wind": 1
@@ -49,6 +51,8 @@
     "chat": 1,
     "diff": 1,
     "humans": 1,
+    "kraken": 0,
+    "seed": 0,
     "shipcls": 1,
     "weather": 0,
     "wind": 1
@@ -57,6 +61,7 @@
     "ai": 1,
     "blurb": "Raiders are prowling the coast of the home island. Raise an island fort or watchtower of your own, take two towns, and send two enemy ships to the bottom.",
     "brief": "Word has come that the raiders are coming for our islands, so it is time to raise some stone. On your home island, build an island fort (120 gold, 80 wood) to keep the raiders off your harbor, or a watchtower (60 gold, 40 wood) to spot them early and a harbour (90 gold, 70 wood) to patch your ships. Capture two towns and sink two enemy ships to break the raid. The name of the Lord is a strong tower; the righteous run to it and are safe. (Proverbs 18:10)",
+    "epilogue": "Your fort stands over the harbor and the raiders have slipped away into the fog. A tower keeps a harbor safe; a faithful friend keeps the heart safe.",
     "humans_max": 6,
     "key": "ch5",
     "objectives": [

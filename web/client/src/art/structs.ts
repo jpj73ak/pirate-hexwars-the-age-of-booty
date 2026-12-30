@@ -4,8 +4,9 @@ import { Rng } from '../rng';
 import { circle, ellipse, line, lines, makeCanvas, polygon, rect, type Canvas, type Color, type Pt } from '../draw';
 import { rock } from './helpers';
 import { NEW_YEAR_LIGHTS, pine } from './festive';
+import { CanvasLru, canvasBytes } from './cache';
 
-const cache = new Map<string, Canvas>();
+const cache = new CanvasLru<Canvas>(8 * 1024 * 1024, canvasBytes, 128);
 export const STRUCT_KK = 2, STRUCT_SIZE = 88 * STRUCT_KK;
 
 const KINDS = ['fort', 'tower', 'dock'] as const;
@@ -392,7 +393,7 @@ export function structSprite(kindRaw: string, owner: number): Canvas {
 }
 
 // ---- HUD build-button icons: clean silhouettes tinted with the faction colour
-const icons = new Map<string, Canvas>();
+const icons = new CanvasLru<Canvas>(2 * 1024 * 1024, canvasBytes, 128);
 export function structIcon(kindRaw: string, col: RGB, size: number): Canvas {
   const kind = normKind(kindRaw);
   const sz = Math.max(12, Math.round(size));

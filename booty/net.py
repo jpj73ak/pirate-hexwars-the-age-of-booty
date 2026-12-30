@@ -88,6 +88,8 @@ def sanitize(faction, raw):
         if n == 'break' and not a: return (n, faction)
         if n == 'hail' and len(a) == 1:
             s = _int(a[0], 0, 1 << 30); return None if s is None else (n, faction, s)
+        if n == 'say' and len(a) == 1:
+            i = _int(a[0], 0, 9); return None if i is None else (n, faction, i)
         if n == 'cutscene_next' and not a: return (n, faction)
     except Exception:
         return None
@@ -119,7 +121,7 @@ def build_welcome(world, faction, names, room):
             'cells': ''.join(TERRAIN_CODE[world.grid.cells[h]] for h in ix.order),
             'art_seed': world.art_seed, 'you': faction, 'factions': world.factions, 'human_f': world.human_f,
             'team': world.team, 'diff': world.diff, 'n_towns': len(world.towns), 'names': names,
-            'cfg': {k: world.cfg.get(k, ('' if k == 'chapter' else 0)) for k in ('humans', 'ai', 'allies', 'aiteam', 'diff', 'chat', 'shipcls', 'ammo', 'weather', 'wind', 'chapter')},
+            'cfg': {k: world.cfg.get(k, ('' if k == 'chapter' else 0)) for k in ('humans', 'ai', 'allies', 'aiteam', 'diff', 'chat', 'shipcls', 'ammo', 'weather', 'wind', 'chapter', 'seed', 'kraken')},
             'wrecks': [ix.idx[c] for c, _ in world.grid.wreck_list], 'whirls': [ix.idx[h] for h in world.whirls if h in ix.idx],
             'chap': chapter_meta(world.chap) if world.scenario else None}
 
@@ -167,6 +169,7 @@ def build_state(world, cs, events):
     vis = fog.vis if fog else set()
     ships = []
     for s in world.ships:
+        if s.convoy: continue
         own = s.faction in mates
         if not own and (not s.alive or s.hex not in vis) and not (not s.alive and s.sink_t > 0 and s.hex in vis): continue
         d = {'id': s.sid, 'f': s.faction, 'i': s.idx, 'x': _r1(s.pos[0]), 'y': _r1(s.pos[1]), 'h': round(s.heading, 2), 'hp': round(s.hp, 1), 'mh': s.max_hp,
@@ -209,6 +212,14 @@ def build_state(world, cs, events):
            'sunk': world.stats['sunk'], 'rescued': world.rescued, 'ais': list(world.ais),
            'lw': [ix.idx[c] for c in world.grid.looted if fog and c in vis and c in ix.idx]}
     if strows: msg['st'] = strows
+    if fog:
+        cv = [[s.sid, _r1(s.pos[0]), _r1(s.pos[1]), round(s.heading, 2), round(s.hp, 1), s.max_hp,
+               s.escort if s.escort is not None else NEUTRAL] for s in world.ships
+              if s.convoy and s.alive and s.hex in vis]
+        if cv: msg['cv'] = cv
+    if world.cfg.get('kraken', 0) and fog:
+        kr = [[k['id'], k['hex'][0], k['hex'][1], 1 if k['active'] else 0, -1 if k['grab'] is None else k['grab']] for k in getattr(world, 'krakens', []) if k['hex'] in fog.expl]
+        if kr: msg['kr'] = kr
     if world.cfg.get('weather', 0) or world.cfg.get('wind', 0):
         wx = {}
         if world.cfg.get('weather', 0): wx['storm'] = [[round(x), round(y), round(r)] for x, y, r in world.storm_cells()]

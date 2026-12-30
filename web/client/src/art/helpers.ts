@@ -1,6 +1,7 @@
 import { clamp, type RGB } from '../core';
 import { Rng } from '../rng';
 import { circle, ellipse, polygon, rect, makeCanvas, css, type Canvas, type Ctx, type Color } from '../draw';
+import { CanvasLru, canvasBytes } from './cache';
 
 export function palm(ctx: Ctx, x: number, y: number, s: number, rng: Rng) {
   ellipse(ctx, [205, 178, 112], x - s * .6 + 3, y - s * .3 + 4, s * 1.3, s * .8);
@@ -34,7 +35,7 @@ export function skull(ctx: Ctx, x: number, y: number, r: number, col: Color = [2
   polygon(ctx, [25, 25, 30], [[x, y + r * .1], [x - r * .12, y + r * .3], [x + r * .12, y + r * .3]]);
 }
 
-const soft = new Map<string, Canvas>();
+const soft = new CanvasLru<Canvas>(2 * 1024 * 1024, canvasBytes, 128);
 /** A soft round glow (4 stacked translucent discs), cached. Used for smoke, glows and clouds. */
 export function softCircle(r: number, col: RGB): Canvas {
   const rr = Math.max(1, Math.trunc(r)), key = `${rr},${col.join(',')}`;

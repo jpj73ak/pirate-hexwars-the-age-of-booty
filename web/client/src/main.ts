@@ -7,9 +7,12 @@ import { Hud, type HudActions } from './hud';
 import { Menu } from './menu';
 import { StoryScreen, loadChapters, markCleared, nextChapterKey } from './campaign';
 import { AudioEngine } from './audio';
+import { sayText } from './quickchat';
+import { dailySeed, dayKey, loadDaily, markDailyDone } from './daily';
 import { CAPTAINS } from './art/portrait';
+import { clearAllArtCaches } from './art/clear';
 import { fireworksAt } from './art/festive';
-import { CUTSCENE_DUR, ANGELS_DUR, NEUTRAL, clamp, type RGB } from './core';
+import { CUTSCENE_DUR, ANGELS_DUR, FNAME, NEUTRAL, clamp, type RGB } from './core';
 import { cutsceneHit, drawCutscene, drawCutsceneGate, nextChapter } from './cutscene';
 import { angelsNextChapter, drawAngels } from './cutsceneAngels';
 import { EmmanuelCutscene } from './cutsceneEmmanuel';
@@ -69,6 +72,7 @@ stats.storyHooks = storyHooks;
 // ---------------------------------------------------------------- menu
 const menu = new Menu({
   create: name => begin({ t: 'create', cfg: { humans: 2, ai: 1, diff: 0 } }, name),
+  daily: name => begin({ t: 'create', cfg: { humans: 1, ai: 2, diff: 1, seed: dailySeed() } }, name),
   join: (name, code) => begin({ t: 'join', room: code }, name),
   start: () => net?.send({ t: 'start' }),
   setCfg: (c: Partial<LobbyCfg>) => net?.send({ t: 'cfg', cfg: c }),
@@ -139,7 +143,7 @@ function onClose(reason: string) {
 function leaveToMenu(msg: string) {
   const n = net; net = null; reconnect = null;
   if (n) { try { n.send({ t: 'leave' }); } catch { /* closing anyway */ } setTimeout(() => n.close(), 150); }
-  input?.dispose(); input = null; hud = null; hudActions = null; renderer = null; world = null; token = null; roomCode = null; welcome = null; pendingAction = null; clearSession(); scoreboardOn = false;
+  input?.dispose(); input = null; hud = null; hudActions = null; renderer?.dispose(); renderer = null; world = null; token = null; roomCode = null; welcome = null; pendingAction = null; clearSession(); clearAllArtCaches(); scoreboardOn = false;
   clearEmmanuelState(); watchingCut = null; resetCombat(); audio.setStorm(false); storySettled = false; story.close();
   mode = 'menu'; menu.screen = 'main'; menu.busy = false; menu.status = msg; menu.lobby = null; stats.world = null;
 }
@@ -184,6 +188,7 @@ function startMatch(first: State) {
   if (!welcome) return;
   const keep = renderer ? { x: renderer.cam.x, y: renderer.cam.y, z: renderer.cam.z } : null;
   input?.dispose();
+  renderer?.dispose();
   world = new ClientWorld(welcome, first, c => net?.cmd(c));
   renderer = new Renderer(canvas, world); renderer.cam.resize(vw, vh); applyContrast(renderer);
   scoreboardOn = false;
@@ -234,6 +239,7 @@ function startMatch(first: State) {
   const wasReconnect = reconnect !== null;
   reconnect = null; mode = 'play'; menu.hideInputs(); if (hud) hud.reconnecting = false; stats.reconnectDone = wasReconnect ? true : stats.reconnectDone;
   hud.addLog(world.chap ? `Chapter: ${world.chap.title} - complete every objective to win. Good luck, ${world.names.get(world.me) ?? 'Captain'}!` : `Hold ${world.winNeed(world.myTeam)} towns for 20 seconds to win. Good luck, ${world.names.get(world.me) ?? 'Captain'}!`, [255, 240, 200]);
+  if (!world.chap && world.cfg.seed === dailySeed()) { const db = loadDaily(); hud.addLog(`Voyage of the Day (${dayKey()}) - same sea for every captain today.${db && db.day === dayKey() ? ` Today's best: ${Math.floor(db.best / 60)}:${String(Math.floor(db.best % 60)).padStart(2, '0')}` : ''}`, [180, 230, 255]); }
   stats.world = world; stats.input = input; stats.cam = renderer.cam; stats.renderer = renderer; stats.hud = hud;
 }
 
@@ -285,10 +291,19 @@ function processEvents() {
       if (pos) { hud.addAlert(pos, String(ev['text'] ?? ''), col); renderer.ping(pos[0], pos[1], col); }
       audio.play('alert', a === 'low' ? .65 : .8);
     } else if (ev.k === 'sunk') { const h = hear(ev.pos); audio.play('creak', .7 * h.vol, h.pan); }
+    else if (ev.k === 'kraken') { const h = hear(ev.pos), a = String(ev['a'] ?? ''); audio.play(a === 'grab' ? 'creak' : 'splash', .75 * h.vol, h.pan); }
     else if (ev.k === 'mission_done') audio.play('dig', .8);
     else if (ev.k === 'gift') audio.play('unwrap', .8);
     else if (ev.k === 'fireworks') audio.play('crackle', .7);
     else if (ev.k === 'story') { const col: RGB = Array.isArray(ev['col']) ? ev['col'] as RGB : [255, 236, 170]; hud.addStory(String(ev['who'] ?? ''), String(ev['text'] ?? ''), col); }
+    else if (ev.k === 'say') {
+      const f = Number(ev['f'] ?? 0), idx = Number(ev['idx'] ?? 0), text = sayText(idx);
+      if (text) {
+        const name = world.names.get(f) ?? FNAME[f] ?? 'Captain';
+        hud.setComm({ name, ship: '', faction: f, text, t: 4.2 });
+        audio.play('chime', .6);
+      }
+    }
     else if (ev.k === 'obj') { if (Number(ev['done']) === 1) { const o = world.chap?.objectives.find(v => v[0] === String(ev['id'] ?? '')); if (o) hud.note(`Objective complete: ${o[1]}`); } }
     else if (ev.k === 'muzzle' && ev['firework']) { const h = hear(ev.pos); audio.play('whistle', .6, h.pan); }
     if ((ev.k === 'impact' || (ev.k === 'muzzle' && !ev['firework'])) && nearOwn(ev.pos)) noteCombat();
@@ -422,7 +437,11 @@ function frame(now: number) {
     world.update(dt); input.update(dt); processEvents(); audio.pump(); trackCombat(now / 1000);
     if (world.winner !== null && !storySettled) {                  // the win screen just appeared: report a finished chapter once
       storySettled = true;
-      if (world.chap) hudActions?.storyDone?.(world.chap.key, world.winner === world.myTeam, world.time);
+      const wonNow = world.winner === world.myTeam;
+      audio.play(wonNow ? 'victory' : 'defeat', .85);
+      if (wonNow) renderer.addShake(5);
+      if (wonNow && !world.chap && world.cfg.seed === dailySeed()) markDailyDone(world.time);
+      if (world.chap) hudActions?.storyDone?.(world.chap.key, wonNow, world.time);
     }
     gullT -= dt; if (gullT <= 0) { gullT = 14 + Math.random() * 16; audio.play('gull', .6, Math.random() * 1.6 - .8); } if (world.fogDirty) renderer.refreshFog(); renderer.update(dt);
     audio.setStorm(world.weatherOn);

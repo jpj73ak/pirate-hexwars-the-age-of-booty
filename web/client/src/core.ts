@@ -32,15 +32,16 @@ export const UPGRADES: ReadonlyArray<['sails' | 'cannons' | 'hull', string, stri
 export const DIFFS = ['Easy', 'Normal', 'Hard'] as const;
 
 // 0.14 Deep Water: ship classes and ammunition. MUST equal booty/core.py (tests/protocol.test.ts checks).
-export type ShipClass = 'sloop' | 'brig' | 'galleon';
+export type ShipClass = 'sloop' | 'brig' | 'galleon' | 'boarder';
 export type Ammo = 'round' | 'chain' | 'grape' | 'mortar';
 export interface ClassInfo { name: string; hull: number; speed: number; ports: number; arm: number; vis: number; dmg: number; cost: [number, number]; blurb: string }
 export const CLASSES: Record<ShipClass, ClassInfo> = {
   sloop: { name: 'Sloop', hull: .72, speed: 1.28, ports: -1, arm: 0, vis: 1, dmg: .85, cost: [60, 30], blurb: 'Fast, cheap scout · 1 gun port' },
   brig: { name: 'Brig', hull: 1, speed: 1, ports: 0, arm: 0, vis: 0, dmg: 1, cost: [90, 60], blurb: 'All-rounder · 2 gun ports' },
   galleon: { name: 'Galleon', hull: 1.55, speed: .74, ports: 1, arm: .08, vis: 0, dmg: 1.1, cost: [160, 110], blurb: 'Heavy siege ship · 3 gun ports, slower' },
+  boarder: { name: 'Boarder', hull: .9, speed: .95, ports: -1, arm: 0, vis: 0, dmg: .8, cost: [100, 70], blurb: 'Grapples adjacent foes (their reload x1.6) · shots hit towns +35%' },
 };
-export const CLASS_ORDER: ShipClass[] = ['sloop', 'brig', 'galleon'];
+export const CLASS_ORDER: ShipClass[] = ['sloop', 'brig', 'galleon', 'boarder'];
 export interface AmmoInfo { name: string; reload: number; rng: number; ship: number; town: number; slow: number; splash: number; splash_r: number; moving: 0 | 1; dur: number; col: RGB; blurb: string }
 export const AMMO: Record<Ammo, AmmoInfo> = {
   round:  { name: 'Round shot', reload: 1, rng: 1, ship: 1, town: 1, slow: 0, splash: 0, splash_r: 0, moving: 1, dur: .55, col: [60, 60, 66], blurb: 'Reliable iron ball · balanced vs ships and towns' },

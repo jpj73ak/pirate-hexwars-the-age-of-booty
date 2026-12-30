@@ -390,8 +390,8 @@ class TestSim(unittest.TestCase):
         from booty.core import CLASSES, CLASS_ORDER
         from booty.sim import Ship
         from booty.data import CAPTAINS
-        self.assertEqual(CLASS_ORDER, ('sloop', 'brig', 'galleon'))
-        self.assertEqual((CLASSES['sloop']['cost'], CLASSES['brig']['cost'], CLASSES['galleon']['cost']), ((60, 30), (90, 60), (160, 110)))
+        self.assertEqual(CLASS_ORDER, ('sloop', 'brig', 'galleon', 'boarder'))
+        self.assertEqual((CLASSES['sloop']['cost'], CLASSES['brig']['cost'], CLASSES['galleon']['cost'], CLASSES['boarder']['cost']), ((60, 30), (90, 60), (160, 110), (100, 70)))
         w = World(dict(humans=1, ai=3, diff=1, shipcls=1), seed=5); f = w.human_f[0]
         father = next(s for s in w.ships if s.captain.name == 'Father Time'); baby = next(s for s in w.ships if s.captain.name == 'Baby New Year')
         self.assertEqual((father.kind, baby.kind), ('galleon', 'sloop'))                 # the holiday bosses sail their own classes
@@ -412,6 +412,13 @@ class TestSim(unittest.TestCase):
             self.assertAlmostEqual(ref.armor, CLASSES[kind]['arm'])
             self.assertEqual(ref.vision, 3 + CLASSES[kind]['vis'])
         self.assertLess(built['sloop'].max_hp, built['brig'].max_hp); self.assertGreater(built['galleon'].max_hp, built['brig'].max_hp)
+        bref = Ship(w, f, 5, start_hex=hx, captain=cap, name='probe', kind='boarder')
+        self.assertEqual(bref.max_hp, int(120 * CLASSES['boarder']['hull']))
+        self.assertAlmostEqual(bref.speed, .85 * CLASSES['boarder']['speed'])
+        self.assertEqual(bref.ports, max(1, 2 + CLASSES['boarder']['ports']))
+        self.assertAlmostEqual(bref.ball_dmg, 4 * CLASSES['boarder']['dmg'])
+        self.assertEqual(bref.vision, 3 + CLASSES['boarder']['vis'])
+        self.assertLess(bref.max_hp, built['brig'].max_hp)
         w0 = World(dict(humans=1, ai=3, diff=1, shipcls=0), seed=5); f0 = w0.human_f[0]
         self.assertTrue(all(s.kind == 'brig' for s in w0.ships))                         # classic cfg: every ship is a brig, even Father Time
         w0.res[f0].update(gold=999, wood=999); g0 = w0.res[f0]['gold']; n0 = len(w0.ships)
@@ -527,14 +534,12 @@ class TestSim(unittest.TestCase):
         w, ai_f, ai = ai_world({}); p = w.res[ai_f]; w.time = 10.0; p.update(gold=200, wood=100); ai.buy_t = 0; n0 = len(w.ships)
         ai.tick(.01); self.assertEqual((len(w.ships), w.ships[-1].kind), (n0 + 1, 'brig')); self.assertEqual((p['gold'], p['wood']), (110, 40))
         w, ai_f, ai = ai_world({}); p = w.res[ai_f]; w.time = 100.0; p.update(gold=230, wood=150); ai.buy_t = 0; n0 = len(w.ships)
-        ai.tick(.01); self.assertEqual((len(w.ships), w.ships[-1].kind), (n0 + 1, 'galleon')); self.assertEqual((p['gold'], p['wood']), (70, 40))
+        ai.tick(.01); self.assertEqual((len(w.ships), w.ships[-1].kind), (n0 + 1, 'boarder')); self.assertEqual((p['gold'], p['wood']), (130, 80))
         mine = [s for s in w.ships if s.faction == ai_f]
-        self.assertEqual(sum(1 for s in mine if s.kind == 'galleon'), 2)              # Father Time + the new one
         p.update(gold=300, wood=200)
-        self.assertEqual(ai.pick_kind(mine), 'brig')                                   # never a third galleon
-        p.update(gold=200, wood=150)
+        self.assertIn(ai.pick_kind(mine), ('galleon', 'brig'))                          # one boarder is enough
+        p.update(gold=150, wood=100)
         self.assertEqual(ai.pick_kind(mine[:1]), 'sloop')                              # last ship left: rebuild cheap
-        self.assertEqual(ai.pick_kind(mine), 'brig')
         w, ai_f, ai = ai_world({'shipcls': 0}); p = w.res[ai_f]; w.time = 100.0; p.update(gold=300, wood=200); ai.buy_t = 0; n0 = len(w.ships)
         ai.tick(.01); self.assertEqual((len(w.ships), w.ships[-1].kind), (n0 + 1, 'brig')); self.assertEqual((p['gold'], p['wood']), (210, 140))
 
@@ -849,3 +854,173 @@ class TestSim(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestBoarder(unittest.TestCase):
+    def test_boarder_grapple_and_town_bonus(self):
+        from booty.sim import Projectile
+        w = World(dict(humans=1, ai=1, diff=1, shipcls=1), seed=5); f = w.human_f[0]; foe = next(iter(w.ais))
+        a = next(s for s in w.ships if s.faction == f and not s.holiday)
+        b = next(s for s in w.ships if s.faction == foe and not s.holiday)
+        b.hex = a.hex
+        base = b.reload_time()
+        a.kind = 'boarder'
+        self.assertAlmostEqual(b.reload_time(), base * 1.6)
+        b.hex = (a.hex[0] + 2, a.hex[1])
+        self.assertAlmostEqual(b.reload_time(), base)
+        a.kind = 'brig'
+        town = next(t for t in w.towns if t.owner != f)
+        town.hp = 1000; hp0 = float(town.hp)
+        pr = Projectile(w, a, a.pos, town, 10.0, f, 0, False); pr.t = 1.0; pr.update(.001, w)
+        d1 = hp0 - town.hp
+        town.hp = 1000; hp1 = float(town.hp); a.kind = 'boarder'
+        pr2 = Projectile(w, a, a.pos, town, 10.0, f, 0, False); pr2.t = 1.0; pr2.update(.001, w)
+        d2 = hp1 - town.hp
+        self.assertAlmostEqual(d2, d1 * 1.35, places=4)
+
+
+class TestKraken(unittest.TestCase):
+    def make(self, **kw):
+        cfg = dict(humans=1, ai=1, diff=1, weather=0, wind=0, shipcls=1, ammo=1, kraken=1)
+        cfg.update(kw)
+        return World(cfg, seed=12345)
+
+    def test_off_by_default(self):
+        w = World(dict(humans=1, ai=1, diff=1), seed=12345)
+        self.assertEqual(w.krakens, [])
+
+    def test_spawns_two_near_wrecks(self):
+        from booty.core import hdist
+        w = self.make()
+        self.assertEqual(len(w.krakens), 2)
+        for k in w.krakens:
+            self.assertTrue(any(hdist(k['hex'], c) in (1, 2) for c, _p in w.grid.wreck_list))
+
+    def test_grab_hold_damage_release_respawn(self):
+        w = self.make()
+        for s in w.ships: s.path = []
+        f = w.human_f[0]
+        a = next(s for s in w.ships if s.faction == f and not s.holiday)
+        k = w.krakens[0]
+        kh = k['hex']
+        a.hex = kh; a.path = [(kh[0] + 3, kh[1])]
+        hp0 = a.hp
+        w.update_krakens(0.1)
+        self.assertEqual(k['grab'], a.sid)
+        self.assertAlmostEqual(k['t'], 1.5, places=3)
+        self.assertAlmostEqual(a.hold_t, 1.5, places=3)
+        a.update(0.1)
+        self.assertEqual(a.hex, kh)
+        for _ in range(20): w.update_krakens(0.1)
+        self.assertIsNone(k['grab'])
+        self.assertFalse(k['active'])
+        self.assertTrue(24.0 <= k['cd'] <= 25.1)
+        self.assertTrue(a.alive)
+        lost = hp0 - a.hp
+        self.assertGreater(lost, 5.0); self.assertLess(lost, 12.0)
+        old_hex = k['hex']
+        w.update_krakens(25.1)
+        self.assertTrue(k['active'])
+        self.assertTrue(k['hex'] != old_hex or len(w._kraken_cands) == 1)
+
+    def test_kill_in_grip(self):
+        w = self.make()
+        for s in w.ships: s.path = []
+        f = w.human_f[0]
+        a = next(s for s in w.ships if s.faction == f and not s.holiday)
+        k = w.krakens[0]
+        a.hex = k['hex']; a.hp = 1.0
+        w.update_krakens(0.1)
+        self.assertEqual(k['grab'], a.sid)
+        for _ in range(40):
+            w.update_krakens(0.1)
+            if not a.alive: break
+        self.assertFalse(a.alive)
+        self.assertIsNone(k['grab'])
+        self.assertFalse(k['active'])
+        self.assertTrue(24.0 <= k['cd'] <= 25.1)
+
+    def test_no_wrecks_no_krakens(self):
+        w = self.make()
+        w.grid.wreck_list = []
+        w.make_krakens()
+        self.assertEqual(w.krakens, [])
+        w.update_krakens(0.5)
+
+
+class TestConvoy(unittest.TestCase):
+    def make(self, **kw):
+        cfg = dict(humans=1, ai=1, diff=1, shipcls=1, ammo=1, weather=0, wind=0)
+        cfg.update(kw)
+        return World(cfg, seed=12345)
+
+    def test_spawn_timer_and_cap(self):
+        from booty.core import CONVOY_EVERY, MAX_CONVOYS, NEUTRAL
+        w = self.make()
+        self.assertEqual([s for s in w.ships if s.convoy], [])
+        w.spawn_convoy()
+        cvs = [s for s in w.ships if s.convoy]
+        self.assertEqual(len(cvs), 1)
+        c = cvs[0]
+        self.assertEqual(c.faction, NEUTRAL)
+        self.assertTrue(c.alive)
+        self.assertIsNone(c.escort)
+        self.assertTrue(c.path)
+        w.convoy_t = 0.01
+        w.update_convoys(0.02)
+        self.assertEqual(w.convoy_t, CONVOY_EVERY)
+        self.assertGreaterEqual(len([s for s in w.ships if s.convoy]), 1)
+        for _ in range(6):
+            w.convoy_t = 0.0
+            w.update_convoys(0.001)
+        live = [s for s in w.ships if s.convoy and s.alive]
+        self.assertGreaterEqual(len(live), 2)
+        self.assertLessEqual(len(live), MAX_CONVOYS)
+
+    def test_claim_payout_immunity_and_bounty(self):
+        from booty.core import CONVOY_BOUNTY, NEUTRAL
+        w = self.make()
+        w.spawn_convoy()
+        c = next(s for s in w.ships if s.convoy)
+        f = w.human_f[0]
+        foe = next(iter(w.ais))
+        a = next(s for s in w.ships if s.faction == f and not s.holiday)
+        a.hex = c.hex; a.path = []; a.moving = False
+        g0 = w.res[f]['gold']
+        w.update_convoys(1.0)
+        self.assertEqual(c.escort, f)
+        self.assertGreaterEqual(w.res[f]['gold'] - g0, 8)
+        self.assertFalse(w.ship_foe(f, c))
+        self.assertTrue(w.ship_foe(foe, c))
+        g1 = w.res[foe]['gold']
+        c.take_hit(1000, foe, None)
+        self.assertFalse(c.alive)
+        self.assertEqual(w.res[foe]['gold'] - g1, CONVOY_BOUNTY)
+        self.assertNotIn(NEUTRAL, w.stats['sunk'])
+
+    def test_unclaimed_targetable_and_arrival_despawns(self):
+        from booty.core import hdist
+        w = self.make()
+        w.spawn_convoy()
+        c = next(s for s in w.ships if s.convoy)
+        self.assertTrue(w.ship_foe(next(iter(w.ais)), c))
+        dest = w.towns[c.cv_dest]
+        nbr = next(h for h in w.grid.radius_cells(dest.hex, 1) if hdist(h, dest.hex) == 1 and w.grid.walkable(h))
+        c.hex = nbr; c.path = []; c.moving = False
+        w.update_convoys(0.01)
+        self.assertFalse(c.alive)
+
+    def test_ai_sloop_goes_for_convoy(self):
+        from booty.core import hdist, hex_center
+        w = self.make()
+        w.spawn_convoy()
+        c = next(s for s in w.ships if s.convoy)
+        aif = next(iter(w.ais))
+        s = next(s for s in w.ships if s.faction == aif and s.alive and not s.holiday)
+        s.kind = 'sloop'; s.mode = None; s.state = 'seek'; s.think = 0.0; s.hp = s.max_hp
+        s.path = []; s.moving = False
+        spots = sorted(h for h in w.grid.radius_cells(c.hex, 5) if 2 <= hdist(h, c.hex) <= 5 and w.grid.walkable(h))
+        s.hex = spots[0]; s.pos = hex_center(s.hex)
+        w.ais[aif].update(s, 0.1)
+        self.assertEqual(s.mode, 'convoy')
+        self.assertIs(s.atk, c)

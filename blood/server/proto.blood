@@ -87,6 +87,8 @@ pub fn apply_clean_cfg(mut c: booty.core.Cfg, v: booty.net.Jv) {
             else if k == "ammo" && iv >= 0i64 && iv <= 1i64 { c.ammo = iv.to_u32() }
             else if k == "weather" && iv >= 0i64 && iv <= 1i64 { c.weather = iv.to_u32() }
             else if k == "wind" && iv >= 0i64 && iv <= 1i64 { c.wind = iv.to_u32() }
+            else if k == "seed" && iv >= 0i64 && iv <= 1073741823i64 { c.seed = iv.to_u32() }
+            else if k == "kraken" && iv >= 0i64 && iv <= 1i64 { c.kraken = iv.to_u32() }
         }
         i += 1u64
     }
@@ -103,8 +105,10 @@ pub fn fix_cfg(mut c: booty.core.Cfg) {
                 c.wind = ch.wind
                 c.shipcls = ch.shipcls
                 c.ammo = ch.ammo
+                c.kraken = ch.kraken
                 c.allies = 0u32
                 c.aiteam = 0u32
+                c.seed = 0u32
                 let cap: u32 = if ch.ai >= booty.core.MAX_PLAYERS { 0u32 } else { booty.core.MAX_PLAYERS - ch.ai }
                 let lim: u32 = std.num.min(6u32, cap)
                 let h: u32 = if c.humans < 1u32 { 1u32 } else if c.humans > lim { lim } else { c.humans }
@@ -361,6 +365,12 @@ pub fn push_cfg_lobby(mut b: booty.net.JBuf, c: booty.core.Cfg) {
     b.key("wind")
     b.push_u64(c.wind.to_u64())
     b.push_byte(0x2cu8)
+    b.key("seed")
+    b.push_u64(c.seed.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("kraken")
+    b.push_u64(c.kraken.to_u64())
+    b.push_byte(0x2cu8)
     b.key("chapter")
     b.push_str(c.chapter)
     b.push_byte(0x7du8)
@@ -428,6 +438,9 @@ pub fn push_catalog_meta(mut b: booty.net.JBuf, m: booty.core.ChapterMeta) {
         i += 1u64
     }
     b.push_byte(0x5du8)
+    b.push_byte(0x2cu8)
+    b.key("epilogue")
+    b.push_str(m.epilogue)
     b.push_byte(0x2cu8)
     b.key("unlocks")
     b.push_str(m.unlocks)

@@ -3,6 +3,7 @@ import { FCOL, FDARK, NEUTRAL, mix, shade, type RGB } from '../core';
 import { arc, circle, ellipse, line, makeCanvas, polygon, rect, type Canvas } from '../draw';
 import { skull } from './helpers';
 import data from '../captains.json';
+import { CanvasLru, canvasBytes } from './cache';
 
 export interface Look {
   skin?: RGB; hair?: RGB | null; hairstyle?: string; beard?: string; beardc?: RGB; hat?: string; hatc?: RGB; coat?: RGB;
@@ -12,7 +13,7 @@ export interface CaptainInfo { arch: string; voice: number; look: Look; faction:
 export const CAPTAINS = data.captains as unknown as Record<string, CaptainInfo>;
 export const ARCH = data.arch as unknown as Record<string, [string, string]>;
 
-const cache = new Map<string, Canvas>();
+const cache = new CanvasLru<Canvas>(6 * 1024 * 1024, canvasBytes, 256);
 
 /** Father Time and Baby New Year portraits (New Year computer captains). */
 function specialPortrait(L: Look, size: number, faction: number, key: string): Canvas {
@@ -134,3 +135,5 @@ export function portrait(name: string, size: number, faction: number): Canvas {
   circle(octx, fc, [size / 2, size / 2], size / 2 - 1 / KK * 1, Math.max(1, Math.max(3, Math.trunc(2.4 * KK)) / KK));
   cache.set(key, out); return out;
 }
+
+export function clearPortraitCache(): void { cache.clear(); }

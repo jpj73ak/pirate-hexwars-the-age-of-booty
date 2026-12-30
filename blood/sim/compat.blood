@@ -51,7 +51,7 @@ namespace booty.sim
     pub maxships: u32
 }
 
-pub fn cls_key(k: booty.core.ShipClass) -> view str { match k { .Sloop => "sloop", .Brig => "brig", .Galleon => "galleon" } }
+pub fn cls_key(k: booty.core.ShipClass) -> view str { match k { .Sloop => "sloop", .Brig => "brig", .Galleon => "galleon", .Boarder => "boarder" } }
 pub fn ammo_key(k: booty.core.AmmoKind) -> view str { match k { .Round => "round", .Chain => "chain", .Grape => "grape", .Mortar => "mortar" } }
 pub fn struct_key(k: booty.core.StructKind) -> view str { match k { .Fort => "fort", .Tower => "tower", .Dock => "dock" } }
 pub fn upgrade_key(k: booty.core.UpgradeKind) -> view str { match k { .Sails => "sails", .Cannons => "cannons", .Hull => "hull" } }

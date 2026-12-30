@@ -198,6 +198,10 @@ pub fn sanitize(faction: u32, raw: Jv) -> Option<booty.sim.Cmd> {
         let s: i64 = j_int(items[1].clone(), 0i64, 1073741824i64) ?? return Option.None
         return Option.Some(booty.sim.Cmd.Hail { f: faction, sid: s.to_u64() })
     }
+    if name == "say" && argc == 1u64 {
+        let i: i64 = j_int(items[1].clone(), 0i64, 9i64) ?? return Option.None
+        return Option.Some(booty.sim.Cmd.Say { f: faction, idx: i.to_u32() })
+    }
     if name == "cutscene_next" && argc == 0u64 {
         return Option.Some(booty.sim.Cmd.CutsceneNext { f: faction })
     }
@@ -255,6 +259,7 @@ pub fn encode_cmd(cmd: booty.sim.Cmd) -> Jv {
         ]),
         booty.sim.Cmd.Break { f: _ } => Jv.Arr([Jv.Str("break")]),
         booty.sim.Cmd.Hail { f: _, sid } => Jv.Arr([Jv.Str("hail"), Jv.Int(sid.to_i64())]),
+        booty.sim.Cmd.Say { f: _, idx } => Jv.Arr([Jv.Str("say"), Jv.Int(idx.to_i64())]),
         booty.sim.Cmd.CutsceneNext { f: _ } => Jv.Arr([Jv.Str("cutscene_next")]),
     }
 }
@@ -344,6 +349,9 @@ pub fn push_chapter_meta(mut b: JBuf, m: booty.core.ChapterMeta) {
         i += 1u64
     }
     b.push_byte(0x5du8)
+    b.push_byte(0x2cu8)
+    b.key("epilogue")
+    b.push_str(m.epilogue)
     b.push_byte(0x2cu8)
     b.key("unlocks")
     b.push_str(m.unlocks)
@@ -450,6 +458,12 @@ pub fn build_welcome(world: booty.sim.World, faction: u32, names: Vec<(u32, str)
     b.push_byte(0x2cu8)
     b.key("wind")
     b.push_u64(c.wind.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("seed")
+    b.push_u64(c.seed.to_u64())
+    b.push_byte(0x2cu8)
+    b.key("kraken")
+    b.push_u64(c.kraken.to_u64())
     b.push_byte(0x2cu8)
     b.key("chapter")
     b.push_str(c.chapter)
@@ -814,6 +828,19 @@ priv fn push_event(mut b: JBuf, ev: booty.sim.Event) {
             b.push_str(ckind)
         },
         booty.sim.Event.CutEnd => (),
+        booty.sim.Event.Say { f, idx } => {
+            b.push_byte(0x2cu8)
+            b.key("f")
+            b.push_u64(f.to_u64())
+            b.push_byte(0x2cu8)
+            b.key("idx")
+            b.push_u64(idx.to_u64())
+        },
+        booty.sim.Event.Kraken { a, .. } => {
+            b.push_byte(0x2cu8)
+            b.key("a")
+            b.push_str(a)
+        },
     }
     b.push_byte(0x7du8)
 }
@@ -844,8 +871,8 @@ pub fn build_state(world: booty.sim.World, mut cs: ConnState, events: Vec<booty.
         if world.ships.get_view(si) is Option.Some(s) {
             let own: bool = mates.contains(s.faction)
             let in_vis: bool = match fog_opt { Option.Some(fog) => fog.vis.contains(s.hex), Option.None => false }
-            let show: bool = own
-            if !own {
+            let show: bool = own && !s.convoy
+            if !own && !s.convoy {
                 if s.alive && in_vis { show = true }
                 if !s.alive && s.sink_t > 0.0 && in_vis { show = true }
             }
@@ -1271,6 +1298,91 @@ pub fn build_state(world: booty.sim.World, mut cs: ConnState, events: Vec<booty.
         }
     }
 
+    // ---- 0.16 trade convoys (fog-filtered, alive only)
+    let any_cv: bool = false
+    match fog_opt {
+        Option.Some(fog) => {
+            let cvk: u64 = 0u64
+            while cvk < world.ships.len() {
+                let cv_ship = world.ships[cvk]
+                if cv_ship.convoy && cv_ship.alive && fog.vis.contains(cv_ship.hex) { any_cv = true; break }
+                cvk += 1u64
+            }
+            if any_cv {
+                b.push_byte(0x2cu8)
+                b.key("cv")
+                b.push_byte(0x5bu8)
+                let first_cv: bool = true
+                let cvi: u64 = 0u64
+                while cvi < world.ships.len() {
+                    let cv_ship = world.ships[cvi]
+                    if cv_ship.convoy && cv_ship.alive && fog.vis.contains(cv_ship.hex) {
+                        if !first_cv { b.push_byte(0x2cu8) }
+                        first_cv = false
+                        let esc: u32 = match cv_ship.escort { .Some(e) => e, .None => booty.core.NEUTRAL }
+                        b.push_byte(0x5bu8)
+                        b.push_u64(cv_ship.sid)
+                        b.push_byte(0x2cu8)
+                        b.push_f64(r1(cv_ship.pos.0))
+                        b.push_byte(0x2cu8)
+                        b.push_f64(r1(cv_ship.pos.1))
+                        b.push_byte(0x2cu8)
+                        b.push_f64(r2(cv_ship.heading))
+                        b.push_byte(0x2cu8)
+                        b.push_f64(r1(cv_ship.hp))
+                        b.push_byte(0x2cu8)
+                        b.push_i64(cv_ship.max_hp)
+                        b.push_byte(0x2cu8)
+                        b.push_u64(esc.to_u64())
+                        b.push_byte(0x5du8)
+                    }
+                    cvi += 1u64
+                }
+                b.push_byte(0x5du8)
+            }
+        }
+        Option.None => {}
+    }
+
+    // ---- krakens (0.16, only on explored hexes)
+    if world.cfg.kraken != 0u32 && fog_opt is Option.Some(fog) {
+        let any_k: bool = false
+        let nk = world.krakens.len()
+        let ki: u64 = 0u64
+        while ki < nk {
+            if fog.expl.contains(world.krakens[ki].hex) { any_k = true }
+            ki += 1u64
+        }
+        if any_k {
+            b.push_byte(0x2cu8)
+            b.key("kr")
+            b.push_byte(0x5bu8)
+            let kfirst: bool = true
+            let kj: u64 = 0u64
+            while kj < nk {
+                if fog.expl.contains(world.krakens[kj].hex) {
+                    if !kfirst { b.push_byte(0x2cu8) }
+                    kfirst = false
+                    let k = world.krakens[kj]
+                    b.push_byte(0x5bu8)
+                    b.push_u64(k.id.to_u64())
+                    b.push_byte(0x2cu8)
+                    b.push_i64(k.hex.q.to_i64())
+                    b.push_byte(0x2cu8)
+                    b.push_i64(k.hex.r.to_i64())
+                    b.push_byte(0x2cu8)
+                    b.push_u64(if k.active { 1u64 } else { 0u64 })
+                    b.push_byte(0x2cu8)
+                    let gsid: i64 = match k.grab { .Some(g) => g.to_i64(), .None => -1i64 }
+                    b.push_i64(gsid)
+                    b.push_byte(0x5du8)
+                }
+                kj += 1u64
+            }
+            b.push_byte(0x5du8)
+        }
+    }
+
     // ---- weather / wind
     if world.cfg.weather != 0u32 || world.cfg.wind != 0u32 {
         b.push_byte(0x2cu8)
@@ -1489,6 +1601,7 @@ priv fn ship_goal(world: booty.sim.World, s: view booty.sim.Ship) -> Option<(f64
             },
             Option.None => Option.None,
         },
+        Option.Some(booty.sim.OrderMode.Convoy) => booty.sim.target_pos(world, match s.atk { Option.Some(t) => t, Option.None => { return Option.None } }),
         Option.Some(booty.sim.OrderMode.Quest) => match s.quest {
             Option.Some(mi) => match world.missions.get_view(mi.to_u64()) {
                 Option.Some(m) => Option.Some(m.pos),
@@ -1506,6 +1619,7 @@ priv fn mode_str(m: Option<booty.sim.OrderMode>) -> view str {
         Option.Some(booty.sim.OrderMode.Guard) => "guard",
         Option.Some(booty.sim.OrderMode.Quest) => "quest",
         Option.Some(booty.sim.OrderMode.Patrol) => "patrol",
+        Option.Some(booty.sim.OrderMode.Convoy) => "convoy",
         Option.None => "",
     }
 }

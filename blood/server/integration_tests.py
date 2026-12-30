@@ -532,7 +532,8 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(len(w['cells']), 54 * 32)
         self.assertIsNone(w['chap'])
         self.assertEqual((w['cfg']['shipcls'], w['cfg']['ammo']), (1, 1))
-        self.assertNotIn('\"seed\"', json.dumps(w))
+        self.assertEqual(w['cfg']['seed'], 0)
+        self.assertNotIn('seed', w)
         # state shape
         for k in ('t', 'tm', 'ships', 'towns', 'nt', 'missions', 'gifts', 'res', 'team', 'dom', 'sunk',
                   'rescued', 'ais', 'lw'):
@@ -706,7 +707,8 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(w['chap']['key'], 'ch1')
         self.assertEqual(w['chap']['title'], 'The First Watch')
         self.assertEqual(w['cfg']['shipcls'], 0)
-        self.assertNotIn('\"seed\"', json.dumps(w))
+        self.assertEqual(w['cfg']['seed'], 0)
+        self.assertNotIn('seed', w)
         a.pump(1, lambda m: m['t'] == 's')
         st = a.last('s')
         self.assertIn('obj', st)
@@ -776,8 +778,7 @@ class SecurityWsTests(unittest.TestCase):
         self.assertNotIn('Sec-WebSocket-Protocol', head)
         self.assertIn('X-Content-Type-Options: nosniff', head)
         # Sec-WebSocket-Accept must equal base64(sha1(key + GUID))
-        import hashlib
-        key_used = [l for l in head.split('\r\n') if l.lower().startswith('sec-websocket-accept')]
+        key_used = [ln for ln in head.split('\r\n') if ln.lower().startswith("sec-websocket-accept")]
         self.assertEqual(len(key_used), 1)
         s.close()
 

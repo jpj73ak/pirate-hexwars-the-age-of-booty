@@ -17,11 +17,13 @@ class TestSanitize(unittest.TestCase):
         self.assertEqual(net.sanitize(1, ['parley']), ('parley', 1, None)); self.assertEqual(net.sanitize(1, ['parley', 2]), ('parley', 1, 2))
         self.assertEqual(net.sanitize(0, ['parley', 7]), ('parley', 0, 7))              # 8 captains: 0..7 are valid targets
         self.assertEqual(net.sanitize(1, ['cutscene_next']), ('cutscene_next', 1))
+        self.assertEqual(net.sanitize(0, ['say', 0]), ('say', 0, 0)); self.assertEqual(net.sanitize(2, ['say', 9]), ('say', 2, 9))
     def test_rejects_garbage(self):
         bad = [None, 5, 'x', [], [1], ['nope'], ['smart'], ['smart', [1]], ['smart', 'abc', [1, 2]], ['smart', [1], [float('nan'), 1]],
                ['smart', [1], [1e9, 1]], ['smart', list(range(99)), [1, 1]], ['smart', [True], [1, 1]], ['smart', [-1], [1, 1]],
                ['upgrade', [1], 'lasers'], ['build', 'x'], ['build', 9999], ['parley', 8], ['parley_answer', 'yes'], ['cutscene_next', 1], ['move', [1], [1.5, 2]],
-               ['smart', [1], [1, 2], 'extra', 'more', 'args'], ['__class__'], ['apply', 0], ['hail', 'a'], ['smart', {'a': 1}, [1, 1]]]
+               ['smart', [1], [1, 2], 'extra', 'more', 'args'], ['__class__'], ['apply', 0], ['hail', 'a'], ['smart', {'a': 1}, [1, 1]],
+               ['say', -1], ['say', 10], ['say', 1.5], ['say', True], ['say'], ['say', 0, 1], ['say', 'hi']]
         for b in bad: self.assertIsNone(net.sanitize(0, b), b)
     def test_sender_cannot_choose_faction(self):
         cmd = net.sanitize(2, ['stop', [1]])
@@ -75,7 +77,7 @@ class TestNoLeak(unittest.TestCase):
                         if s.faction == g and s.hex not in fog.vis: self.assertNotIn('"id":%d,' % s.sid, raw.replace('"id": ', '"id":'))
     def test_welcome_reveals_no_rules_seed_or_ownership(self):
         w = World(dict(humans=2, ai=2), seed=77); wel = net.build_welcome(w, w.human_f[0], {}, 'ABCD'); raw = json.dumps(wel)
-        self.assertNotIn('"seed"', raw); self.assertNotEqual(wel['art_seed'], w.seed)
+        self.assertNotIn('seed', wel); self.assertEqual(wel['cfg'].get('seed'), 0); self.assertNotEqual(wel['art_seed'], w.seed)
         self.assertNotIn('"towns"', raw); self.assertNotIn('"ships"', raw); self.assertNotIn('"res"', raw)
     def test_welcome_echoes_shipcls_and_ammo_cfg(self):
         w = World(dict(humans=1, ai=1), seed=77); wel = net.build_welcome(w, w.human_f[0], {}, 'ABCD')
@@ -126,7 +128,7 @@ class TestFortsAndStoriesNet(unittest.TestCase):
             k = CHAPTER_ORDER[0]; ws = World(dict(humans=1, ai=1), seed=77, scenario=CHAPTERS[k])
             wels = net.build_welcome(ws, ws.human_f[0], {}, 'ABCD')
             self.assertEqual(wels['chap'], net.chapter_meta(k)); self.assertEqual(wels['chap']['key'], k)
-            self.assertNotIn('"seed"', json.dumps(wels))
+            self.assertNotIn('seed', wels); self.assertEqual(wels['cfg'].get('seed'), 0)
 
     def test_state_struct_rows_fog_filtered(self):
         from booty.core import NEUTRAL
@@ -193,6 +195,32 @@ class TestFourHumans(unittest.TestCase):
     def test_ai_fleets_not_commandable(self):
         w = World(dict(humans=1, ai=2), seed=8); ai_f = next(iter(w.ais)); s = next(x for x in w.ships if x.faction == ai_f)
         self.assertIsNone(w.apply(('stop', ai_f, [s.sid])))
+
+class TestConvoyNet(unittest.TestCase):
+    def test_state_convoys_cv_rows_fog_filtered_and_claimed(self):
+        from booty.core import NEUTRAL
+        w = World(dict(humans=1, ai=1, diff=1, shipcls=1), seed=12345)
+        f = w.human_f[0]
+        cs = net.ConnState(w, f)
+        w.spawn_convoy()
+        c = next(s for s in w.ships if s.convoy)
+        a = next(s for s in w.ships if s.faction == f and s.alive and not s.holiday)
+        a.hex = c.hex; a.pos = c.pos; a.path = []; a.moving = False
+        w.update_fog(False)
+        msg = net.build_state(w, cs, w.pop_events())
+        self.assertFalse([r for r in msg['ships'] if r['f'] == NEUTRAL])
+        cv = msg.get('cv')
+        self.assertIsNotNone(cv)
+        row = next(r for r in cv if r[0] == c.sid)
+        self.assertEqual(row[6], NEUTRAL)
+        w.update_convoys(0.5)
+        msg2 = net.build_state(w, cs, w.pop_events())
+        row2 = next(r for r in msg2['cv'] if r[0] == c.sid)
+        self.assertEqual(row2[6], f)
+        self.assertEqual(row2[5], c.max_hp)
+        w.fogs[w.team[f]].vis = set()
+        msg3 = net.build_state(w, cs, w.pop_events())
+        self.assertNotIn('cv', msg3)
 
 if __name__ == '__main__':
     unittest.main()

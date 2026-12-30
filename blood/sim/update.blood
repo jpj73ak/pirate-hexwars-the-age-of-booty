@@ -70,6 +70,7 @@ pub fn World.update(mut w: World, dt: f64) {
     for f in akeys {
         if w.is_ai(f) { w.ai_tick(f, dt) }
     }
+    w.update_convoys(dt)
     let ns = w.ships.len()
     let si: u64 = 0
     while si < ns {
@@ -78,6 +79,7 @@ pub fn World.update(mut w: World, dt: f64) {
         w.ship_update(si.to_u32(), dt)
         si += 1
     }
+    w.update_krakens(dt)
     // towns
     let nt = w.towns.len()
     let ti: u64 = 0
@@ -97,7 +99,7 @@ pub fn World.update(mut w: World, dt: f64) {
         let j: u64 = 0
         while j < nsp {
             let s = w.ships[j]
-            if s.alive && w.hostile(s.faction, owner) && booty.core.hdist(s.hex, thex) <= trange {
+            if s.alive && !s.convoy && w.hostile(s.faction, owner) && booty.core.hdist(s.hex, thex) <= trange {
                 let d = booty.core.hdist(s.hex, thex)
                 if best is .None || d < bd || (d == bd && s.hp < bhp) {
                     best = .Some(j.to_u32()); bd = d; bhp = s.hp
@@ -161,7 +163,7 @@ pub fn World.update(mut w: World, dt: f64) {
                 let j: u64 = 0
                 while j < nsp {
                     let s = w.ships[j]
-                    if s.alive && w.hostile(s.faction, owner) && booty.core.hdist(s.hex, shex) <= srange {
+                    if s.alive && !s.convoy && w.hostile(s.faction, owner) && booty.core.hdist(s.hex, shex) <= srange {
                         let d = booty.core.hdist(s.hex, shex)
                         if best is .None || d < bd || (d == bd && s.hp < bhp) {
                             best = .Some(j.to_u32()); bd = d; bhp = s.hp
@@ -433,6 +435,7 @@ pub fn World.apply(mut w: World, cmd: Cmd) -> CmdOutcome {
         .ParleyAnswer { f, accept } => { w.cmd_parley_answer(f, accept); .None }
         .Break { f } => { w.cmd_break(f); .None }
         .Hail { f, sid } => { w.cmd_hail(f, sid); .None }
+        .Say { f, idx } => { w.cmd_say(f, idx); .None }
         .CutsceneNext { f } => { w.cmd_cutscene_next(f); .None }
     }
 }
@@ -500,7 +503,7 @@ pub fn World.cmd_smart(mut w: World, f: u32, sids: Vec<u64>, x: f64, y: f64) {
     let j: u64 = 0
     while j < nsp {
         let s = w.ships[j]
-        if s.alive && w.hostile(s.faction, f) && vis.contains(s.hex) && dist(s.pos, pt) < 36.0 {
+        if s.alive && w.ship_foe(f, Target.Ship(j.to_u32())) && vis.contains(s.hex) && dist(s.pos, pt) < 36.0 {
             foes.push(j.to_u32())
         }
         j += 1
@@ -780,6 +783,12 @@ pub fn World.cmd_build_struct(mut w: World, f: u32, kind: booty.core.StructKind,
 pub fn World.cmd_hail(w: World, f: u32, sid: u64) {
     let _ = f
     let _ = sid
+}
+
+/// Quick chat / emote: fixed vocabulary index 0..9, broadcast to every fleet (no free text).
+pub fn World.cmd_say(mut w: World, f: u32, idx: u32) {
+    if w.winner is .Some(_) { return }
+    w.push_event(Event.Say { f: f, idx: idx })
 }
 
 pub fn World.cmd_cutscene_next(mut w: World, f: u32) {

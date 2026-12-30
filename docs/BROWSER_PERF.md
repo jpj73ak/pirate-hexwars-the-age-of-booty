@@ -1,8 +1,14 @@
 # Browser client performance findings and next steps
 
-Status: **not started — findings saved for the next session** (2026-12-29). The Blood rewrite covered the server only; the browser
-client (`web/client/`, TypeScript + Vite + Canvas 2D + Web Audio) is unchanged. This note records the earlier browser cost
-investigation and a concrete optimisation plan.
+Status: **P0 done (lazy audio), P1/P2 open** (2026-12-30). The Blood rewrite covered the server only; the browser
+client (`web/client/`, TypeScript + Vite + Canvas 2D + Web Audio) is otherwise unchanged. This note records the earlier browser
+cost investigation and a concrete optimisation plan.
+
+**P0 delivered:** `AudioEngine` (`web/client/src/audio.ts`) now synthesises only the effects (~42 small buffers) on unlock and builds
+each background loop lazily the first time its mode/layer is actually requested (`ensureLoop`/`applyBackground`, one `setTimeout` per
+loop). Measured in headless Chromium against the Blood server: heap after unlock **~73 MB → ~8 MB**, worst frame gap while building
+**~290 ms → ~34 ms**, ambience+music playing ~0.1 s after ready; `e2e_audio.py` all green. Loops never used (angels/hymn/battle/storm)
+are never built unless requested. The remaining P1/P2 items below are unchanged.
 
 ## Measured costs (earlier browser profiling pass)
 

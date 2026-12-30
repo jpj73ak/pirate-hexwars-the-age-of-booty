@@ -9,6 +9,7 @@ const KEY = 'booty.minimap';
 export function classGlyph(ctx: Ctx, kind: string, x: number, y: number, r: number, col: RGB, outline = true) {
   const pts: Array<[number, number]> = kind === 'sloop' ? [[x + r * 1.2, y], [x - r * .85, y + r], [x - r * .85, y - r]]
     : kind === 'galleon' ? [[x, y - r * 1.2], [x + r * 1.05, y], [x, y + r * 1.2], [x - r * 1.05, y]]
+    : kind === 'boarder' ? [[x + r * 1.15, y], [x + r * .35, y - r * 1.05], [x - r * .95, y - r * .6], [x - r * .95, y + r * .6], [x + r * .35, y + r * 1.05]]
     : [[x - r * .9, y - r * .9], [x + r * .9, y - r * .9], [x + r * .9, y + r * .9], [x - r * .9, y + r * .9]];
   ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath();
   if (outline) { ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(3,8,16,0.95)'; ctx.lineWidth = Math.max(2, r * .7); ctx.stroke(); }

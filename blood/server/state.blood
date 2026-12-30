@@ -1543,7 +1543,7 @@ priv fn start_room(mut s: ServerState, ri: u64, now_ms: u64) needs { std.sys.Ran
     } else {
         Option.None
     };
-    let seed: u64 = rand_seed() ?? 1u64
+    let seed: u64 = if cfg.chapter.len() == 0u64 && cfg.seed != 0u32 { cfg.seed.to_u64() } else { rand_seed() ?? 1u64 }
     let art0: u64 = rand_seed() ?? 2u64
     let art_seed: u64 = if art0 == seed { (art0 + 1u64) % 1073741824u64 } else { art0 }
     let world: booty.sim.World = booty.sim.World.new(cfg, seed, art_seed, scenario)

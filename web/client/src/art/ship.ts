@@ -2,13 +2,14 @@
 import { FCOL, K, NEUTRAL, clamp, lerp, mix, shade, type RGB } from '../core';
 import { Rng } from '../rng';
 import { circle, line, lines, makeCanvas, polygon, rect, type Canvas, type Pt } from '../draw';
+import { CanvasLru, canvasBytes } from './cache';
 
 export function hullW(t: number, B: number): number {
   if (t >= .5) return B * Math.pow(Math.max(0, 1 - Math.pow((t - .5) / .5, 1.8)), .7);
   return B * (0.6 + 0.4 * (1 - Math.pow((.5 - t) / .5, 2)));
 }
 const CLS: Record<string, { l: number; b: number; p: number }> = {
-  sloop: { l: .84, b: .86, p: -1 }, brig: { l: 1, b: 1, p: 0 }, galleon: { l: 1.24, b: 1.24, p: 1 },
+  sloop: { l: .84, b: .86, p: -1 }, brig: { l: 1, b: 1, p: 0 }, galleon: { l: 1.24, b: 1.24, p: 1 }, boarder: { l: .96, b: .94, p: -1 },
 };
 export class ShipDims {
   L: number; B: number; ports: number; kind: string;
@@ -45,7 +46,7 @@ const SW = 124 * K, SH = 84 * K;
 const INK: RGB = [22, 16, 12];
 
 export interface ShipSprite { sprite: Canvas; shadow: Canvas }
-const cache = new Map<string, ShipSprite>();
+const cache = new CanvasLru<ShipSprite>(48 * 1024 * 1024, s => canvasBytes(s.sprite) + canvasBytes(s.shadow), 512);
 
 export function shipSprites(faction: number, sails: number, cannons: number, hull: number, kindRaw = 'brig'): ShipSprite {
   const kind = kindRaw in CLS ? kindRaw : 'brig';
@@ -158,7 +159,7 @@ export function shipSprites(faction: number, sails: number, cannons: number, hul
       circle(ctx, [255, 222, 110, 78], [px, py], 3.8 * K);
       circle(ctx, GOLD_D, [px, py], 2.0 * K); circle(ctx, GOLD, [px, py], 1.4 * K); circle(ctx, [255, 250, 214], [px - .2 * K, py - .2 * K], .7 * K);
     }
-  } else if (kind === 'brig') {
+  } else if (kind === 'brig' || kind === 'boarder') {
     const cab: Array<[number, number]> = [[-L / 2 + 1, -B * .55], [-L * .24, -B * .6], [-L * .24, B * .6], [-L / 2 + 1, B * .55]];
     polygon(ctx, INK, P(cab));
     polygon(ctx, hull < 3 ? shade(rail, .85) : [66, 46, 58], P(cab));
@@ -173,6 +174,16 @@ export function shipSprites(faction: number, sails: number, cannons: number, hul
     if (hull >= 1) for (const s of [-1, 1]) {
       const [lx, ly] = tf([-L / 2 + .8, s * B * .58]);
       circle(ctx, [255, 220, 110, 70], [lx, ly], 2.6 * K); circle(ctx, GOLD_D, [lx, ly], 1.5 * K); circle(ctx, GOLD, [lx, ly], 1.0 * K); circle(ctx, [255, 248, 200], [lx, ly], .5 * K);
+    }
+    if (kind === 'boarder') {                           // 0.16: boarding grapnels and a plank at the bow
+      for (const s of [-1, 1]) {
+        const bx = L * .42, by = s * B * .62, hx = L * .42 + 9, hy = by + s * 1.4;
+        line(ctx, [60, 44, 30], tf([bx, by]), tf([hx, hy]), Math.trunc(1.3 * K));
+        circle(ctx, [70, 50, 32], tf([hx, hy]), 2.1 * K); circle(ctx, [198, 204, 214], tf([hx, hy]), 1.3 * K);
+        line(ctx, [210, 214, 222], tf([hx, hy]), tf([hx + 2.6, hy - s * 2.2]), Math.trunc(.9 * K));
+      }
+      polygon(ctx, [150, 110, 66], P([[-L * .12, -B * .16], [L * .3, -B * .12], [L * .3, B * .12], [-L * .12, B * .16]]));
+      polygon(ctx, [112, 78, 44], P([[-L * .12, -B * .16], [L * .3, -B * .12], [L * .3, B * .12], [-L * .12, B * .16]]), wd1);
     }
   } else {
     const st: Array<[number, number]> = [[-L / 2 + 1, -B * .46], [-L * .26, -B * .52], [-L * .26, B * .52], [-L / 2 + 1, B * .46]];
@@ -303,7 +314,7 @@ export function shipSprites(faction: number, sails: number, cannons: number, hul
     pennant(mx, 8 + ti * 1.8, 2.6);
     mainMx = mx;
     masts.push({ mx, wd, ch });
-  } else if (kind === 'brig') {
+  } else if (kind === 'brig' || kind === 'boarder') {
     const layouts: Array<Array<[number, number, number]>> = [
       [[1, 1.45, 6]], [[-7, 1.35, 5.5], [8, 1.6, 6.5]], [[-9, 1.5, 6], [6, 1.9, 7.5]], [[-13, 1.5, 6.5], [0, 2.0, 8], [13, 1.75, 7]],
     ];
@@ -370,7 +381,7 @@ export function shipSprites(faction: number, sails: number, cannons: number, hul
 export function clearShipCache() { cache.clear(); }
 
 // ---- HUD build icons: clean side-view silhouettes tinted with the faction colour
-const icons = new Map<string, Canvas>();
+const icons = new CanvasLru<Canvas>(4 * 1024 * 1024, canvasBytes, 256);
 export function shipIcon(kindRaw: string, col: RGB, size: number): Canvas {
   const kind = kindRaw in CLS ? kindRaw : 'brig';
   const sz = Math.max(12, Math.round(size)), key = `${kind},${col[0]},${col[1]},${col[2]},${sz}`;
@@ -407,8 +418,8 @@ export function shipIcon(kindRaw: string, col: RGB, size: number): Canvas {
     polygon(ctx, sailL, [[80, 48], [95, 43], [72, 30]]);
     polygon(ctx, mid, [[80, 48], [95, 43], [72, 30]], 1.3);
     flagAt(46, 16, 13);
-  } else if (kind === 'brig') {
-    // two-mast brig with stern cabin
+  } else if (kind === 'brig' || kind === 'boarder') {
+    // two-mast brig with stern cabin (the boarder adds boarding hooks at the bow)
     polygon(ctx, dark, [[6, 56], [12, 72], [78, 72], [95, 59], [88, 58], [76, 63], [16, 62], [8, 50]]);
     polygon(ctx, mid, [[7, 53], [13, 53], [16, 64], [76, 64], [92, 58], [84, 57], [20, 56]]);
     rect(ctx, shade(mid, .78), 6, 44, 20, 13, 0, 2); rect(ctx, mid, 5, 42, 20, 12, 0, 2);
@@ -417,6 +428,7 @@ export function shipIcon(kindRaw: string, col: RGB, size: number): Canvas {
     sq(36, 15, 40, 27); sq(64, 19, 45, 29);
     polygon(ctx, sailL, [[63, 44], [79, 43], [66, 32]]); polygon(ctx, mid, [[63, 44], [79, 43], [66, 32]], 1.2);
     flagAt(64, 16, 14);
+    if (kind === 'boarder') { line(ctx, ink, [88, 60], [98, 58], 2.6); line(ctx, ink, [98, 58], [96, 67], 2.2); circle(ctx, GOLD, [88, 60], 3.2); }
   } else {
     // galleon: long heavy hull, tall ornate stern castle, three masts
     polygon(ctx, dark, [[11, 60], [15, 76], [84, 76], [97, 62], [92, 60], [82, 66], [22, 66], [13, 44]]);

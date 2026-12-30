@@ -99,12 +99,27 @@ pub fn World.set_team(mut w: World, fs: Vec<u32>) {
 }
 
 // ------------------------------------------------------------------ combat
+/// 0.16 Boarder grapple: an adjacent living enemy Boarder makes this ship reload BOARDER_GRAPPLE times slower.
+pub fn World.boarder_grapple_mult(w: World, si: u32) -> f64 {
+    let s = w.ships[si.to_u64()]
+    let n = w.ships.len()
+    let j: u64 = 0
+    while j < n {
+        let o = w.ships[j]
+        if o.alive && j != si.to_u64() && o.kind is .Boarder && w.hostile(o.faction, s.faction) && booty.core.hdist(o.hex, s.hex) <= 1 {
+            return booty.core.BOARDER_GRAPPLE
+        }
+        j += 1
+    }
+    1.0
+}
+
 pub fn World.reload_time(w: World, si: u32) -> f64 {
     let s = w.ships[si.to_u64()]
     let base: f64 = if s.captain.arch == "stoic" { 1.45 } else { 1.8 }
     let k = base * ammo_row(s.ammo).reload * (if s.chill_t > 0.0 { 1.3 } else { 1.0 })
     let storm = if w.cfg.weather != 0 && w.in_storm(s.pos) { booty.core.STORM_RELOAD } else { 1.0 }
-    k * storm
+    k * storm * w.boarder_grapple_mult(si)
 }
 
 pub fn World.ship_take_hit(mut w: World, si: u32, dmg_in: f64, attacker: Option<u32>, src_ship: Option<u32>) {
@@ -125,11 +140,21 @@ pub fn World.ship_take_hit(mut w: World, si: u32, dmg_in: f64, attacker: Option<
         w.ships[i].path = []
         w.ships[i].moving = false
         w.snd_at("sink", pos)
-        let old = w.stats.sunk.lookup(faction) ?? 0
-        w.stats.sunk.insert(faction, old + 1)
         w.push_event(Event.Shake { pos: pos, amt: 14 })
         let sid = w.ships[i].sid
         w.push_event(Event.Sunk { pos: pos, sid: sid, n: 26 })
+        if w.ships[i].convoy {
+            if attacker is .Some(a) {
+                if a != booty.core.NEUTRAL && w.res.contains(a) {
+                    w.add_res(a, booty.core.CONVOY_BOUNTY, 0)
+                }
+            }
+            let cnm = w.ships[i].name.clone()
+            w.log_team("${cnm} sunk!", fcol(faction), .None, .Some(pos))
+            return
+        }
+        let old = w.stats.sunk.lookup(faction) ?? 0
+        w.stats.sunk.insert(faction, old + 1)
         if attacker is .Some(a) {
             if a != booty.core.NEUTRAL && w.hostile(a, faction) {
                 w.add_res(a, 20, 0)
@@ -152,7 +177,7 @@ pub fn World.ship_take_hit(mut w: World, si: u32, dmg_in: f64, attacker: Option<
         if src_ship is .Some(sq) {
             if sq.to_u64() < w.ships.len() { w.bark(sq, "kill") }
         }
-    } else if w.ships[i].alive {
+    } else if w.ships[i].alive && !w.ships[i].convoy {
         let mh = w.ships[i].max_hp.to_f64()
         if w.ships[i].hp < mh * 0.3 && !w.ships[i].low_said {
             w.ships[i].low_said = true
@@ -195,7 +220,7 @@ pub fn World.ship_find_target(w: World, si: u32, rng: i32) -> Option<Target> {
     let j: u64 = 0
     while j < n {
         let o = w.ships[j]
-        if o.alive && w.hostile(o.faction, faction) && booty.core.hdist(o.hex, myhex) <= rng {
+        if o.alive && w.ship_foe(faction, Target.Ship(j.to_u32())) && booty.core.hdist(o.hex, myhex) <= rng {
             let d = booty.core.hdist(o.hex, myhex)
             if best is .None || o.hp < best_hp || (o.hp == best_hp && d < best_d) {
                 best = .Some(j.to_u32()); best_hp = o.hp; best_d = d
@@ -255,6 +280,34 @@ pub fn World.ship_orders(mut w: World, si: u32, dt: f64) {
     let mode = match w.ships[i].mode { .Some(m) => m, .None => return }
     w.ships[i].retarget = 0.6
     let faction = w.ships[i].faction
+    if mode is .Convoy {
+        let atk = match w.ships[i].atk {
+            .Some(t) => t,
+            .None => { w.ships[i].mode = .None; w.ships[i].atk = .None; return }
+        }
+        match atk {
+            .Ship(j) => {
+                let ok = j.to_u64() < w.ships.len() && w.ships[j.to_u64()].alive && w.ships[j.to_u64()].convoy && w.ship_foe(faction, atk)
+                if !ok { w.ships[i].mode = .None; w.ships[i].atk = .None; return }
+                let thex = w.ships[j.to_u64()].hex
+                let myhex = w.ships[i].hex
+                if booty.core.hdist(myhex, thex) <= 1 {
+                    if !w.ships[i].moving { w.ships[i].path = [] }
+                } else {
+                    let need: bool = if w.ships[i].path.is_empty() { true } else {
+                        let last = w.ships[i].path[w.ships[i].path.len() - 1]
+                        booty.core.hdist(last, thex) > 1
+                    }
+                    if need {
+                        let slot = w.pick_slot(si, thex, 1)
+                        w.ship_order(si, slot)
+                    }
+                }
+            }
+            _ => { w.ships[i].mode = .None; w.ships[i].atk = .None }
+        }
+        return
+    }
     if mode is .Attack {
         let atk = match w.ships[i].atk {
             .Some(t) => t,
@@ -268,7 +321,7 @@ pub fn World.ship_orders(mut w: World, si: u32, dt: f64) {
                 else {
                     let o = w.ships[j.to_u64()]
                     thex = o.hex
-                    gone = !o.alive || !w.hostile(o.faction, faction)
+                    gone = !o.alive || !w.ship_foe(faction, Target.Ship(j))
                 }
             }
             .Town(j) => {
@@ -335,7 +388,7 @@ pub fn World.ship_orders(mut w: World, si: u32, dt: f64) {
     let j: u64 = 0
     while j < n {
         let o = w.ships[j]
-        if o.alive && w.hostile(o.faction, faction) && booty.core.hdist(o.hex, anchor) <= 3 {
+        if o.alive && !o.convoy && w.hostile(o.faction, faction) && booty.core.hdist(o.hex, anchor) <= 3 {
             foes.push(j.to_u32())
         }
         j += 1
@@ -558,11 +611,7 @@ pub fn World.projectile_update(mut w: World, pi: u32, dt: f64) {
         let miss = w.projectiles[i].miss
         let firework = w.projectiles[i].firework
         let src = w.projectiles[i].src
-        let hostile: bool = match target {
-            .Ship(j) => if j.to_u64() < w.ships.len() { w.hostile(faction, w.ships[j.to_u64()].faction) } else { false },
-            .Town(j) => if j.to_u64() < w.towns.len() { w.hostile(faction, w.towns[j.to_u64()].owner) } else { false },
-            .Struct(j) => if j.to_u64() < w.structs.len() { w.hostile(faction, w.structs[j.to_u64()].owner) } else { false }
-        }
+        let hostile: bool = w.ship_foe(faction, target)
         if !hostile {
             w.push_event(Event.Splash { pos: a, big: false, ammo: .Some(ammo) })
             return
@@ -588,12 +637,19 @@ pub fn World.projectile_update(mut w: World, pi: u32, dt: f64) {
         let src_ship: Option<u32> = match src { .Ship(sq) => .Some(sq), _ => .None }
         let is_ship_src = src is .Ship(_)
         let src_mul: f64 = if is_ship_src { 0.5 } else { 1.0 }
+        let boarder_mul: f64 = 1.0
+        if is_ship_src {
+            match src {
+                .Ship(sq) => if w.ships[sq.to_u64()].kind is .Boarder { boarder_mul = booty.core.BOARDER_TOWN },
+                _ => ()
+            }
+        }
         match target {
             .Town(ti) => {
                 let t = ti.to_u64()
                 w.towns[t].flash = 0.15
                 w.towns[t].under_fire = 1.0
-                w.towns[t].hp -= dmg * am.town * src_mul
+                w.towns[t].hp -= dmg * am.town * src_mul * boarder_mul
                 w.town_alert(ti)
                 if w.towns[t].hp <= 0.0 { w.capture(ti, faction) }
             }
@@ -601,7 +657,7 @@ pub fn World.projectile_update(mut w: World, pi: u32, dt: f64) {
                 let s = si.to_u64()
                 w.structs[s].flash = 0.15
                 w.structs[s].under_fire = 1.0
-                w.structs[s].hp -= dmg * am.town * src_mul
+                w.structs[s].hp -= dmg * am.town * src_mul * boarder_mul
                 w.struct_alert(si)
                 if w.structs[s].hp <= 0.0 { w.capture_struct(si, faction) }
             }
@@ -626,7 +682,7 @@ pub fn World.projectile_update(mut w: World, pi: u32, dt: f64) {
                 let skip_self = match target { .Ship(si) => si.to_u64() == j, _ => false }
                 if !skip_self {
                     let s = w.ships[j]
-                    if s.alive && w.hostile(faction, s.faction) && booty.core.hdist(s.hex, th) <= am.splash_r {
+                    if s.alive && w.ship_foe(faction, Target.Ship(j.to_u32())) && booty.core.hdist(s.hex, th) <= am.splash_r {
                         w.ship_take_hit(j.to_u32(), dmg * am.splash, .Some(faction), src_ship)
                     }
                 }
@@ -798,13 +854,58 @@ pub fn World.ship_update(mut w: World, si: u32, dt: f64) {
         let st = w.ships[i].sink_t - dt
         w.ships[i].sink_t = if st < 0.0 { 0.0 } else { st }
         w.ships[i].respawn_t -= dt
-        if w.ships[i].respawn_t <= 0.0 {
+        if w.ships[i].respawn_t <= 0.0 && !w.ships[i].convoy {
             let ok = w.reset_ship_at(si, false)
             if ok {
                 let pos = w.ships[i].pos
                 let col = fcol(w.ships[i].faction)
                 w.floaty_big(pos, "Respawned", col)
             }
+        }
+        return
+    }
+    if w.ships[i].convoy {
+        let flc = w.ships[i].flash - dt
+        w.ships[i].flash = if flc < 0.0 { 0.0 } else { flc }
+        if !w.ships[i].path.is_empty() {
+            let nxt = w.ships[i].path[0]
+            if !w.grid.walkable(nxt) {
+                w.ships[i].path = []
+                w.ships[i].moving = false
+            } else {
+                if !w.ships[i].moving {
+                    w.ships[i].moving = true
+                    w.ships[i].seg_t = 0.0
+                    w.ships[i].seg_from = w.ships[i].pos
+                }
+                let b = booty.core.hex_center(nxt)
+                let sfrom = w.ships[i].seg_from
+                let dx = b.0 - sfrom.0
+                let dy = b.1 - sfrom.1
+                let speed = w.ships[i].speed
+                let env = w.env_speed(si)
+                let wf = w.wind_factor(dx, dy)
+                let seg = w.ships[i].seg_t + speed * env * wf * dt
+                w.ships[i].seg_t = seg
+                let t: f64 = if seg > 1.0 { 1.0 } else { seg }
+                w.ships[i].pos = (booty.core.lerp(sfrom.0, b.0, t), booty.core.lerp(sfrom.1, b.1, t))
+                if std.f64.abs(dx) + std.f64.abs(dy) > 1.0 { w.ships[i].desired = .Some(std.f64.atan2(dy, dx)) }
+                if t >= 0.5 { w.ships[i].hex = nxt }
+                if seg >= 1.0 {
+                    w.ships[i].hex = nxt
+                    w.ships[i].pos = b
+                    w.ships[i].path.drop_front(1)
+                    w.ships[i].moving = false
+                }
+            }
+        }
+        let des = w.ships[i].desired
+        match des {
+            .Some(d) => {
+                let h = w.ships[i].heading
+                w.ships[i].heading = booty.core.ang_lerp(h, d, dt * 4.0)
+            }
+            .None => {}
         }
         return
     }
@@ -825,8 +926,12 @@ pub fn World.ship_update(mut w: World, si: u32, dt: f64) {
     if !w.is_ai(faction) && w.ships[i].path.is_empty() && !w.ships[i].moving && w.rng.random() < dt / 45.0 {
         w.bark(si, "idle")
     }
+    if w.ships[i].hold_t > 0.0 {
+        let ht = w.ships[i].hold_t - dt
+        w.ships[i].hold_t = if ht < 0.0 { 0.0 } else { ht }
+    }
     let moving_now = false
-    if !w.ships[i].path.is_empty() {
+    if !w.ships[i].path.is_empty() && w.ships[i].hold_t <= 0.0 {
         let nxt = w.ships[i].path[0]
         if !w.grid.walkable(nxt) {
             w.ships[i].path = []
@@ -919,7 +1024,7 @@ pub fn World.ship_update(mut w: World, si: u32, dt: f64) {
             let n = w.ships.len()
             let j: u64 = 0
             while j < n {
-                if w.ships[j].alive && j != i && w.hostile(w.ships[j].faction, faction) && booty.core.hdist(w.ships[j].hex, myhex) <= 2 {
+                if w.ships[j].alive && j != i && !w.ships[j].convoy && w.hostile(w.ships[j].faction, faction) && booty.core.hdist(w.ships[j].hex, myhex) <= 2 {
                     foes.push(j.to_u32())
                 }
                 j += 1

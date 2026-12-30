@@ -7,6 +7,14 @@ pub fn World.ai_pick_kind(w: World, f: u32, mine: Vec<u32>) -> booty.core.ShipCl
     for mi in mine {
         if w.ships[mi.to_u64()].kind is .Galleon { gal += 1 }
     }
+    let brd: u32 = 0
+    for mi in mine {
+        if w.ships[mi.to_u64()].kind is .Boarder { brd += 1 }
+    }
+    let bcost = class_row(.Boarder)
+    if p.gold >= bcost.cost_g + 70 && p.wood >= bcost.cost_w + 40 && brd < 1 && w.time > 60.0 {
+        return .Boarder
+    }
     let gcost = class_row(.Galleon)
     if p.gold >= gcost.cost_g + 70 && p.wood >= gcost.cost_w + 40 && gal < 2 && w.time > 45.0 {
         return .Galleon
@@ -155,7 +163,7 @@ pub fn World.ai_pick_ammo(mut w: World, f: u32, si: u32) {
     let j: u64 = 0
     while j < n {
         let o = w.ships[j]
-        if o.alive && j != i && w.hostile(o.faction, f) {
+        if o.alive && j != i && !o.convoy && w.hostile(o.faction, f) {
             let d = booty.core.hdist(o.hex, myhex)
             if d <= 2 { near2.push(j.to_u32()) }
             if d <= 1 { near1.push(j.to_u32()) }
@@ -246,7 +254,7 @@ pub fn World.ai_respond(mut w: World, f: u32, si: u32) -> bool {
             let j: u64 = 0
             while j < n {
                 let o = w.ships[j]
-                if o.alive && w.hostile(o.faction, f) && booty.core.hdist(o.hex, t.hex) <= t.range {
+                if o.alive && !o.convoy && w.hostile(o.faction, f) && booty.core.hdist(o.hex, t.hex) <= t.range {
                     let d = booty.core.hdist(o.hex, t.hex)
                     if foe is .None || d < bd || (d == bd && o.sid < bsid) {
                         foe = .Some(j.to_u32()); bd = d; bsid = o.sid
@@ -491,6 +499,48 @@ pub fn World.ai_update(mut w: World, f: u32, si: u32, dt: f64) {
         w.ships[i].think = 0.0
     }
     if w.ships[i].mode is .None && w.ships[i].state is .Seek && (w.ships[i].think <= 0.0 || w.ships[i].path.is_empty()) {
+        let is_sloop = (w.ships[i].kind is .Sloop) || w.cfg.shipcls == 0u32
+        if is_sloop {
+            let cvs: Vec<u32> = []
+            let ncv = w.ships.len()
+            let cvj: u64 = 0
+            while cvj < ncv {
+                let c = w.ships[cvj]
+                if c.convoy && c.alive && booty.core.hdist(c.hex, w.ships[i].hex) <= 10 && w.ship_foe(f, Target.Ship(cvj.to_u32())) {
+                    let taken = false
+                    let n2 = w.ships.len()
+                    let xj: u64 = 0
+                    while xj < n2 {
+                        let x = w.ships[xj]
+                        if x.faction == f && xj != i && x.alive && x.mode is .Some(.Convoy) && x.atk == .Some(Target.Ship(cvj.to_u32())) { taken = true; break }
+                        xj += 1
+                    }
+                    if !taken { cvs.push(cvj.to_u32()) }
+                }
+                cvj += 1
+            }
+            if !cvs.is_empty() {
+                let best = cvs[0]
+                let bd = booty.core.hdist(w.ships[best.to_u64()].hex, w.ships[i].hex)
+                let bsid = w.ships[best.to_u64()].sid
+                let z: u64 = 1
+                while z < cvs.len() {
+                    let c = cvs[z]
+                    let d = booty.core.hdist(w.ships[c.to_u64()].hex, w.ships[i].hex)
+                    let sd = w.ships[c.to_u64()].sid
+                    if d < bd || (d == bd && sd < bsid) { best = c; bd = d; bsid = sd }
+                    z += 1
+                }
+                let chex = w.ships[best.to_u64()].hex
+                w.ships[i].mode = .Some(.Convoy)
+                w.ships[i].atk = .Some(Target.Ship(best))
+                w.ships[i].retarget = 0.0
+                w.ships[i].target_town = .None
+                let slot = w.pick_slot(si, chex, 1)
+                w.ship_order(si, slot)
+                return
+            }
+        }
         w.ships[i].think = 1.6 * w.dp.react
         let gp: f64 = match diff { 0 => 0.45, 1 => 0.7, _ => 0.9 }
         let myhex = w.ships[i].hex
@@ -612,7 +662,7 @@ pub fn World.ai_update(mut w: World, f: u32, si: u32, dt: f64) {
         let k3: u64 = 0
         while k3 < n3 {
             let o = w.ships[k3]
-            if o.alive && w.hostile(o.faction, f) && booty.core.hdist(o.hex, myhex) <= 3 {
+            if o.alive && !o.convoy && w.hostile(o.faction, f) && booty.core.hdist(o.hex, myhex) <= 3 {
                 if my_str + sup + 10.0 > w.ai_strength(k3.to_u32()) { near.push(k3.to_u32()) }
             }
             k3 += 1

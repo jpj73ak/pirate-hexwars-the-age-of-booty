@@ -122,6 +122,7 @@ export function buildTerrain(cells: Map<string, string>, order: Hex[], seed: num
   for (const b of blobs) circle(ov, [206, 242, 250, 78], [b.x, b.y], b.r + 6);
   for (const b of blobs) circle(ov, [244, 254, 255, 140], [b.x, b.y], b.r + 1.5);
   ctx.drawImage(ovc as CanvasImageSource, 0, 0, WORLD_W, WORLD_H);
+  ovc.width = 0; ovc.height = 0;              // the composite is done: release the full-size temporary canvas
   // land rim: thin frosted surf ring, pale icy shore, snow interior
   for (const b of blobs) if (b.land) circle(ctx, [150, 190, 214], [b.x, b.y], b.r + 1.6);
   for (const b of blobs) if (b.land) circle(ctx, [236, 247, 255], [b.x - .5, b.y - .5], b.r);

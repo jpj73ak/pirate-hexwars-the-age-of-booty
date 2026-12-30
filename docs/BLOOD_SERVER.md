@@ -39,7 +39,7 @@ raw JSON: `bench/blood_bench_results.json`.
 * Sim/event parity oracle (`bench/sim_golden.py --check`): **28 fixed-seed cases**, 264 checkpoints, 32,524 events, all 25 event kinds
   and all 15 commands; snapshots, command outcomes and the ordered event stream match Python byte-for-byte. Covers captures,
   objective completion, a full win, ship respawns and both cutscenes. (`--run-blood` runs the generated harness in a temp workspace; 28/28.)
-* End-to-end protocol parity (`bench/protocol_parity.py`): chapters **ch1/ch2/ch5/ch8** match Python (hello → create → start →
+* End-to-end protocol parity (`bench/protocol_parity.py`): **all 8 chapters** ch1..ch8 match Python (recorded with `--chapter chX --states 6`; golden files `bench/golden/ch1..ch8.json`) (hello → create → start →
   welcome/joined/states). Documented wire-equivalences only: `fog.vis`/`fog.add`/`lw` are sets on the wire (sorted for comparison)
   and JSON numbers `120` vs `120.0` are the same value.
 * Black-box integration suite (`blood/server/integration_tests.py`, against the built binary): **31/31 OK** — static files/CSP headers
