@@ -9,6 +9,7 @@ import { StoryScreen, loadChapters, markCleared, nextChapterKey } from './campai
 import { AudioEngine } from './audio';
 import { sayText } from './quickchat';
 import { dailySeed, dayKey, loadDaily, markDailyDone } from './daily';
+import { drawPadCursor } from './padmap';
 import { CAPTAINS } from './art/portrait';
 import { clearAllArtCaches } from './art/clear';
 import { fireworksAt } from './art/festive';
@@ -193,7 +194,7 @@ function startMatch(first: State) {
   renderer = new Renderer(canvas, world); renderer.cam.resize(vw, vh); applyContrast(renderer);
   scoreboardOn = false;
   const hooks = {
-    toggleHelp: () => { if (hud) { hud.showHelp = !hud.showHelp; hud.paused = false; } },
+    toggleHelp: () => { if (!hud) return; if (hud.showHelp) hud.showHelp = false; else hud.openHelp(); },
     menu: () => { if (hud) { hud.paused = !hud.paused; hud.showHelp = false; } },
     message: (t: string) => hud?.note(t),
     escape: () => {
@@ -207,6 +208,9 @@ function startMatch(first: State) {
     select: () => audio.play('select', .5),
     ammo: (k: Parameters<Input['setAmmo']>[0]) => input?.setAmmo(k),
     scoreboard: (on: boolean) => { scoreboardOn = on; },
+    padMap: () => { if (hud) hud.openHelp('pad'); },
+    helpPage: (d: number) => { if (hud?.showHelp) { hud.helpPage(d); return true; } return false; },
+    helpOpen: () => !!hud?.showHelp,
   };
   input = new Input(canvas, renderer.cam, () => renderer!.minimapRect(), world, hooks, (x, y, fire) => (hud ? hud.click(x, y, fire) : false), renderer.mini);
   input.blocked = false;
@@ -385,12 +389,37 @@ window.addEventListener('keydown', e => {
       if (hud.storyActive) { e.preventDefault(); e.stopImmediatePropagation(); hud.advanceStory(); return; }
     }
   }
-  if (mode === 'menu' && e.key === 'Escape' && menu.screen !== 'main') leaveToMenu('');
+  if (mode === 'play' && hud?.showHelp && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); e.stopImmediatePropagation(); hud.helpPage(e.key === 'ArrowRight' ? 1 : -1); return; }
+  if (mode === 'menu' && e.key === 'Escape') { if (menu.back()) return; if (menu.screen !== 'main') leaveToMenu(''); }
   if ((e.key === '[' || e.key === ']') && !(e.target as HTMLElement | null)?.matches?.('input')) setUi(e.key === ']' ? .1 : -.1);
   if (e.key.toLowerCase() === 'm' && !(e.target as HTMLElement | null)?.matches?.('input')) { const msg = audio.cycle(); if (mode === 'play') hud?.addLog(msg, [200, 220, 255]); else menu.status = msg; }
 });
 
-let last = performance.now(), acc = 0, n = 0, lastSave = 0;
+let last = performance.now(), acc = 0, n = 0, lastSave = 0, padNoticed = false;
+
+// ---- start-menu controller cursor (Gamepad API): left stick moves the gold cursor, A clicks, B goes back
+const mpad = { x: 0, y: 0, prev: [] as boolean[], active: false };
+stats.menuPad = mpad;
+function pollMenuPad(dt: number) {
+  const off = mode !== 'menu' || story.visible || watchingCut !== null || watchingEmmanuel !== null;
+  if (off) { mpad.prev = []; if (mpad.active) { mpad.active = false; menu.padActive = false; } return; }
+  const list = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
+  const gp = [...list].find(g => g && g.connected);
+  if (!gp) { mpad.prev = []; if (mpad.active) { mpad.active = false; menu.padActive = false; } return; }
+  const dz = (v: number) => Math.abs(v) < .22 ? 0 : (Math.abs(v) - .22) / .78 * Math.sign(v);
+  const lx = dz(gp.axes[0] ?? 0), ly = dz(gp.axes[1] ?? 0);
+  const pressed = (i: number) => !!gp.buttons[i]?.pressed;
+  const edge = (i: number) => pressed(i) && !mpad.prev[i];
+  const any = lx || ly || gp.buttons.some(b => b.pressed);
+  if (any && !mpad.active) { mpad.active = true; menu.padActive = true; mpad.x = vw / 2; mpad.y = vh / 2; }
+  if (mpad.active) {
+    mpad.x = clamp(mpad.x + lx * Math.abs(lx) * 900 * dt, 0, vw - 1);
+    mpad.y = clamp(mpad.y + ly * Math.abs(ly) * 900 * dt, 0, vh - 1);
+    if (edge(0)) menu.click(mpad.x, mpad.y);                    // A = click
+    if (edge(1)) menu.back();                                   // B = back / close the overlay
+  }
+  mpad.prev = gp.buttons.map(b => b.pressed);
+}
 function drawCutHint(ctx: CanvasRenderingContext2D, vw: number, vh: number, s: string) {
   ctx.save(); ctx.font = '13px system-ui, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
   const tw = ctx.measureText(s).width + 20; ctx.fillStyle = 'rgba(4,8,20,.72)'; ctx.beginPath(); ctx.roundRect(vw - tw - 12, 10, tw, 26, 8); ctx.fill();
@@ -435,6 +464,7 @@ function frame(now: number) {
   if (mode === 'play' && world && renderer && hud && input) {
     stats.cutsceneT = world.cutscene ? world.cutscene.t : null;
     world.update(dt); input.update(dt); processEvents(); audio.pump(); trackCombat(now / 1000);
+    if (!padNoticed && input.mode === 'pad') { padNoticed = true; hud.addLog('Controller ready - Start = menu, hold View (Back) = controller map', [190, 225, 255]); }
     if (world.winner !== null && !storySettled) {                  // the win screen just appeared: report a finished chapter once
       storySettled = true;
       const wonNow = world.winner === world.myTeam;
@@ -467,6 +497,8 @@ function frame(now: number) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (story.visible) story.draw(ctx, vw, vh, dt);
     else { menu.scale = uiScale; menu.soundLocked = audio.state === 'locked'; menu.draw(ctx, vw, vh, dt); }
+    pollMenuPad(dt);
+    if (mpad.active) drawPadCursor(ctx, mpad.x, mpad.y);
   }
   if (vh > vw && vw < 700) {                                              // portrait phone: the game plays best sideways
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = 'rgba(4,16,28,.92)'; ctx.fillRect(0, 0, vw, vh);

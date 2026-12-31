@@ -27,7 +27,7 @@ export function parleyCommand(w: ClientWorld): Cmd {
   return hostile.length > 0 || allied.length === 0 ? ['parley', null] : ['break'];
 }
 
-export interface InputHooks { toggleHelp(): void; message(text: string): void; escape(): boolean; menu(): void; select(): void; ammo(kind: Ammo): void; scoreboard(on: boolean): void }
+export interface InputHooks { toggleHelp(): void; message(text: string): void; escape(): boolean; menu(): void; select(): void; ammo(kind: Ammo): void; scoreboard(on: boolean): void; padMap?(): void; helpPage?(d: number): boolean; helpOpen?(): boolean }
 export type InputMode = 'mouse' | 'touch' | 'pad';
 interface Touch { x: number; y: number; sx: number; sy: number; t0: number; moved: boolean; ui: boolean; mini: boolean }
 
@@ -46,6 +46,7 @@ export class Input {
   private lastPan: [number, number] = [0, 0];
   private touches = new Map<number, Touch>(); private pinch: { d: number; cx: number; cy: number } | null = null;
   private padPrev: boolean[] = []; private padHeld = false; private padStick = 0;
+  private backHeld = 0; private backFired = false;
   private groups: number[][] = [[], [], [], []];
   private tabHeld = false; private tabT = 0;
   private lastShipClick: { t: number; x: number; y: number; id: number } | null = null;
@@ -347,7 +348,7 @@ export class Input {
   private pollPad(dt: number) {
     const list = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
     const gp = [...list].find(g => g && g.connected);
-    if (!gp) { this.padPrev = []; if (this.padName) this.padName = ''; return; }
+    if (!gp) { this.padPrev = []; this.backHeld = 0; this.backFired = false; if (this.padName) this.padName = ''; return; }
     this.padName = gp.id;
     const dz = (v: number) => Math.abs(v) < .22 ? 0 : (Math.abs(v) - .22) / .78 * Math.sign(v);
     const lx = dz(gp.axes[0] ?? 0), ly = dz(gp.axes[1] ?? 0), rx = dz(gp.axes[2] ?? 0), ry = dz(gp.axes[3] ?? 0);
@@ -371,20 +372,33 @@ export class Input {
     if (w.pending && w.winner === null) {
       if (edge(PAD.A)) this.answerParley(true); else if (edge(PAD.B)) this.answerParley(false);
     } else {
+      const helpOpen = this.hooks.helpOpen?.() === true;
       if (edge(PAD.A)) { this.padHeld = true; this.down([...this.cursor], 0); }
       if (!pressed(PAD.A) && this.padPrev[PAD.A] && this.padHeld) { this.padHeld = false; this.up([...this.cursor], false); }
-      if (edge(PAD.X)) this.down([...this.cursor], 2);
+      if (edge(PAD.X) && !helpOpen) this.down([...this.cursor], 2);
       if (edge(PAD.B)) this.cancel();
-      if (edge(PAD.Y)) this.selectAll();
-      if (edge(PAD.LB)) this.cycleShip(-1);
-      if (edge(PAD.RB)) this.cycleShip(1);
-      if (edge(PAD.LEFT) && this.selTown === null) this.upgrade('sails');
-      if (edge(PAD.UP)) { if (this.selTown !== null) this.fortify(); else this.upgrade('cannons'); }
-      if (edge(PAD.RIGHT) && this.selTown === null) this.upgrade('hull');
-      if (edge(PAD.DOWN)) this.build();
-      if (edge(PAD.BACK)) this.parley();
-      if (edge(PAD.LS)) this.armPatrol();
-      if (edge(PAD.RS)) this.focusSelection();
+      if (edge(PAD.LB)) { if (!this.hooks.helpPage?.(-1) && !helpOpen) this.cycleShip(-1); }
+      if (edge(PAD.RB)) { if (!this.hooks.helpPage?.(1) && !helpOpen) this.cycleShip(1); }
+      if (helpOpen) { this.backHeld = 0; this.backFired = false; }
+      else {
+        if (edge(PAD.Y)) this.selectAll();
+        if (edge(PAD.LEFT) && this.selTown === null) this.upgrade('sails');
+        if (edge(PAD.UP)) { if (this.selTown !== null) this.fortify(); else this.upgrade('cannons'); }
+        if (edge(PAD.RIGHT) && this.selTown === null) this.upgrade('hull');
+        if (edge(PAD.DOWN)) this.build();
+        // View (Back): a tap is Parley; holding it for 0.6 s opens the controller map
+        if (edge(PAD.BACK)) { this.backHeld = 0; this.backFired = false; }
+        if (pressed(PAD.BACK)) {
+          this.backHeld += dt;
+          if (this.backHeld >= .6 && !this.backFired) { this.backFired = true; this.hooks.padMap?.(); }
+        } else if (this.backHeld > 0) {
+          const tap = !this.backFired && this.backHeld < .6;
+          this.backHeld = 0; this.backFired = false;
+          if (tap) this.parley();
+        }
+        if (edge(PAD.LS)) this.armPatrol();
+        if (edge(PAD.RS)) this.focusSelection();
+      }
     }
     if (edge(PAD.START)) this.hooks.menu();
     this.padPrev = gp.buttons.map(b => b.pressed);

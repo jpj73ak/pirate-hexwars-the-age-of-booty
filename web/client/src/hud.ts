@@ -13,6 +13,7 @@ import { skull } from './art/helpers';
 import { structIcon } from './art/structs';
 import { starsFor } from './campaign';
 import { EMOTES, QUICK_LINES } from './quickchat';
+import { PADMAP_H, PADMAP_W, drawPadMap } from './padmap';
 
 export interface LogLine { text: string; col: RGB; t: number }
 export interface Comm { name: string; ship: string; faction: number; text: string; t: number }
@@ -63,6 +64,8 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, size: number, maxW
 
 export class Hud {
   log: LogLine[] = []; comm: Comm | null = null; showHelp = false; notes: Array<{ text: string; t: number }> = []; alerts: Alert[] = [];
+  /** Which page the help screen shows: mouse & keyboard, or the controller map. */
+  helpTab: 'keys' | 'pad' = 'keys';
   buttons: Btn[] = []; blockers: Rect[] = []; u = 1; lw = 1100; lh = 640; time = 0;
   netRtt: number | null = null; reconnecting = false; paused = false; soundLocked = false; compact = false;
   scoreboard = false;
@@ -132,6 +135,14 @@ export class Hud {
     for (const r of this.blockers) if (inR(r)) return true;
     return false;
   }
+
+  /** Open the help screen on a page (default: the controller map while a pad is in use, else mouse & keyboard). */
+  openHelp(tab?: 'keys' | 'pad') {
+    this.helpTab = tab ?? (this.input.mode === 'pad' ? 'pad' : 'keys');
+    this.showHelp = true; this.paused = false;
+  }
+  /** Flip the help page (mouse & keyboard <-> controller map). */
+  helpPage(_d = 1) { this.helpTab = this.helpTab === 'keys' ? 'pad' : 'keys'; }
 
   // ---- drawing helpers
   private panel(ctx: CanvasRenderingContext2D, r: Rect, alpha = .86, border: RGB = [90, 150, 200], radius = 10) {
@@ -1082,7 +1093,8 @@ export class Hud {
     const r = { x: this.lw / 2 - 220, y: Math.max(6, this.lh / 2 - 238), w: 440, h: 476 }; this.panel(ctx, r, .97, [90, 150, 200], 16);
     this.text(ctx, 'MENU', r.x + r.w / 2, r.y + 36, { size: 24, bold: true, col: [255, 214, 90], align: 'center' });
     this.button(ctx, { x: r.x + 40, y: r.y + 48, w: 360, h: 40 }, 'Resume', () => this.actions.resume(), { border: [120, 230, 140], size: 17 });
-    this.button(ctx, { x: r.x + 40, y: r.y + 92, w: 360, h: 36 }, 'How to play', () => { this.paused = false; this.showHelp = true; }, { size: 16 });
+    this.button(ctx, { x: r.x + 40, y: r.y + 92, w: 175, h: 36 }, 'How to play', () => { this.paused = false; this.openHelp(this.input.mode === 'pad' ? 'pad' : 'keys'); }, { size: 15 });
+    this.button(ctx, { x: r.x + 225, y: r.y + 92, w: 175, h: 36 }, 'Controller map', () => this.openHelp('pad'), { size: 15, border: [255, 215, 110] });
     this.text(ctx, 'Interface size', r.x + 40, r.y + 150, { size: 14, col: [190, 210, 230] });
     this.button(ctx, { x: r.x + 40, y: r.y + 156, w: 175, h: 32 }, 'Smaller', () => this.actions.uiSize(-.1), { size: 15 });
     this.button(ctx, { x: r.x + 225, y: r.y + 156, w: 175, h: 32 }, 'Larger', () => this.actions.uiSize(.1), { size: 15 });
@@ -1117,20 +1129,36 @@ export class Hud {
       ...(clsOn ? ['Click own town / Build ... Sloop, Brig, Galleon or Boarder'] : ['Click own town ........... U fortify, B build ship']),
       'R ........................ quick chat (1-6 lines, 7-0 emotes)',
       'Kraken (when on) ......... keep clear of the tentacles near wrecks',
-      'Trade convoys ............ sail beside one to escort (8 g/s) or sink it for 120 gold',
+      'Trade convoys ............ escort one (8 g/s) or sink it: 120 gold',
       'Click an island + ship .... build Fort / Watchtower / Harbour', 'Fort fires 3 hexes, Watchtower sees far, Harbour repairs',
       'Hold Tab .................. scoreboard (teams, towns, ships)', 'G ......................... next idle ship', 'L ........................ Right of Parley (ally)  K leave alliance', 'Esc menu    N show / hide the minimap'];
     if (w.weatherOn) left.push('Storms .................... ships sluggish, reloads slower');
     if (w.windOn) left.push(`Trade wind ................ +${Math.round(WIND_BONUS * 100)}% speed with it, -${Math.round(WIND_BONUS * 100)}% against`);
     if (w.chap) left.push('Story ..................... finish the objectives to win');
     const right = ['GOAL', w.chap ? 'Complete the chapter objectives shown top-left.' : `Hold ${w.winNeed(w.myTeam)} towns for ${HOLD} seconds to win (allies need one more each).`, '', 'Explore to reveal the map. Bottles and wrecks give', 'TREASURE MAPS: sail beside the red X for a few seconds.', 'Rescue CASTAWAYS (stay near the raft) for a free ship.', '', 'Whirlpools slow passing ships to 55% speed.', 'Sail next to your own town to repair and buy upgrades.', 'A gold coin over a ship = you can afford an upgrade.', ammoOn ? 'Green card = docked and ready: click it to upgrade.' : 'Green arrow = docked and ready: press 1 / 2 / 3.', 'MOVING THE VIEW', 'Arrow keys / WASD, or push the mouse to a screen edge.', 'Touchpad: two-finger swipe moves, pinch zooms.', 'Mouse wheel zooms; hold Shift + wheel to move sideways.', 'Controller: right stick moves, LT / RT zoom.', 'Phone: drag with one finger, pinch with two.', 'Drag the minimap by its top bar. [ and ] resize the interface.'];
-    const lines = Math.max(left.length, right.length), h = Math.min(this.lh - 8, 78 + lines * step + 28);
-    const r = { x: this.lw / 2 - 500, y: Math.max(4, this.lh / 2 - h / 2), w: 1000, h }; this.panel(ctx, r, .97, [90, 150, 200], 14); this.blockers.push({ x: 0, y: 0, w: this.lw, h: this.lh });
+    const padTabOn = this.helpTab === 'pad';
+    const lines = Math.max(left.length, right.length);
+    const h = padTabOn ? Math.min(this.lh - 8, 590) : Math.min(this.lh - 8, 78 + lines * step + 28);
+    const pw = padTabOn ? Math.min(this.lw - 12, 1024) : 1000;
+    const r = { x: this.lw / 2 - pw / 2, y: Math.max(4, this.lh / 2 - h / 2), w: pw, h }; this.panel(ctx, r, .97, [90, 150, 200], 14); this.blockers.push({ x: 0, y: 0, w: this.lw, h: this.lh });
     this.buttons.push({ r: { x: 0, y: 0, w: this.lw, h: this.lh }, fn: () => { this.showHelp = false; } });
     this.text(ctx, 'HOW TO PLAY', r.x + 24, r.y + 34, { size: 24, bold: true, col: [255, 215, 110] });
-    left.forEach((l, i) => this.text(ctx, l, r.x + 24, r.y + 68 + i * step, { size: i === 0 ? 17 : 14, bold: i === 0, col: i === 0 ? [130, 210, 255] : [225, 235, 245] }));
-    right.forEach((l, i) => this.text(ctx, l, r.x + 520, r.y + 68 + i * step, { size: i === 0 ? 17 : 14, bold: i === 0, col: i === 0 ? [130, 210, 255] : [225, 235, 245] }));
-    this.text(ctx, 'Click anywhere or press H to close', r.x + r.w / 2, r.y + r.h - 14, { size: 14, col: [150, 170, 190], align: 'center' });
+    // page tabs: mouse & keyboard | controller map
+    const padW = 116, keysW = 178, tabH = 30, padR: Rect = { x: r.x + r.w - 22 - padW, y: r.y + 12, w: padW, h: tabH };
+    const keysR: Rect = { x: padR.x - 8 - keysW, y: r.y + 12, w: keysW, h: tabH };
+    this.button(ctx, keysR, 'Mouse & keyboard', () => { this.helpTab = 'keys'; }, { size: 13, border: !padTabOn ? [255, 215, 110] : [80, 110, 140], col: !padTabOn ? [255, 235, 170] : [200, 215, 230] });
+    this.button(ctx, padR, 'Controller', () => { this.helpTab = 'pad'; }, { size: 13, border: padTabOn ? [255, 215, 110] : [80, 110, 140], col: padTabOn ? [255, 235, 170] : [200, 215, 230] });
+    if (padTabOn) {
+      const cw = r.w - 28, ch = r.h - 50 - 30;
+      const sc = Math.min(cw / PADMAP_W, ch / PADMAP_H, 1.5);
+      const ox = r.x + (r.w - PADMAP_W * sc) / 2, oy = r.y + 48 + (ch - PADMAP_H * sc) / 2;
+      drawPadMap(ctx, ox, oy, sc);
+      this.text(ctx, 'LB / RB or \u2190 \u2192 flip pages  \u00b7  B, H or a click closes', r.x + r.w / 2, r.y + r.h - 12, { size: 14, col: [150, 170, 190], align: 'center' });
+    } else {
+      left.forEach((l, i) => this.text(ctx, l, r.x + 24, r.y + 68 + i * step, { size: i === 0 ? 17 : 14, bold: i === 0, col: i === 0 ? [130, 210, 255] : [225, 235, 245] }));
+      right.forEach((l, i) => this.text(ctx, l, r.x + 520, r.y + 68 + i * step, { size: i === 0 ? 17 : 14, bold: i === 0, col: i === 0 ? [130, 210, 255] : [225, 235, 245] }));
+      this.text(ctx, '\u2190 \u2192 or LB / RB: Controller map  \u00b7  click anywhere or press H to close', r.x + r.w / 2, r.y + r.h - 14, { size: 14, col: [150, 170, 190], align: 'center' });
+    }
   }
 
   /** Hold Tab: every team sorted by towns held, with towns, ships and losses. */

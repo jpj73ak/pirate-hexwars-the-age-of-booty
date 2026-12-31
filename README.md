@@ -19,7 +19,7 @@ Open the address the host gives you (for example `https://play.example.com`, or 
 4. On a phone or tablet, hold it **sideways**. Tap a ship to select it; tap the sea to sail; tap your own town for its menu. Two fingers drag the map and pinch to zoom. The big buttons along the bottom do the rest.
 5. Tap the screen (or press any key) once to turn sound on — browsers keep sound off until you do. **M** cycles music + effects / effects only / muted; the pause menu (**Esc**) has Master / Music / SFX volume sliders, **Reduce motion**, **Hints** and **High contrast** toggles.
 6. To keep it on your home screen: Safari → Share → **Add to Home Screen**; Chrome → menu → **Install app**.
-7. An Xbox or PlayStation controller works in the browser: left stick = cursor, **A** select, **X** command, **Start** menu.
+7. An Xbox or PlayStation controller works in the browser: left stick = cursor, **A** select, **X** command, **Start** menu. **Start → Controller map** opens the full controller map; **hold View (Back)** for half a second opens it straight from the sea (a tap is still Parley). **H** then the **Controller** tab shows it with a keyboard, and the start screen has a **Controls** button. On the start screen a controller can also drive the gold cursor (stick moves, **A** clicks, **B** goes back).
 
 If your connection drops, or you close the page, open the same address again within about a minute and you rejoin automatically.
 

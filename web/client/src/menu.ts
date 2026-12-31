@@ -8,6 +8,7 @@ import { drawFireworks, drawSnow, giftBox, midnightClock, pine } from './art/fes
 import { portrait } from './art/portrait';
 import { Rng } from './rng';
 import { serverUrl } from './net';
+import { PADMAP_H, PADMAP_W, drawPadMap } from './padmap';
 
 export interface MenuActions {
   create(name: string): void; join(name: string, code: string): void; start(): void; setCfg(c: Partial<LobbyCfg>): void; leave(): void; uiSize(delta: number): void; sound(name: string, vol?: number): void;
@@ -42,6 +43,8 @@ export class Menu {
   u = 1; lw = 800; lh = 600; soundLocked = false; scale = 1;
   /** Games waiting for captains, from GET /games (null = not loaded yet / server too old). */
   games: GameRow[] | null = null; playing = 0;
+  /** Controls overlay (the controller map) open over the menu; padActive is true while a controller is driving the cursor. */
+  padHelp = false; padActive = false;
 
   constructor(private actions: MenuActions, initialName: string, initialCode: string) {
     this.root = document.createElement('div'); this.root.id = 'menu-inputs';
@@ -72,8 +75,14 @@ export class Menu {
     const h = this.hits.find(v => v.label === label); return h ? [(h.x + h.w / 2) * this.u, (h.y + h.h / 2) * this.u] : null;
   }
   click(x: number, y: number): boolean {
+    if (this.padHelp) { this.actions.sound('click', .45); this.padHelp = false; return true; }
     const px = x / this.u, py = y / this.u;
     for (let i = this.hits.length - 1; i >= 0; i--) { const h = this.hits[i]!; if (px >= h.x && px <= h.x + h.w && py >= h.y && py <= h.y + h.h) { this.actions.sound('click', .55); h.fn(); return true; } }
+    return false;
+  }
+  /** B on a controller (or Esc): close the Controls overlay if it is open. True when it did something. */
+  back(): boolean {
+    if (this.padHelp) { this.actions.sound('click', .45); this.padHelp = false; return true; }
     return false;
   }
   private btn(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, label: string, fn: () => void, o: { col?: RGB; big?: boolean; off?: boolean } = {}) {
@@ -125,12 +134,13 @@ export class Menu {
     this.txt(ctx, 'T H E   A G E   O F   B O O T Y', lw / 2, 114, { size: 19, bold: true, col: [200, 225, 245], align: 'center' });
     this.txt(ctx, '★  W I N T E R   /   N E W   Y E A R   E D I T I O N  ★', lw / 2, 134, { size: 12, bold: true, col: [255, 224, 130], align: 'center' });
     if (this.screen === 'main') this.drawMain(ctx); else if (this.screen === 'lobby') this.drawLobby(ctx); else this.drawConnecting(ctx);
+    if (this.padHelp) { this.hits = []; this.drawPadHelp(ctx, lw, lh); }
     ctx.restore();
     this.placeInputs();
   }
 
   private placeInputs() {
-    const show = this.screen === 'main'; this.nameEl.style.display = this.codeEl.style.display = show ? 'block' : 'none';
+    const show = this.screen === 'main' && !this.padHelp; this.nameEl.style.display = this.codeEl.style.display = show ? 'block' : 'none';
     if (!show) return;
     const u = this.u, lw = this.lw, px = (lw / 2 - 220) * u, py = this.rowY * u, dy = (this.actions.story ? 54 : 0) + (this.actions.daily ? 54 : 0);
     Object.assign(this.nameEl.style, { left: `${px}px`, top: `${py}px`, width: `${440 * u}px`, height: `${44 * u}px`, fontSize: `${Math.max(15, 20 * u)}px` });
@@ -155,7 +165,21 @@ export class Menu {
     // Standalone access is only via the direct ?cutscene=angels / ?cutscene=1 / ?cutscene=emmanuel URLs.
     this.drawGames(ctx, x, w, 448 + dy);
     this.btn(ctx, lw - 214, this.lh - 52, 96, 34, 'Smaller', () => this.actions.uiSize(-.1)); this.btn(ctx, lw - 110, this.lh - 52, 96, 34, 'Larger', () => this.actions.uiSize(.1));
-    this.txt(ctx, this.soundLocked ? 'Tap or press any key to turn the sound on   |   H in a game = controls   |   M = sound' : 'Press H in a game for the controls   |   M = sound on / off', lw / 2, this.lh - 20, { size: 13, col: this.soundLocked ? [255, 224, 130] : [130, 160, 190], align: 'center' });
+    this.btn(ctx, 16, this.lh - 52, 108, 34, 'Controls', () => { this.padHelp = true; }, { col: [255, 214, 90] });
+    const padHint = this.padActive ? '   |   Controller: stick = cursor, A = click, B = back' : '';
+    this.txt(ctx, (this.soundLocked ? 'Tap or press any key to turn the sound on   |   H in a game = controls   |   M = sound' : 'Press H in a game for the controls   |   M = sound on / off') + padHint, lw / 2, this.lh - 20, { size: 13, col: this.soundLocked ? [255, 224, 130] : [130, 160, 190], align: 'center' });
+  }
+
+  /** The Controls overlay: the same controller map the in-game help shows (padmap.ts). Click anywhere or B / Esc closes it. */
+  private drawPadHelp(ctx: CanvasRenderingContext2D, lw: number, lh: number) {
+    rect(ctx, [0, 8, 16, 205], 0, 0, lw, lh);
+    const pw = Math.min(lw - 24, 1030), ph = Math.min(lh - 24, 620), r = { x: lw / 2 - pw / 2, y: Math.max(6, lh / 2 - ph / 2), w: pw, h: ph };
+    rect(ctx, [8, 22, 38, 245], r.x, r.y, r.w, r.h, 0, 16); rect(ctx, [90, 150, 200], r.x, r.y, r.w, r.h, 2, 16);
+    this.txt(ctx, 'CONTROLLER MAP', r.x + 24, r.y + 34, { size: 22, bold: true, col: [255, 214, 90] });
+    const cw = r.w - 28, ch = r.h - 52 - 28;
+    const sc = Math.min(cw / PADMAP_W, ch / PADMAP_H, 1.5);
+    drawPadMap(ctx, r.x + (r.w - PADMAP_W * sc) / 2, r.y + 48 + (ch - PADMAP_H * sc) / 2, sc);
+    this.txt(ctx, 'Click anywhere or press B / Esc to close', r.x + r.w / 2, r.y + r.h - 12, { size: 14, col: [150, 170, 190], align: 'center' });
   }
   /** Height the games list adds to the main panel (0 when there is nothing to show). */
   listH(): number { const n = this.games ? Math.min(this.games.length, 5) : 0; return n === 0 ? 0 : 28 + n * 50 + 8; }
